@@ -1,59 +1,65 @@
 # Ask A Roll
 
-Ask A Roll is a Foundry VTT module for Game Masters who want to request rolls from their players.
+Ask A Roll is a Foundry VTT module that lets Game Masters ask their players to make rolls.
 
-The current module targets WFRP4e and Foundry VTT 13. It is built with TypeScript, Vite, and Bun.
+Built with TypeScript, Vite, and Bun.
 
 ## Compatibility
 
-- Foundry VTT: 13 only
+- Foundry VTT: 14
 - System: WFRP4e
 
 This scope is defined in `src/module.json`.
 
 ## Quick Start
 
-Install dependencies:
-
 ```bash
-bun install
+bun install       # install dependencies
+bun run build     # type-check, then build into dist/
+bun run watch     # rebuild on change
+bun run test      # Vitest in watch mode (bun run test:run for a single run)
+bun run deploy    # copy dist/ to DEPLOY_DIST_PATH (set it in .env)
 ```
-
-Build the module:
-
-```bash
-bun run build
-```
-
-Watch and rebuild during development:
-
-```bash
-bun run watch
-```
-
-The build writes the distributable module to `dist/`.
 
 ## Project Layout
 
-- `src/module.json`: Foundry manifest source of truth.
-- `src/ts/module.ts`: Runtime entry point loaded by Foundry.
-- `src/ts/lifecycle/`: Foundry hook setup.
-- `src/ts/domain/`: Roll request domain types and validation.
-- `src/ts/services/`: Request, recipient, roll, and notification logic.
-- `src/ts/socket/`: GM/player socket messages and routing.
-- `src/ts/systems/`: System adapter boundary.
-- `src/ts/systems/wfrp4e/`: WFRP4e roll support.
-- `src/ts/ui/`: GM and player application UI.
+- `src/module.json`: Foundry manifest, the source of truth.
+- `src/ts/module.ts`: runtime entry point loaded by Foundry. It only registers hooks.
+- `src/ts/constants.ts`: `moduleId`, read from the manifest. Use it to namespace settings, flags, sockets and CSS.
+- `src/ts/lifecycle/`: `init` and `ready` hook handlers.
+- `src/ts/services/notifications.ts`: localized `ui.notifications` helpers.
 - `src/styles/`: SCSS bundled into `dist/style.css`.
-- `src/templates/` and `src/languages/`: Copied into `dist/` during build.
+- `src/templates/`: Handlebars templates, copied to `dist/templates/`.
+- `src/languages/`: localization files, copied to `dist/languages/`. Prefix keys with `askaroll.`.
+
+Put new code in these folders as it is needed:
+
+- `src/ts/settings/`: `game.settings` registration, called from `lifecycle/init`.
+- `src/ts/services/`: module logic, kept free of UI code.
+- `src/ts/socket/`: socket messages on the `module.askaroll` channel. This needs `"socket": true` in the manifest.
+- `src/ts/systems/<systemId>/`: system-specific adapters.
+- `src/ts/ui/`: ApplicationV2 apps.
+
+Unit tests sit next to their source as `*.test.ts`.
 
 ## Build Notes
 
-`bun run build` runs TypeScript checking first, then Vite.
+`bun run build` runs `tsc` and then Vite. Vite does the following:
 
-Vite builds `src/ts/module.ts` into `dist/scripts/module.js`, emits `dist/style.css`, copies templates and languages, and generates `dist/module.json`.
+- builds `src/ts/module.ts` into `dist/scripts/module.js`
+- emits `dist/style.css`
+- copies templates and languages
+- writes `dist/module.json` with the version from `package.json`
 
-Do not edit files in `dist/` by hand. Update source files under `src/` instead.
+Do not edit `dist/` by hand.
+
+## Release
+
+Publishing a GitHub release triggers `.github/workflows/ci-cd-publish-release.yml`. The workflow:
+
+- builds with the tag version
+- sets the manifest and download URLs
+- attaches `module.json` and `module.zip` to the release
 
 ## License
 

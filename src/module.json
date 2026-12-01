@@ -16,9 +16,9 @@
   "changelog": "https://github.com/Pikipoo/fvtt-module-askaroll/blob/main/CHANGELOG.md",
   "license": "https://github.com/Pikipoo/fvtt-module-askaroll/blob/main/LICENSE",
   "compatibility": {
-    "minimum": "13",
-    "verified": "13",
-    "maximum": "13"
+    "minimum": "14",
+    "verified": "14",
+    "maximum": "14"
   },
   "relationships": {
     "systems": [

@@ -8,7 +8,7 @@
   "scripts": {
     "build": "tsc && vite build",
     "test": "vitest",
-    "test:run": "vitest run",
+    "test:run": "vitest run --passWithNoTests",
     "watch": "tsc && vite build --watch",
     "clean": "rm -rf dist",
     "deploy": "node --env-file-if-exists=.env -e \"const fs=require('node:fs'); const childProcess=require('node:child_process'); const target=process.env.DEPLOY_DIST_PATH; if (!target) throw new Error('DEPLOY_DIST_PATH is required'); childProcess.execFileSync('rm', ['-rf', '-I', target], { stdio: 'inherit' }); fs.mkdirSync(target, { recursive: true }); fs.cpSync('dist', target, { recursive: true, force: true });\""
@@ -16,7 +16,6 @@
   "devDependencies": {
     "fvtt-types": "github:League-of-Foundry-Developers/foundry-vtt-types#main",
     "rollup-plugin-copy": "^3.5.0",
-    "rollup-plugin-scss": "^4.0.1",
     "sass": "^1.99.0",
     "typescript": "^6.0.3",
     "vite": "^8.0.10",
