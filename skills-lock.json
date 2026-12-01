@@ -1,6 +1,13 @@
 {
   "version": 2,
   "skills": {
+    "css-expert": {
+      "source": "RightNow-AI/openfang",
+      "commit": "acf2587e46be174c10200489c9a2d23a39a98aeb",
+      "sourceType": "github",
+      "skillPath": "crates/openfang-skills/bundled/css-expert/SKILL.md",
+      "computedHash": "f0a7c2081dd0b8c09516eb480b2fbfe3478bb5e5df94760c0935af89f0dea993"
+    },
     "handlebars-pure-patterns": {
       "source": "tomevault-io/skills-registry",
       "commit": "36ab336e53b3d451b4601572a978d314b7cda617",
