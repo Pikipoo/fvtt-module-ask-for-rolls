@@ -21,7 +21,7 @@ bun run test      # Vitest in watch mode (bun run test:run for a single run)
 bun run deploy    # install dist/ into Foundry VTT
 ```
 
-`bun run deploy` reads `FOUNDRY_INSTALL_PATH` from `.env`. Set it to the directory that contains Foundry's `Data` folder:
+Copy `.env.template` to `.env`. `bun run deploy` reads `FOUNDRY_INSTALL_PATH` from it. Set it to the directory that contains Foundry's `Data` folder:
 
 - Portable install: the directory you extracted Foundry into.
 - Standard install: the user data directory.
