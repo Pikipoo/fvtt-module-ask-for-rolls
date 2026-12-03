@@ -1,40 +1,61 @@
 {
-  "version": 2,
   "skills": {
+    "bash-pro": {
+      "commit": "5b57a764fbbe0314fadfc33834c4e4df62b764a4",
+      "computedHash": "146af38a25a476f093159b6d76019394bd2413172a5810b65047952f7ff7b426",
+      "skillPath": "cli-tool/components/skills/development/bash-pro/SKILL.md",
+      "source": "davila7/claude-code-templates",
+      "sourceType": "github"
+    },
+    "clean-code": {
+      "commit": "5b57a764fbbe0314fadfc33834c4e4df62b764a4",
+      "computedHash": "172c1e5a8dde4ff4d9cb362f3ccdc2a5fb89e2917234eed523370d024d1dd5bf",
+      "skillPath": "cli-tool/components/skills/development/clean-code/SKILL.md",
+      "source": "davila7/claude-code-templates",
+      "sourceType": "github"
+    },
     "css-expert": {
-      "source": "RightNow-AI/openfang",
       "commit": "acf2587e46be174c10200489c9a2d23a39a98aeb",
-      "sourceType": "github",
+      "computedHash": "f0a7c2081dd0b8c09516eb480b2fbfe3478bb5e5df94760c0935af89f0dea993",
       "skillPath": "crates/openfang-skills/bundled/css-expert/SKILL.md",
-      "computedHash": "f0a7c2081dd0b8c09516eb480b2fbfe3478bb5e5df94760c0935af89f0dea993"
+      "source": "RightNow-AI/openfang",
+      "sourceType": "github"
+    },
+    "github-workflow-automation": {
+      "commit": "ac573401e290f894bae13bf01d4b7cbda71b5995",
+      "computedHash": "852eb04c1044653619194b70dff2588a225299f17941322a100233e3c81e6eaf",
+      "skillPath": ".claude/skills/github-workflow-automation/SKILL.md",
+      "source": "ruvnet/RuView",
+      "sourceType": "github"
     },
     "handlebars-pure-patterns": {
-      "source": "tomevault-io/skills-registry",
       "commit": "36ab336e53b3d451b4601572a978d314b7cda617",
-      "sourceType": "github",
+      "computedHash": "223f5a996580ec74f3240d59db60dff7adaf5e9508217e420b94a3fffa7de8d0",
       "skillPath": "ecelayes--roots-skills--handlebars/SKILL.md",
-      "computedHash": "223f5a996580ec74f3240d59db60dff7adaf5e9508217e420b94a3fffa7de8d0"
+      "source": "tomevault-io/skills-registry",
+      "sourceType": "github"
     },
     "typescript-patterns": {
-      "source": "affaan-m/ECC",
       "commit": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
-      "sourceType": "github",
+      "computedHash": "7bf6b11a0e0b2bbccb5bcc90c30222842ae735effe85178fbeba58b50ce4891b",
       "skillPath": "skills/typescript-patterns/SKILL.md",
-      "computedHash": "7bf6b11a0e0b2bbccb5bcc90c30222842ae735effe85178fbeba58b50ce4891b"
+      "source": "affaan-m/ECC",
+      "sourceType": "github"
     },
     "typescript-testing": {
-      "source": "ComposioHQ/composio",
       "commit": "981f45c59c95d46471ee5b50cd97f913950dac70",
-      "sourceType": "github",
+      "computedHash": "01d39287864ffe9a5ff437c5b8e8828eecc4ef8ee25de742475d2b343bd520af",
       "skillPath": ".agents/skills/typescript-testing/SKILL.md",
-      "computedHash": "01d39287864ffe9a5ff437c5b8e8828eecc4ef8ee25de742475d2b343bd520af"
+      "source": "ComposioHQ/composio",
+      "sourceType": "github"
     },
     "vite-patterns": {
-      "source": "affaan-m/ECC",
       "commit": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
-      "sourceType": "github",
+      "computedHash": "b0b6fbb9657445c7f0708cb8d185aa735f574a18877aa790bc530942208c8462",
       "skillPath": "skills/vite-patterns/SKILL.md",
-      "computedHash": "b0b6fbb9657445c7f0708cb8d185aa735f574a18877aa790bc530942208c8462"
+      "source": "affaan-m/ECC",
+      "sourceType": "github"
     }
-  }
+  },
+  "version": 2
 }
