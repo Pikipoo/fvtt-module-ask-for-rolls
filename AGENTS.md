@@ -1,3 +1,28 @@
+## Development
+
+1. Use `clean-code` for code changes in any language, plus the skills that match the change:
+   - `typescript-patterns` for TypeScript
+   - `foundry-vtt-dev` for Foundry APIs, `src/module.json`, and localization
+   - `handlebars-pure-patterns` for Handlebars templates
+   - `css-expert` for `src/styles/`
+   - `impeccable` for UI design
+   - `vite-patterns` for `vite.config.ts`
+   - `bash-pro` for shell scripts
+   - `documentation-templates` for `README.md` and `CHANGELOG.md`
+   - `foundry-session` for checking a change in a running Foundry world, driven with the Playwright MCP tools
+2. Use Context7 for library and API documentation, code generation, setup, and configuration.
+3. Run `bun run test:run` and `bun run build` (which also type-checks) after code changes. Write all tests with Vitest, including tests for shell scripts.
+
+Where a skill disagrees with this repository, follow the repository. Known cases:
+
+- `clean-code`: step 3 replaces its verification scripts, which are not installed.
+- `bash-pro`: step 3 replaces Bats.
+- `foundry-vtt-dev`: types come from the `fvtt-types` package.
+- `foundry-session`: its world name, bundle path, and tool names come from a Shadowrun 5e project.
+- `typescript-testing` targets the Composio monorepo, and `github-workflow-automation` is built on `ruv-swarm` and `claude-flow`. For tests use step 3; for workflows follow the existing files in `.github/workflows/`.
+
+Use human attribution only in commit messages. Omit `Co-Authored-By` trailers and AI credits.
+
 ## Agent skills
 
 ### Issue tracker
