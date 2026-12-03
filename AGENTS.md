@@ -37,6 +37,10 @@ The five default roles, recorded on each issue's `Status:` line. See `docs/agent
 
 Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
 
+### Foundry source
+
+The code of Foundry core, the `wfrp4e` system, `warhammer-lib`, and other modules, installed or on GitHub. Read `docs/agents/foundry-source.md` before designing, writing, or debugging code that calls, hooks into, or overrides any of them.
+
 ### Foundry control
 
 Starting Foundry, logging in, deploying, live testing, and session actions. Read `docs/agents/foundry-control.md` before any Playwright or `foundry-mcp` call.
