@@ -1,6 +1,6 @@
-# Ask A Roll
+# Ask for Rolls
 
-Ask A Roll is a Foundry VTT module that lets Game Masters ask their players to make rolls.
+Ask for Rolls is a Foundry VTT module that lets Game Masters ask their players to make rolls.
 
 Built with TypeScript, Vite, and Bun.
 

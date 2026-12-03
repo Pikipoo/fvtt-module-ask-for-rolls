@@ -104,7 +104,7 @@ P = Playwright, F = `foundry-mcp`.
 ## Development loop
 
 1. `bun run test:run`, then `bun run build`.
-2. Check the deploy target before answering the prompt: `dist/module.json` id is `askaroll`, the target is `<install>/Data/modules/askaroll`, and it is not a symlink (a symlink could point at a working copy). Anything else: do not deploy, report.
+2. Check the deploy target before answering the prompt: `dist/module.json` id is `ask-for-rolls`, the target is `<install>/Data/modules/ask-for-rolls`, and it is not a symlink (a symlink could point at a working copy). Anything else: do not deploy, report.
 3. `printf 'y\n' | bun run deploy`. Never edit `deploy.sh` to skip the prompt. (The tests already cover piped `y`.)
 4. `src/module.json` unchanged: reload `/game`. Changed: return to setup and relaunch the world, because Foundry caches manifests [unverified].
 5. Run the smoke test. Confirm the served `scripts/module.js` matches `dist/` by hash.
@@ -118,17 +118,17 @@ P = Playwright, F = `foundry-mcp`.
 **Smoke test for today's module:**
 
 1. Reload `/game`, wait for `game.ready`.
-2. `game.modules.get("askaroll")?.active === true`.
-3. Console (level `info`) has `askaroll | Initializing` and `askaroll | Ready`.
-4. No console error whose text or URL contains `askaroll`. Known noise, not failures: `WFRP4eActiveEffectModel must define a changes field` and `CONFIG.Dice.rollModes is deprecated` (warhammer-lib).
+2. `game.modules.get("ask-for-rolls")?.active === true`.
+3. Console (level `info`) has `ask-for-rolls | Initializing` and `ask-for-rolls | Ready`.
+4. No console error whose text or URL contains `ask-for-rolls`. Known noise, not failures: `WFRP4eActiveEffectModel must define a changes field` and `CONFIG.Dice.rollModes is deprecated` (warhammer-lib).
 
-`askaroll` must first be enabled, once: merge `askaroll: true` into `core.moduleConfiguration`, keeping every other key, then reload.
+`ask-for-rolls` must first be enabled, once: merge `ask-for-rolls: true` into `core.moduleConfiguration`, keeping every other key, then reload.
 
-**Future feature tests:** baseline, act through the module's UI, assert on documents and DOM for each client, clean up, compare with the baseline. The GM and a player run as two tabs in one Playwright server: GM in the default context, player in `isolatedContext: "player"`. The player needs its own user, since one user cannot join twice. A passwordless `[askaroll-test] player` user is enough, and adds no secret. Deferred until roll requests exist.
+**Future feature tests:** baseline, act through the module's UI, assert on documents and DOM for each client, clean up, compare with the baseline. The GM and a player run as two tabs in one Playwright server: GM in the default context, player in `isolatedContext: "player"`. The player needs its own user, since one user cannot join twice. A passwordless `[ask-for-rolls-test] player` user is enough, and adds no secret. Deferred until roll requests exist.
 
-**Test data:** names start with `[askaroll-test]`. Record each created id and delete by id. Baseline = document counts per collection plus the last message id, taken after the bridge settles. The bridge writes its own settings (`lastConnectionState`) on GM login, so exclude `foundry-mcp-bridge.*`.
+**Test data:** names start with `[ask-for-rolls-test]`. Record each created id and delete by id. Baseline = document counts per collection plus the last message id, taken after the bridge settles. The bridge writes its own settings (`lastConnectionState`) on GM login, so exclude `foundry-mcp-bridge.*`.
 
-**Session-action test:** with F, whisper `[askaroll-test] ping` to `Gamemaster` (`whisperTo`, so no bubble) as the existing character `Gismondo`. Confirm its id and text with P, delete it with P, compare with the baseline.
+**Session-action test:** with F, whisper `[ask-for-rolls-test] ping` to `Gamemaster` (`whisperTo`, so no bubble) as the existing character `Gismondo`. Confirm its id and text with P, delete it with P, compare with the baseline.
 
 **Evidence:** results go in the final report. Screenshots stay in Playwright's Windows output folder (`%TEMP%\.playwright-mcp`). Nothing is committed.
 
@@ -138,11 +138,11 @@ Scope: world `fvtt-dev-world-1` only. Any other world means stop and ask.
 
 | Allowed without asking | Ask first | Never |
 | --- | --- | --- |
-| Start Foundry, admin login, launch, join as Gamemaster | Deleting or updating documents that are not `[askaroll-test]` | Print, store, or screenshot the password |
+| Start Foundry, admin login, launch, join as Gamemaster | Deleting or updating documents that are not `[ask-for-rolls-test]` | Print, store, or screenshot the password |
 | Reload, read anything in the world | Creating users, changing permissions | Modify `.env`, `.agents/`, `skills-lock.json`, the vendored skill |
-| Build, test, deploy `askaroll` to the checked target | Enabling or disabling any module other than `askaroll` | Accept a migration |
-| Enable `askaroll` in this world | Changing world settings or scenes players see | Kick or log out another client |
-| Create, update, delete `[askaroll-test]` data | Stopping or restarting Foundry, returning to setup | Use a second GM login while one is active |
+| Build, test, deploy `ask-for-rolls` to the checked target | Enabling or disabling any module other than `ask-for-rolls` | Accept a migration |
+| Enable `ask-for-rolls` in this world | Changing world settings or scenes players see | Kick or log out another client |
+| Create, update, delete `[ask-for-rolls-test]` data | Stopping or restarting Foundry, returning to setup | Use a second GM login while one is active |
 | | Commits, dependencies, deleting repo files | Guess a credential |
 
 The first column follows from "you have permission to do all"; open question 4 confirms it.

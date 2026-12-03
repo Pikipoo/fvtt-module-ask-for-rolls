@@ -30,7 +30,7 @@ test("a tagged build takes its version and download URL from the tag", () => {
   const manifest = build("v9.8.7");
   expect(manifest.version).toBe("9.8.7");
   expect(manifest.download).toBe(
-    "https://github.com/Pikipoo/fvtt-module-askaroll/releases/download/v9.8.7/module.zip"
+    "https://github.com/Pikipoo/fvtt-module-ask-for-rolls/releases/download/v9.8.7/module.zip"
   );
 });
 

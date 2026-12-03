@@ -1,6 +1,6 @@
 # Foundry control
 
-Operate the user's Foundry VTT: start it, log in, deploy and test `askaroll`, and run session actions. The user does nothing unless a step fails.
+Operate the user's Foundry VTT: start it, log in, deploy and test `ask-for-rolls`, and run session actions. The user does nothing unless a step fails.
 
 | Term | Value |
 | --- | --- |
@@ -87,7 +87,7 @@ All three, every session, before any write:
 | Chat as an actor | `create-chat-message` | Playwright `ChatMessage.create` |
 | Delete a chat message | Playwright `game.messages.get(id).delete()` | none |
 | UI, console, module state, settings, screenshots | Playwright | none |
-| `askaroll` roll requests | Playwright, through the module's own UI | none: `request-player-rolls` tests the bridge, not this module |
+| `ask-for-rolls` roll requests | Playwright, through the module's own UI | none: `request-player-rolls` tests the bridge, not this module |
 
 ## Development loop
 
@@ -96,13 +96,13 @@ All three, every session, before any write:
 
    ```bash
    foundry=$(node --env-file=.env -p process.env.FOUNDRY_INSTALL_PATH)
-   [[ $(node -p 'JSON.parse(fs.readFileSync("dist/module.json", "utf-8")).id') == askaroll ]] &&
-     [[ ! -L $foundry/Data/modules/askaroll ]] &&
+   [[ $(node -p 'JSON.parse(fs.readFileSync("dist/module.json", "utf-8")).id') == ask-for-rolls ]] &&
+     [[ ! -L $foundry/Data/modules/ask-for-rolls ]] &&
      printf 'y\n' | bun run deploy
    ```
 
 3. Reload `/game`. If `src/module.json` changed, return to setup and relaunch instead, when no other user is connected.
-4. Compare `sha256sum dist/scripts/module.js` with the SHA-256 of `/modules/askaroll/scripts/module.js` fetched in the page with `cache: "no-store"`.
+4. Compare `sha256sum dist/scripts/module.js` with the SHA-256 of `/modules/ask-for-rolls/scripts/module.js` fetched in the page with `cache: "no-store"`.
 5. Run the smoke test.
 
 ## Automated testing
@@ -113,27 +113,27 @@ Vitest keeps pure logic, build output, and shell scripts. Live tests keep what n
 
 Reload `/game` and wait for `game.ready`. All must hold:
 
-- `game.modules.get("askaroll")?.active === true`
-- Console, level `info`: `askaroll | Initializing` and `askaroll | Ready`
-- No console error whose text or URL contains `askaroll`
+- `game.modules.get("ask-for-rolls")?.active === true`
+- Console, level `info`: `ask-for-rolls | Initializing` and `ask-for-rolls | Ready`
+- No console error whose text or URL contains `ask-for-rolls`
 
 Not failures: the error `WFRP4eActiveEffectModel must define a changes field` and the `CONFIG.Dice.rollModes is deprecated` warnings.
 
-If the module is inactive, merge `askaroll: true` into the `core.moduleConfiguration` setting, keeping every other key, then reload.
+If the module is inactive, merge `ask-for-rolls: true` into the `core.moduleConfiguration` setting, keeping every other key, then reload.
 
 ### Feature tests
 
 1. Baseline: document count per collection plus the last message id, after `foundry-mcp` connects. The bridge writes its own `foundry-mcp-bridge.*` settings on GM login, so leave them out.
 2. Act through the module's UI.
 3. Assert on documents and DOM, in each client.
-4. Clean up: names start with `[askaroll-test]`. Record each created id, delete by id.
+4. Clean up: names start with `[ask-for-rolls-test]`. Record each created id, delete by id.
 5. Done when the baseline matches.
 
 For a GM and a player at once, keep the GM in the default context and open the player with `browser_tabs` `isolatedContext: "player"`. The player needs its own world user, because a user already in the world is disabled on Join. Creating that user needs the user's OK.
 
 ### Chat test
 
-With `foundry-mcp`, send `[askaroll-test] ping` as actor `Gismondo` with `whisperTo: ["Gamemaster"]`. Confirm the returned id in Playwright, delete it there, and compare the baseline.
+With `foundry-mcp`, send `[ask-for-rolls-test] ping` as actor `Gismondo` with `whisperTo: ["Gamemaster"]`. Confirm the returned id in Playwright, delete it there, and compare the baseline.
 
 Screenshots stay in Playwright's Windows output folder: omit `filename`, which writes under a stray `C:\home\` instead. Results go in the report.
 
@@ -141,9 +141,9 @@ Screenshots stay in Playwright's Windows output folder: omit `filename`, which w
 
 | Without asking | Ask first | Never |
 | --- | --- | --- |
-| Start Foundry, admin login, launch, join as `Gamemaster` | Change or delete anything without the `[askaroll-test]` prefix | Expose the password, or edit `.env`, `.agents/`, `skills-lock.json`, or the vendored skills |
+| Start Foundry, admin login, launch, join as `Gamemaster` | Change or delete anything without the `[ask-for-rolls-test]` prefix | Expose the password, or edit `.env`, `.agents/`, `skills-lock.json`, or the vendored skills |
 | Read and reload | Create users or change permissions | Accept a migration |
-| Build, test, deploy `askaroll` | Enable or disable any other module | Log out another client |
-| Enable `askaroll` | Change world settings or scenes players see | Guess a credential |
-| Create, update, delete `[askaroll-test]` data | Stop or restart Foundry | Open a second GM client |
+| Build, test, deploy `ask-for-rolls` | Enable or disable any other module | Log out another client |
+| Enable `ask-for-rolls` | Change world settings or scenes players see | Guess a credential |
+| Create, update, delete `[ask-for-rolls-test]` data | Stop or restart Foundry | Open a second GM client |
 | Return to setup after a `module.json` change, if no other user is connected | Commit, add a dependency, delete a repo file | Write in any other world |
