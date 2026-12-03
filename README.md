@@ -18,8 +18,13 @@ bun install       # install dependencies
 bun run build     # type-check, then build into dist/
 bun run watch     # rebuild on change
 bun run test      # Vitest in watch mode (bun run test:run for a single run)
-bun run deploy    # copy dist/ to DEPLOY_DIST_PATH (set it in .env)
+bun run deploy    # install dist/ into Foundry VTT
 ```
+
+`bun run deploy` reads `FOUNDRY_INSTALL_PATH` from `.env`. Set it to the directory that contains Foundry's `Data` folder:
+
+- Portable install: the directory you extracted Foundry into.
+- Standard install: the user data directory.
 
 ## License
 
