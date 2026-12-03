@@ -31,14 +31,15 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      - name: Build
-        env:
-          GH_PROJECT: ${{ github.repository }}
-        run: MODULE_VERSION="${GH_TAG#v}" bun run build
+      - name: Test
+        run: bun run test:run
+
+      - name: Build # version and download URL come from GH_TAG
+        run: bun run build
 
       - name: Create zip archive
         working-directory: dist
-        run: zip -r module.zip module.json style.css scripts/ templates/ languages/
+        run: zip -r module.zip . -x '.?*' '*/.*'
 
       - name: Upload release assets
         env:

@@ -1,5 +1,5 @@
 {
-  "$schema": "https://json.schemastore.org/foundryvtt-manifest.json",
+  "$schema": "https://json.schemastore.org/foundryvtt-module-manifest.json",
   "id": "askaroll",
   "title": "Ask A Roll",
   "description": "Ask your players to make rolls for you.",
