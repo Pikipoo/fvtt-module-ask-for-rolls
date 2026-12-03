@@ -21,6 +21,13 @@
       "source": "RightNow-AI/openfang",
       "sourceType": "github"
     },
+    "documentation-templates": {
+      "commit": "5b57a764fbbe0314fadfc33834c4e4df62b764a4",
+      "computedHash": "9628b55fc49b4f96c8ad48bdfc5e1ae49ab95b22c725f278991d671d93e30983",
+      "skillPath": "cli-tool/components/skills/document-processing/documentation-templates/SKILL.md",
+      "source": "davila7/claude-code-templates",
+      "sourceType": "github"
+    },
     "github-workflow-automation": {
       "commit": "ac573401e290f894bae13bf01d4b7cbda71b5995",
       "computedHash": "852eb04c1044653619194b70dff2588a225299f17941322a100233e3c81e6eaf",
