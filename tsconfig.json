@@ -1,23 +1,18 @@
 {
   "compilerOptions": {
-    "types": ["fvtt-types"],
+    "types": ["fvtt-types", "vite/client", "node"],
     "target": "esnext",
-    "useDefineForClassFields": true,
     "module": "esnext",
-    "lib": ["esnext", "dom"],
     "moduleResolution": "bundler",
-    "strict": true,
-    "sourceMap": true,
-    "resolveJsonModule": true,
-    "isolatedModules": false,
-    "esModuleInterop": true,
     "noEmit": true,
+    "skipLibCheck": true,
+    "verbatimModuleSyntax": true,
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "noImplicitReturns": true,
-    "noImplicitOverride": true,
-    "noImplicitAny": true,
-    "skipLibCheck": true
+    "noImplicitOverride": true
   },
-  "include": ["src"]
+  "include": ["src", "scripts", "vite.config.ts"]
 }

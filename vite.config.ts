@@ -1,17 +1,15 @@
-import * as fsPromises from "fs/promises";
-import copy from "rollup-plugin-copy";
-import { defineConfig, Plugin } from "vite";
+import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import { defineConfig, type Plugin } from "vite";
 
-const moduleVersion = process.env.MODULE_VERSION;
-const githubProject = process.env.GH_PROJECT;
-const githubTag = process.env.GH_TAG;
-
-console.log(process.env.VSCODE_INJECTION);
+// Set only when publishing a release.
+const tag = process.env.GH_TAG;
 
 export default defineConfig({
   build: {
-    outDir: "dist",
-    sourcemap: true,
+    sourcemap: !tag,
+    // Foundry builds sheet ids from class names, so they must not be mangled.
+    minify: false,
     lib: {
       entry: "src/ts/module.ts",
       formats: ["es"],
@@ -19,48 +17,32 @@ export default defineConfig({
       cssFileName: "style",
     },
   },
-  plugins: [
-    updateModuleManifestPlugin(),
-    copy({
-      targets: [
-        { src: "src/languages", dest: "dist" },
-        { src: "src/templates", dest: "dist" },
-      ],
-      hook: "writeBundle",
-    }),
-  ],
+  plugins: [foundryManifest()],
 });
 
-function updateModuleManifestPlugin(): Plugin {
+function foundryManifest(): Plugin {
   return {
-    name: "update-module-manifest",
-    async writeBundle(): Promise<void> {
-      const packageContents = JSON.parse(
-        await fsPromises.readFile("./package.json", "utf-8")
-      ) as Record<string, unknown>;
-      const version = moduleVersion || (packageContents.version as string);
-      const manifestContents: string = await fsPromises.readFile(
-        "src/module.json",
-        "utf-8"
+    name: "foundry-manifest",
+    apply: "build",
+    buildStart() {
+      // Vite copies public/ on every build but does not watch it.
+      this.addWatchFile(resolve("public"));
+    },
+    async generateBundle() {
+      const [manifest, pkg] = await Promise.all(
+        ["src/module.json", "package.json"].map(async (file) =>
+          JSON.parse(await readFile(file, "utf-8"))
+        )
       );
-      const manifestJson = JSON.parse(manifestContents) as Record<
-        string,
-        unknown
-      >;
-      manifestJson["version"] = version;
-      if (githubProject) {
-        const baseUrl = `https://github.com/${githubProject}/releases`;
-        manifestJson["manifest"] = `${baseUrl}/latest/download/module.json`;
-        if (githubTag) {
-          manifestJson[
-            "download"
-          ] = `${baseUrl}/download/${githubTag}/module.zip`;
-        }
+      manifest.version = tag ? tag.replace(/^v/, "") : pkg.version;
+      if (tag) {
+        manifest.download = `${manifest.url}/releases/download/${tag}/module.zip`;
       }
-      await fsPromises.writeFile(
-        "dist/module.json",
-        JSON.stringify(manifestJson, null, 4)
-      );
+      this.emitFile({
+        type: "asset",
+        fileName: "module.json",
+        source: JSON.stringify(manifest, null, 2),
+      });
     },
   };
 }

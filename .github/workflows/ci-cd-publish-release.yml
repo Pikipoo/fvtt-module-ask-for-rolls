@@ -1,60 +1,47 @@
 name: CI/CD - Publish release
-run-name: CI/CD - [${{ github.event.release.name }}] Publish release by ${{ github.actor }}
+run-name: CI/CD - [${{ github.event.release.tag_name }}] Publish release by ${{ github.actor }}
 
 on:
   release:
     types: [published]
 
 concurrency:
-  group: "${{ github.workflow }}-${{ github.event.release.name }}"
+  group: ${{ github.workflow }}-${{ github.event.release.tag_name }}
   cancel-in-progress: true
 
 jobs:
-  build:
+  publish:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    env:
+      GH_TAG: ${{ github.event.release.tag_name }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
-      - name: Setup node
-        uses: actions/setup-node@v6
+      - name: Setup Node
+        uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version-file: .node-version
 
-      - name: Setup Bun
+      - name: Setup Bun # version comes from packageManager in package.json
         uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.3.13
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      - name: Extract tag version number
-        id: get_version
-        uses: battila7/get-version-action@v2
+      - name: Test
+        run: bun run test:run
 
-      - name: Run Vite build
-        env:
-          MODULE_VERSION: ${{steps.get_version.outputs.version-without-v}}
-          GH_PROJECT: ${{github.repository}}
-          GH_TAG: ${{github.event.release.tag_name}}
+      - name: Build # version and download URL come from GH_TAG
         run: bun run build
 
       - name: Create zip archive
         working-directory: dist
-        run: zip -r ./module.zip module.json style.css scripts/ templates/ languages/
+        run: zip -r module.zip . -x '.?*' '*/.*'
 
-      - name: Update release with files
-        id: create_version_release
-        uses: ncipollo/release-action@v1
-        with:
-          allowUpdates: true # Set this to false if you want to prevent updating existing releases
-          name: ${{ github.event.release.name }}
-          draft: ${{ github.event.release.draft }}
-          prerelease: ${{ github.event.release.prerelease }}
-          token: ${{ secrets.GITHUB_TOKEN }}
-          artifacts: "./dist/module.json, ./dist/module.zip"
-          tag: ${{ github.event.release.tag_name }}
-          body: ${{ github.event.release.body }}
+      - name: Upload release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GH_TAG" dist/module.json dist/module.zip --clobber
