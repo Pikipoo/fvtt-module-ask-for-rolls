@@ -29,3 +29,9 @@ dist-ssr
 .worktrees/
 **/codemap.md
 .slim/
+
+# AI
+.claude/
+.agents/
+.opencode/
+.codex/
