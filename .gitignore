@@ -33,3 +33,4 @@ dist-ssr
 # AI
 .claude/
 .agents/
+.opencode/
