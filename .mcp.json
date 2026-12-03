@@ -28,8 +28,13 @@
     },
     "playwright": {
       "type": "stdio",
-      "command": "npx",
-      "args": ["-y", "@playwright/mcp@latest"]
+      "command": "powershell.exe",
+      "args": [
+        "-NoProfile",
+        "-NonInteractive",
+        "-Command",
+        "Set-Location $env:USERPROFILE; npx.cmd -y @playwright/mcp@latest"
+      ]
     },
     "foundry-mcp": {
       "command": "node",
