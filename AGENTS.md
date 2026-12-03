@@ -36,3 +36,7 @@ The five default roles, recorded on each issue's `Status:` line. See `docs/agent
 ### Domain docs
 
 Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+### Foundry control
+
+Starting Foundry, logging in, deploying, live testing, and session actions. Read `docs/agents/foundry-control.md` before any Playwright or `foundry-mcp` call.

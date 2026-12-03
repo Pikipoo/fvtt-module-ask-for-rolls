@@ -36,6 +36,20 @@
         "Set-Location $env:USERPROFILE; npx.cmd -y @playwright/mcp@latest"
       ]
     },
+    "playwright-admin": {
+      "type": "stdio",
+      "command": "powershell.exe",
+      "args": [
+        "-NoProfile",
+        "-NonInteractive",
+        "-Command",
+        "Set-Location $env:USERPROFILE; npx.cmd -y @playwright/mcp@latest --isolated --headless"
+      ],
+      "env": {
+        "PLAYWRIGHT_MCP_SECRETS_FILE": "${PWD}/.env",
+        "WSLENV": "PLAYWRIGHT_MCP_SECRETS_FILE/p"
+      }
+    },
     "foundry-mcp": {
       "command": "node",
       "args": ["${CUSTOM_LOCAL_MCP_INSTALL_PATH}/foundry-vtt-mcp/packages/mcp-server/dist/index.js"]
