@@ -28,6 +28,13 @@
       "source": "davila7/claude-code-templates",
       "sourceType": "github"
     },
+    "foundry-session": {
+      "commit": "780a3e52a3f35c0b018dedc434e3f827688c8c22",
+      "computedHash": "b7f3a998a56c8aa57c2be5fb944a033f5f6cefa3aaa911ad31ceb36554d735ea",
+      "skillPath": ".github/skills/foundry-session/SKILL.md",
+      "source": "SR5-FoundryVTT/SR5-FoundryVTT",
+      "sourceType": "github"
+    },
     "github-workflow-automation": {
       "commit": "ac573401e290f894bae13bf01d4b7cbda71b5995",
       "computedHash": "852eb04c1044653619194b70dff2588a225299f17941322a100233e3c81e6eaf",
