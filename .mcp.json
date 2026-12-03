@@ -26,5 +26,10 @@
         "x-api-key": "${EXA_API_KEY}"
       }
     }
+  },
+  "playwright": {
+    "type": "stdio",
+    "command": "npx",
+    "args": ["-y", "@playwright/mcp@latest"]
   }
 }
