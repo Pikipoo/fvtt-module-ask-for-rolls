@@ -21,8 +21,6 @@ Where a skill disagrees with this repository, follow the repository. Known cases
 - `foundry-session`: its world name, bundle path, and tool names come from a Shadowrun 5e project.
 - `typescript-testing` targets the Composio monorepo, and `github-workflow-automation` is built on `ruv-swarm` and `claude-flow`. For tests use step 3; for workflows follow the existing files in `.github/workflows/`.
 
-Use human attribution only in commit messages. Omit `Co-Authored-By` trailers and AI credits.
-
 ## Agent skills
 
 ### Issue tracker
