@@ -1,6 +1,6 @@
 import { moduleId } from "../constants";
-import { readMark, type Mark } from "./roll-message";
-import { apply } from "./rules";
+import { readMark } from "./roll-message";
+import { apply, type RollRequestEvent } from "./rules";
 
 let writes = Promise.resolve();
 
@@ -9,19 +9,24 @@ export function recordResponse(message: ChatMessage.Implementation): void {
   if (!game.users.activeGM?.isSelf) return;
   const mark = readMark(message);
   if (!mark) return;
-  // One write at a time, so two Responses arriving together cannot overwrite each other.
-  writes = writes
-    .then(() => linkToCard(message.id!, mark))
-    .catch((error: unknown) => console.error(`${moduleId} | Could not record a Response`, error));
+  const response = { participant: mark.participant, roll: mark.roll, message: message.id! };
+  updateCard(mark.card, { type: "responseRecorded", response });
 }
 
-async function linkToCard(messageId: string, mark: Mark): Promise<void> {
-  const card = game.messages.get(mark.card);
+/**
+ * Applies an event to a card's stored state. Only GMs can write to a card.
+ * One write at a time, so two events arriving together cannot overwrite each other.
+ */
+export function updateCard(cardId: string, event: RollRequestEvent): void {
+  writes = writes
+    .then(() => write(cardId, event))
+    .catch((error: unknown) => console.error(`${moduleId} | Could not update a Roll Request`, error));
+}
+
+async function write(cardId: string, event: RollRequestEvent): Promise<void> {
+  const card = game.messages.get(cardId);
   const request = card?.getFlag(moduleId, "request");
   if (!card || !request) return;
-  const next = apply(request, {
-    type: "responseRecorded",
-    response: { participant: mark.participant, roll: mark.roll, message: messageId },
-  });
+  const next = apply(request, event);
   if (next !== request) await card.setFlag(moduleId, "request", next);
 }

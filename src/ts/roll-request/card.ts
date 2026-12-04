@@ -1,5 +1,6 @@
 import { moduleId } from "../constants";
 import { launch } from "./launcher";
+import { updateCard } from "./recorder";
 import { readOutcome } from "./roll-message";
 import { view, type Outcome, type Outcomes, type RequestedRoll, type RollRequest } from "./rules";
 
@@ -8,8 +9,10 @@ const template = `modules/${moduleId}/templates/card.hbs`;
 const statusDisplay = {
   pending: { icon: "fa-solid fa-hourglass-half", label: "ask-for-rolls.card.pending" },
   done: { icon: "fa-solid fa-check", label: "ask-for-rolls.card.done" },
+  excused: { icon: "fa-solid fa-user-slash", label: "ask-for-rolls.card.excused" },
   open: { icon: "fa-solid fa-hourglass-half", label: "ask-for-rolls.card.open" },
   complete: { icon: "fa-solid fa-circle-check", label: "ask-for-rolls.card.complete" },
+  cancelled: { icon: "fa-solid fa-ban", label: "ask-for-rolls.card.cancelled" },
 } as const;
 
 export function loadCardTemplate(): Promise<unknown> {
@@ -40,12 +43,29 @@ export function renderCard(message: ChatMessage.Implementation, html: HTMLElemen
   for (const button of content.querySelectorAll<HTMLButtonElement>("button.prompt")) {
     button.addEventListener("click", () => prompt(message.id!, request, button.dataset));
   }
+  for (const button of content.querySelectorAll<HTMLButtonElement>("button.excuse")) {
+    button.addEventListener("click", () => excuse(message.id!, button.dataset));
+  }
+  content.querySelector("button.cancel")?.addEventListener("click", () => void cancel(message.id!));
 }
 
 function prompt(card: string, request: RollRequest, { participant, roll }: DOMStringMap): void {
   const requested = request.rolls.find((r) => r.id === roll);
   if (!participant || !requested) return;
   void launch({ card, roll: requested.id, participant }, requested);
+}
+
+function excuse(card: string, { participant }: DOMStringMap): void {
+  if (participant) updateCard(card, { type: "participantExcused", participant });
+}
+
+/** Cancelling is final, so it asks first. */
+async function cancel(card: string): Promise<void> {
+  const confirmed = await foundry.applications.api.DialogV2.confirm({
+    window: { title: "ask-for-rolls.card.cancel", icon: "fa-solid fa-ban" },
+    content: `<p>${game.i18n.localize("ask-for-rolls.card.cancelQuestion")}</p>`,
+  });
+  if (confirmed) updateCard(card, { type: "rollRequestCancelled" });
 }
 
 function cardContext(request: RollRequest) {
@@ -61,8 +81,10 @@ function cardContext(request: RollRequest) {
       ...row,
       ...displayStatus(row.status),
       promptLabel: game.i18n.format("ask-for-rolls.card.promptLabel", { test, name: row.name }),
+      excuseLabel: game.i18n.format("ask-for-rolls.card.excuseLabel", { name: row.name }),
     })),
     status: shown.status,
+    canCancel: shown.canCancel,
     ...displayStatus(shown.status),
     tally: shown.tally.responded ? game.i18n.format("ask-for-rolls.card.tally", shown.tally) : "",
   };
