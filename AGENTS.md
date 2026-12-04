@@ -14,6 +14,7 @@
    - `foundry-session` for checking a change in a running Foundry world, driven with the Playwright MCP tools
 2. Use Context7 for library and API documentation, code generation, setup, and configuration.
 3. Run `bun run test:run` and `bun run build` (which also type-checks) after code changes. Write all tests with Vitest, including tests for shell scripts.
+4. Then deploy and test live in Foundry, as `docs/agents/foundry-control.md` describes: the smoke test after every change, plus a feature test for each behaviour that needs `game`, hooks, documents, or the DOM. A change is done when both pass.
 
 Where a skill disagrees with this repository, follow the repository. Known cases:
 
@@ -21,7 +22,7 @@ Where a skill disagrees with this repository, follow the repository. Known cases
 - `bash-pro`: step 3 replaces Bats.
 - `foundry-vtt-dev`: types come from the `fvtt-types` package.
 - `foundry-session`: its world name, bundle path, and tool names come from a Shadowrun 5e project.
-- `typescript-testing` targets the Composio monorepo, and `github-workflow-automation` is built on `ruv-swarm` and `claude-flow`. For tests use step 3; for workflows follow the existing files in `.github/workflows/`.
+- `typescript-testing` targets the Composio monorepo, and `github-workflow-automation` is built on `ruv-swarm` and `claude-flow`. For tests use steps 3 and 4; for workflows follow the existing files in `.github/workflows/`.
 
 ## Agent skills
 
