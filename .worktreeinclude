@@ -1,0 +1,26 @@
+# Gitignored files that Claude Code copies into each new worktree it creates
+# (--worktree, EnterWorktree, subagent isolation: worktree).
+# A path is copied only if it matches here AND is gitignored. Files are copied, not linked: keep this small.
+# Not copied, rebuild instead: node_modules/ (bun install), dist/ (bun run build).
+
+# deploy.sh reads FOUNDRY_INSTALL_PATH from it; playwright-admin reads ${PWD}/.env
+.env
+
+# Claude Code settings (MCP approvals, hooks, plugins), agents, commands, skills.
+# Listed one by one so .claude/worktrees/ never gets copied into a worktree.
+.claude/settings.json
+.claude/settings.local.json
+.claude/agents/
+.claude/commands/
+.claude/skills/
+
+# Where most .claude/skills/* symlinks point
+.agents/
+
+# Codex and OpenCode
+.codex/
+.opencode/
+
+# Local tool config (caches and session scratch are left out)
+.serena/project.local.yml
+.impeccable/config.local.json
