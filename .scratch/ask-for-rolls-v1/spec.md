@@ -159,11 +159,13 @@ Starting points from the source, to confirm in the slice that first needs them:
 
 ## Slices
 
-| Issue | Slice | Release |
+One ticket per file in `issues/`, numbered in dependency order. Each ticket's "Blocked by" line holds its edges. A release ships once all of its tickets are done.
+
+| Release | Tickets | Delivers |
 | --- | --- | --- |
-| `issues/01-tracer.md` | Characteristic and skill Tests, Public, from composer to recorded Response | 0.4.0 |
-| `issues/02-all-requested-rolls.md` | Every Requested Roll kind, Dice Rolls, the *all* rule, untrained rules, locking and skip dialog | 0.5.0 |
-| `issues/03-outcome-visibility.md` | Sealed, Private, GM-only, Reveal, NPC rows | 0.6.0 |
-| `issues/04-lifecycle.md` | Edit, Cancel, Excuse, Reset, Duplicate, rerolls | 0.7.0 |
-| `issues/05-reminders-and-absence.md` | Notifications, reminders, offline owners, catch-up, first Response wins | 0.8.0 |
-| `issues/06-gm-tools.md` | Manager window, Drafts, token HUD, Roll for NPCs | 1.0.0 |
+| 0.4.0 | 01–02 | Characteristic and skill Tests, Public, from the composer to a recorded Response |
+| 0.5.0 | 03–08 | Roll settings and locking, *any* and *all*, untrained rules, every Test kind, Dice Rolls |
+| 0.6.0 | 09–10 | Private, GM-only, Sealed and Reveal, NPC rows hidden |
+| 0.7.0 | 11–13 | Excuse, Cancel, Reset, rerolls, editing and Duplicate |
+| 0.8.0 | 14–16 | Catch-up and conflicts, notifications, reminders, offline owners |
+| 1.0.0 | 17–21 | Manager window, Drafts, token HUD, remembered choices, Roll for NPCs, accessibility pass |
