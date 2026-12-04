@@ -1,5 +1,6 @@
 import { moduleId } from "../constants";
 import { postCard } from "../roll-request/card";
+import { cardWhisper, type OutcomeVisibility, type Participant, type RollRequest } from "../roll-request/rules";
 import ApplicationV2 = foundry.applications.api.ApplicationV2;
 
 const { HandlebarsApplicationMixin, DialogV2 } = foundry.applications.api;
@@ -10,11 +11,19 @@ const composerId = `${moduleId}-composer`;
 
 type ActorDocument = Actor.Implementation;
 
+const visibilities = {
+  public: "ask-for-rolls.visibility.public",
+  private: "ask-for-rolls.visibility.private",
+  gmOnly: "ask-for-rolls.visibility.gmOnly",
+} satisfies Record<OutcomeVisibility, string>;
+
 interface ComposerContext {
   participants: ReturnType<typeof participantRow>[];
   characteristics: Record<string, string>;
   difficulties: Record<string, string>;
   difficulty: string;
+  visibilities: Record<OutcomeVisibility, string>;
+  visibility: OutcomeVisibility;
   buttons: object[];
 }
 
@@ -46,6 +55,8 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
       characteristics,
       difficulties: difficultyLabels,
       difficulty: "challenging",
+      visibilities,
+      visibility: "public",
       buttons: [
         {
           type: "submit",
@@ -130,14 +141,17 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
     formData: foundry.applications.ux.FormDataExtended,
   ): Promise<void> {
     if (!this.#participants.length) return;
-    const { characteristic, difficulty, note } = formData.object as Record<string, string>;
-    await postCard({
-      // World and token actors always have a uuid; only unsaved documents lack one.
-      participants: this.#participants.map(({ uuid, name }) => ({ uuid: uuid!, name })),
+    const { characteristic, difficulty, note, visibility } = formData.object as Record<string, string>;
+    const request: RollRequest = {
+      participants: this.#participants.map(toParticipant),
       rolls: [{ id: foundry.utils.randomID(), characteristic: characteristic!, difficulty: difficulty! }],
       note: note?.trim() ?? "",
+      visibility: visibility as OutcomeVisibility,
       responses: [],
-    });
+    };
+    const gms = game.users.filter((user) => user.isGM).map((user) => user.id!);
+    const owners = this.#participants.flatMap((actor) => playerOwners(actor).map((user) => user.id!));
+    await postCard(request, cardWhisper(request.visibility, gms, owners));
   }
 }
 
@@ -152,9 +166,7 @@ function pluralCategory(count: number): Intl.LDMLPluralRule {
 }
 
 function participantRow(actor: ActorDocument) {
-  const owners = game.users
-    .filter((user) => !user.isGM && actor.testUserPermission(user, "OWNER"))
-    .map((user) => user.name);
+  const owners = playerOwners(actor).map((user) => user.name);
   return {
     uuid: actor.uuid,
     name: actor.name,
@@ -162,6 +174,16 @@ function participantRow(actor: ActorDocument) {
     owners: owners.join(", ") || game.i18n.localize("ask-for-rolls.composer.noOwner"),
     removeLabel: game.i18n.format("ask-for-rolls.composer.remove", { name: actor.name }),
   };
+}
+
+function toParticipant(actor: ActorDocument): Participant {
+  // World and token actors always have a uuid; only unsaved documents lack one.
+  return { uuid: actor.uuid!, name: actor.name, npc: !playerOwners(actor).length };
+}
+
+/** The players who own an actor. An actor with none is an NPC. */
+function playerOwners(actor: ActorDocument): User.Implementation[] {
+  return game.users.filter((user) => !user.isGM && actor.testUserPermission(user, "OWNER"));
 }
 
 /** The selected tokens' actors, or else every player's assigned character. */

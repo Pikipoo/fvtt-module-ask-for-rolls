@@ -5,6 +5,8 @@ export interface Participant {
   /** The actor's uuid: a token's synthetic actor for unlinked tokens. */
   uuid: string;
   name: string;
+  /** No player owned the actor when the GM sent the Roll Request. */
+  npc: boolean;
 }
 
 export interface RequestedRoll {
@@ -12,6 +14,18 @@ export interface RequestedRoll {
   characteristic: string;
   difficulty: string;
 }
+
+/** Who may see an Outcome. */
+export type OutcomeVisibility = "public" | "private" | "gmOnly";
+
+/** The roll modes of the system's dialog, in the legacy keys its select uses. */
+export type RollMode = "publicroll" | "gmroll" | "blindroll";
+
+const rollModes = {
+  public: "publicroll",
+  private: "gmroll",
+  gmOnly: "blindroll",
+} as const satisfies Record<OutcomeVisibility, RollMode>;
 
 /** Links a Participant's answer to one Requested Roll to its roll message. */
 export interface Response {
@@ -25,6 +39,7 @@ export interface RollRequest {
   participants: Participant[];
   rolls: RequestedRoll[];
   note: string;
+  visibility: OutcomeVisibility;
   responses: Response[];
 }
 
@@ -49,6 +64,8 @@ export interface RowView {
   name: string;
   status: "pending" | "done";
   outcome?: Outcome;
+  /** Present only for a Responder whose own Outcome is hidden from it. */
+  rolled?: true;
   /** Present only for a Responder. */
   prompt?: { roll: string; enabled: boolean };
 }
@@ -57,6 +74,23 @@ export interface RollRequestView {
   rows: RowView[];
   tally: { succeeded: number; responded: number };
   status: "open" | "complete";
+}
+
+/** The roll mode a Responder's roll is made in, so that its roll message hides the Outcome where it must. */
+export function rollMode(visibility: OutcomeVisibility): RollMode {
+  return rollModes[visibility];
+}
+
+/**
+ * The user ids a card is whispered to. Foundry shows a message with no whisper to everyone, and a whispered
+ * one only to its author and recipients: a GM who is not listed does not see it.
+ */
+export function cardWhisper(
+  visibility: OutcomeVisibility,
+  gms: readonly string[],
+  owners: readonly string[],
+): string[] {
+  return visibility === "public" ? [] : [...new Set([...gms, ...owners])];
 }
 
 export function apply(state: RollRequest, event: RollRequestEvent): RollRequest {
@@ -70,13 +104,17 @@ export function apply(state: RollRequest, event: RollRequestEvent): RollRequest 
 
 export function view(state: RollRequest, viewer: Viewer, outcomes: Outcomes): RollRequestView {
   const rows = state.participants.map((p) => rowView(state, p, viewer, outcomes));
-  const results = state.responses.map((r) => outcomes[r.message]);
+  const shown = state.participants.filter((p) => seesRow(viewer, p)).map((p) => p.uuid);
+  const results = state.responses
+    .filter((r) => shown.includes(r.participant) && seesOutcome(state.visibility, viewer, r.participant))
+    .map((r) => outcomes[r.message]);
   return {
-    rows,
+    rows: rows.filter((row) => shown.includes(row.uuid)),
     tally: {
       succeeded: results.filter((o) => o?.succeeded).length,
       responded: results.length,
     },
+    // Every Participant counts, including those whose row the viewer does not see.
     status: rows.every((row) => row.status === "done") ? "complete" : "open",
   };
 }
@@ -87,10 +125,23 @@ function rowView(state: RollRequest, participant: Participant, viewer: Viewer, o
   const [roll] = state.rolls;
   const response = state.responses.find((r) => r.participant === uuid && r.roll === roll?.id);
   const row: RowView = { uuid, name, status: response ? "done" : "pending" };
+  const seen = seesOutcome(state.visibility, viewer, uuid);
   const outcome = response && outcomes[response.message];
-  if (outcome) row.outcome = outcome;
+  if (outcome && seen) row.outcome = outcome;
+  if (response && !seen && viewer.owned.includes(uuid)) row.rolled = true;
   if (roll && (viewer.isGM || viewer.owned.includes(uuid))) {
     row.prompt = { roll: roll.id, enabled: !response };
   }
   return row;
+}
+
+/** Whether the viewer sees a Participant's row: players never see an NPC's. */
+function seesRow(viewer: Viewer, participant: Participant): boolean {
+  return viewer.isGM || !participant.npc;
+}
+
+/** Whether the viewer may see the Outcomes of a Participant's Responses. */
+function seesOutcome(visibility: OutcomeVisibility, viewer: Viewer, participant: string): boolean {
+  if (viewer.isGM || visibility === "public") return true;
+  return visibility === "private" && viewer.owned.includes(participant);
 }

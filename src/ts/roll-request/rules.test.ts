@@ -1,13 +1,14 @@
 import { describe, expect, test } from "vitest";
-import { apply, view, type Outcomes, type RollRequest, type Viewer } from "./rules";
+import { apply, cardWhisper, rollMode, view, type Outcomes, type RollRequest, type Viewer } from "./rules";
 
 const request: RollRequest = {
   participants: [
-    { uuid: "Actor.ingrid", name: "Ingrid" },
-    { uuid: "Actor.bruno", name: "Bruno" },
+    { uuid: "Actor.ingrid", name: "Ingrid", npc: false },
+    { uuid: "Actor.bruno", name: "Bruno", npc: false },
   ],
   rolls: [{ id: "roll1", characteristic: "ws", difficulty: "challenging" }],
   note: "",
+  visibility: "public",
   responses: [],
 };
 
@@ -106,4 +107,123 @@ describe("the Prompt", () => {
     const shown = view(respond(request, "Actor.ingrid", "msgIngrid"), ingridsPlayer, outcomes);
     expect(shown.rows[0]?.prompt).toEqual({ roll: "roll1", enabled: false });
   });
+});
+
+describe("under Private Outcome Visibility", () => {
+  const answered = respond(
+    respond({ ...request, visibility: "private" }, "Actor.ingrid", "msgIngrid"),
+    "Actor.bruno",
+    "msgBruno",
+  );
+
+  test("a player sees only the status of another player's Participant", () => {
+    expect(view(answered, ingridsPlayer, outcomes).rows[1]).toEqual({
+      uuid: "Actor.bruno",
+      name: "Bruno",
+      status: "done",
+    });
+  });
+
+  test("a player sees the Outcome of a Participant they own", () => {
+    expect(view(answered, ingridsPlayer, outcomes).rows[0]?.outcome).toEqual({
+      succeeded: true,
+      label: "Success, +2 SL",
+    });
+  });
+
+  test("a GM sees every Outcome", () => {
+    expect(view(answered, gm, outcomes).rows.map((row) => row.outcome?.label)).toEqual([
+      "Success, +2 SL",
+      "Failure, -1 SL",
+    ]);
+  });
+
+  test("a player's tally counts only the Outcomes they see", () => {
+    expect(view(answered, ingridsPlayer, outcomes).tally).toEqual({ succeeded: 1, responded: 1 });
+  });
+});
+
+describe("under GM-only Outcome Visibility", () => {
+  const answered = respond(
+    respond({ ...request, visibility: "gmOnly" }, "Actor.ingrid", "msgIngrid"),
+    "Actor.bruno",
+    "msgBruno",
+  );
+
+  test("the Responder sees its own Response as rolled, without its Outcome", () => {
+    const [row] = view(answered, ingridsPlayer, outcomes).rows;
+    expect(row).toMatchObject({ status: "done", rolled: true });
+    expect(row?.outcome).toBeUndefined();
+  });
+
+  test("a player sees only the status of another player's Participant", () => {
+    expect(view(answered, ingridsPlayer, outcomes).rows[1]).toEqual({
+      uuid: "Actor.bruno",
+      name: "Bruno",
+      status: "done",
+    });
+  });
+
+  test("a GM sees every Outcome", () => {
+    expect(view(answered, gm, outcomes).rows.map((row) => row.outcome?.label)).toEqual([
+      "Success, +2 SL",
+      "Failure, -1 SL",
+    ]);
+  });
+
+  test("a player's tally counts no Outcome", () => {
+    expect(view(answered, ingridsPlayer, outcomes).tally).toEqual({ succeeded: 0, responded: 0 });
+  });
+});
+
+describe("an NPC Participant", () => {
+  const withNpc: RollRequest = {
+    ...request,
+    participants: [...request.participants, { uuid: "Actor.goblin", name: "Goblin", npc: true }],
+  };
+
+  test("has no row on a player's card", () => {
+    expect(view(withNpc, ingridsPlayer, {}).rows.map((row) => row.name)).toEqual(["Ingrid", "Bruno"]);
+  });
+
+  test("has a row on a GM's card", () => {
+    expect(view(withNpc, gm, {}).rows.map((row) => row.name)).toEqual(["Ingrid", "Bruno", "Goblin"]);
+  });
+
+  test("counts in no player's tally, even under Public", () => {
+    const answered = respond(withNpc, "Actor.goblin", "msgGoblin");
+    const goblinSucceeded = { msgGoblin: { succeeded: true, label: "Success, +1 SL" } };
+    expect(view(answered, ingridsPlayer, goblinSucceeded).tally).toEqual({ succeeded: 0, responded: 0 });
+  });
+
+  test("keeps the Roll Request Open while Pending, even for a player", () => {
+    const answered = respond(respond(withNpc, "Actor.ingrid", "msgIngrid"), "Actor.bruno", "msgBruno");
+    expect(view(answered, ingridsPlayer, outcomes).status).toBe("open");
+  });
+});
+
+describe("the Outcome Visibility", () => {
+  test.each([
+    ["public", "publicroll"],
+    ["private", "gmroll"],
+    ["gmOnly", "blindroll"],
+  ] as const)("%s makes the Responses' rolls in the %s mode", (visibility, mode) => {
+    expect(rollMode(visibility)).toBe(mode);
+  });
+
+  test("public whispers the card to no one, so that everyone sees it", () => {
+    expect(cardWhisper("public", ["gm"], ["player1"])).toEqual([]);
+  });
+
+  test.each(["private", "gmOnly"] as const)(
+    "%s whispers the card to the GMs and the Participants' owners, each once",
+    (visibility) => {
+      expect(cardWhisper(visibility, ["gm", "assistant"], ["player1", "player2", "player1"])).toEqual([
+        "gm",
+        "assistant",
+        "player1",
+        "player2",
+      ]);
+    },
+  );
 });
