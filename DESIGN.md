@@ -1,0 +1,160 @@
+---
+name: Ask for Rolls
+description: Roll Requests for WFRP in Foundry VTT 14, drawn entirely in Foundry's and wfrp4e's own visual language.
+colors:
+  level-success: "#26b231"
+  level-warning: "#ee9b3a"
+  level-error: "#ce0707"
+  text-secondary-light: "#333333"
+  text-secondary-dark: "#e7d1b1"
+  bright-fill: "#ee9b3a"
+  bright-ink: "#0b0a13"
+typography:
+  body:
+    fontFamily: "Signika, ui-sans-serif, sans-serif"
+    fontSize: "0.875rem"
+  label:
+    fontFamily: "Signika, ui-sans-serif, sans-serif"
+    fontSize: "0.75rem"
+  card-name:
+    fontFamily: "inherit"
+    fontWeight: 700
+rounded:
+  portrait: "4px"
+spacing:
+  xs: "0.25rem"
+  sm: "0.5rem"
+  md: "1rem"
+components:
+  button-send:
+    backgroundColor: "{colors.bright-fill}"
+    textColor: "{colors.bright-ink}"
+  participant-portrait:
+    rounded: "{rounded.portrait}"
+    size: "36px"
+  participant-owners:
+    textColor: "{colors.text-secondary-light}"
+    typography: "{typography.label}"
+  participants-pane:
+    width: "18rem"
+  composer-window:
+    width: "780px"
+---
+
+# Design System: Ask for Rolls
+
+## Overview
+
+**Creative North Star: "The Quiet Ledger"**
+
+Ask for Rolls keeps a ledger of who has rolled and what came of it. It adds no look of its own. Its two surfaces, the GM's composer window and the Roll Request chat card, are drawn in the host's visual language: the composer is a standard Foundry ApplicationV2 window, and the card is a `wfrp4e` chat card with `wfrp4e` chat buttons. The module's own CSS supplies only order (grids, rows, gaps) and status marks. Fonts, colours and controls come from Foundry and the system, and follow Foundry's light and dark themes.
+
+The mood is unobtrusive, trustworthy and period-faithful. Unobtrusive: the GM uses it mid-scene with voice chat running, so nothing should draw the eye but the state of the request. Trustworthy: every row shows its status as icon plus text, and the ledger is never ambiguous. Period-faithful: the card sits among `wfrp4e`'s Old World chat cards without looking like a guest. A Foundry user who has never seen the module should read either surface without being taught.
+
+The rejected references are Ask A Roll v0.2.0's portrait grid and checkbox grid of every roll, and any colour or font that belongs to the module rather than to Foundry or `wfrp4e`.
+
+**Key Characteristics:**
+- No palette and no fonts of its own: every colour and face resolves to a Foundry or `wfrp4e` variable at runtime.
+- Status is always shown as icon plus text, and only the icon carries colour.
+- Dense rows that scan at a glance, built from CSS Grid with gaps of 4, 8 and 16px.
+- Standard Foundry window chrome, form groups, fieldsets and buttons, all unmodified.
+- Both of Foundry's themes are first-class: nothing may work in only one.
+
+## Colors
+
+The module defines no colours of its own. The values below are Foundry 14.371's own, recorded so a reader can check contrast. The code always reads them through Foundry's variables, never as literals.
+
+### Primary
+- **Foundry Bright Amber** (`bright-fill`, Foundry `--color-warm-1`): the fill of Foundry's `button.bright`, which the module uses for exactly one control, the composer's Send button. Its text is **Foundry Ink** (`bright-ink`, `--color-cool-5`). The module never sets either; `cssClass: "bright"` does.
+
+### Tertiary (status levels)
+- **Level Success Green** (`level-success`, `--color-level-success`): the icon of a Done row, a Complete request, and a successful outcome.
+- **Level Warning Amber** (`level-warning`, `--color-level-warning`): the icon of a Pending row and an Open request.
+- **Level Error Red** (`level-error`, `--color-level-error`): the icon of a failed outcome.
+
+### Neutral
+- **Secondary Text** (`text-secondary-light` in the light theme, `text-secondary-dark` in the dark one; Foundry `--color-text-secondary`): the owner line under each Participant's name. Everything else inherits Foundry's or `wfrp4e`'s primary text colour.
+
+### Named Rules
+**The Borrowed Palette Rule.** Every colour in module CSS is a `var(--color-…)` from Foundry. A hex value, an `rgb()` value or a module-defined colour variable in `src/styles/` is a defect.
+
+**The Icon Carries Colour Rule.** A status colour goes on the `<i>` only, never on the text beside it. The text keeps its theme contrast, and the icon is a redundant cue. Level Warning Amber on the light theme falls under 3:1, which is acceptable only because the text, not the icon, carries the meaning.
+
+## Typography
+
+**Body Font:** Signika (Foundry's `--font-body`, with `ui-sans-serif, sans-serif`)
+**Card Font:** inherited from the `wfrp4e` chat log: Signika by default, Caslon under `wfrp4e`'s classic-font chat styling
+
+**Character:** The module sets no family. Windows read in Foundry's Signika. The card inherits whatever `wfrp4e` gives chat messages, so its Caslon headers and body match the system's own Test cards.
+
+### Hierarchy
+- **Title** (Foundry's `h3`): the pane headings in the composer ("Participants", "Requested Rolls") and the card title naming the Test.
+- **Body** (`--font-size-14`, 0.875rem): rows, labels, controls, note. Set by Foundry, not by the module.
+- **Card name** (bold, inherited size): the Participant's name in each card row, so the eye finds the person first.
+- **Label** (`--font-size-12`, 0.75rem, Secondary Text): the owner line under a Participant, as in "No player owner".
+
+### Named Rules
+**The Inherited Type Rule.** Module CSS may set `font-weight` and `font-size: var(--font-size-…)`, never `font-family`.
+
+**The Two-Line Name Rule.** A long Participant name wraps to at most two lines (`line-clamp: 2`, `overflow-wrap: anywhere`). It never truncates to one line and never pushes the Remove button out of its row.
+
+## Layout
+
+**Composer.** A 780px resizable window. Its content is a two-column grid with an 18rem Participants column, a flexible request column, and a footer across both, separated by 1rem gaps. The panes are queried as a container (`container-type: inline-size`). Below a container width of 600px they stack in a single column: Participants, then the request, then the footer. Reading order is left pane, right pane, footer, and focus starts on the first Requested Roll.
+
+**Participant rows.** A three-column grid: a 36px portrait, then the name and owner stacked, then an auto-width Remove button, with 0.5rem gaps and 0.25rem vertical padding. The list scrolls past 24rem and the pane heading shows the count. The add buttons below it wrap and grow to fill the row.
+
+**Requested Roll.** A fieldset holding a two-column grid of stacked form groups (for example, characteristic and difficulty side by side) with 0.5rem gaps.
+
+**Card.** A vertical flex column with 0.5rem gaps: header, rows, summary. Each row is a two-by-two grid: the name and status on top, the outcome and Prompt button below, with gaps of 0.25rem vertically and 0.5rem horizontally. The summary is a wrapping flex row with the overall status on the left and the tally on the right.
+
+**Spacing rhythm.** Three steps only: `xs` 0.25rem inside rows, `sm` 0.5rem between siblings, `md` 1rem between composer panes. Nothing else.
+
+## Elevation & Depth
+
+The module adds no depth. The composer's window frame, shadow and backdrop are Foundry's ApplicationV2 chrome, and the card's frame is `wfrp4e`'s chat message. The module never adds a `box-shadow`, `backdrop-filter` or layered surface, and it shows hierarchy with grid structure and weight alone.
+
+**The No Extra Layer Rule.** A module element never draws a background, border or shadow of its own. Grouping comes from Foundry's `fieldset` and the host frame.
+
+## Shapes
+
+All shapes come from the host: Foundry's buttons and inputs, and `wfrp4e`'s chat button, which is a plain 4px-rounded outline in the light theme and a blue gradient with a ridged gold border in the dark one. The module's one shape decision is a gently rounded portrait (4px radius, `object-fit: cover`, no border). It removes the frame Foundry draws on images, so the 36px portrait reads as a face, not a tile.
+
+## Components
+
+### Buttons
+Native, unchanged.
+- **Send:** Foundry's `button.bright` in the standard `form-footer` part, with a paper-plane icon. It names its count ("Send to 4 Participants") and is disabled with zero Participants.
+- **Add actions:** plain Foundry buttons with a plus icon, wrapping to fill the row under the Participant list.
+- **Remove:** a Foundry icon button (`fa-xmark`) whose `aria-label` names the actor and which shows a tooltip.
+- **Prompt (card):** `wfrp4e`'s `chat-button` with a d10 icon, auto width, and an `aria-label` that names the Test and the Participant. When disabled it drops to 0.5 opacity. The module adds that rule for the light theme only, because `wfrp4e` dims disabled chat buttons only outside it.
+
+### Inputs / Fields
+Foundry's `form-group stacked`: the label above a native `select` or `input`. A Requested Roll is a `fieldset` whose `legend` numbers it. Enter in a text field never submits the composer.
+
+### Participant Row (signature)
+The portrait, then the name and owner line, then Remove. Owner text is Secondary Text at 0.75rem. Ticket 05 adds a status line under the owner line: can roll, untrained but allowed, cannot roll (with the reason) or "Starts Excused". It will be a Status Mark that updates live as the rolls change.
+
+### Card Row (signature)
+Each row of the ledger holds the bold name, a status mark (hourglass for Pending, check for Done), an outcome mark (circle-check for success, circle-xmark for failure, each with its label) and the Prompt button for the Participant's owners. The summary repeats the overall status (hourglass for Open, circle-check for Complete) with the tally beside it.
+
+### Status Mark
+A Font Awesome solid icon (`inert`) followed by localized text, in one span classed `status-<state>` or `outcome-<result>`. The icon takes Level Success Green, Level Warning Amber or Level Error Red, and the text stays in the theme colour.
+
+## Do's and Don'ts
+
+### Do:
+- **Do** read every colour from a Foundry variable: `--color-level-success`, `--color-level-warning`, `--color-level-error`, `--color-text-secondary`.
+- **Do** use Foundry's own classes for controls: `button.bright` for the single primary action, `form-group stacked` for fields, `fieldset` and `legend` for each Requested Roll, and `wfrp4e`'s `chat-button` on the card.
+- **Do** show every status as an `inert` icon plus localized text, coloured on the icon only.
+- **Do** keep spacing to 0.25rem, 0.5rem and 1rem.
+- **Do** lay out rows with CSS Grid and named areas, and stack the composer below a 600px container width.
+- **Do** check every change in both of Foundry's themes.
+
+### Don't:
+- **Don't** add a font, a colour literal, or a module-owned colour variable. PRODUCT.md binds the module to no palette or fonts of its own.
+- **Don't** build a portrait grid or a checkbox grid of every roll, as Ask A Roll v0.2.0 did.
+- **Don't** split the composer into tabs or a wizard.
+- **Don't** convey status by colour alone, or colour the status text itself.
+- **Don't** add shadows, backgrounds, borders or motion beyond what Foundry and `wfrp4e` already draw.
+- **Don't** restyle Foundry's or `wfrp4e`'s buttons. The only override is the light-theme dimming of a disabled Prompt.
