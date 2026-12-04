@@ -14,7 +14,8 @@
 .claude/commands/
 .claude/skills/
 
-# Where most .claude/skills/* symlinks point
+# Canonical skill store that `bunx skills install` restores from skills-lock.json.
+# Claude Code skips symlinks when copying, so its skills are installed as copies (installMode: "copy").
 .agents/
 
 # Codex and OpenCode
