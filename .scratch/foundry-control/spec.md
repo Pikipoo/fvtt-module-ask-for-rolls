@@ -1,6 +1,8 @@
 # Foundry control workflow
 
-Status: awaiting approval
+Status: approved (2026-12-04)
+
+Implemented in `docs/agents/foundry-control.md`. Where the two differ, the runbook is current: for example, live tests join as `Player1` to `Player3`.
 
 Lets Claude Code run Foundry from a cold start, with no user action unless something fails.
 Everything is verified live on 2026-12-03 unless marked [unverified]. **[source]** means read in source code but not observed.
@@ -158,10 +160,10 @@ The first column follows from "you have permission to do all"; open question 4 c
 
 No scripts, dependencies, or README change, so no new Vitest tests.
 
-## Open questions
+## Decisions (2026-12-04)
 
-1. **Identity.** Acceptance criterion 1 says "logged in as `FOUNDRY_USERNAME`", but that is the administrator. Recommend: change it to `Gamemaster`.
-2. **Password strength.** Recommend a long random admin password, because of the redaction side effect. You would change it in Foundry and `.env`; I cannot check it safely.
-3. **Launch fallback.** `Start-Process ... --world=fvtt-dev-world-1` needs no admin login or secret at all [unverified]. It skips the admin gate. Recommend: keep the admin login as the path and leave this out.
-4. **Standing permission.** Is the "Allowed without asking" column what you meant? Recommend: yes, for this world only.
-5. **Setup exit.** May I return to setup when `module.json` changes? Recommend: yes, when no other user is connected.
+1. **Identity.** The session user is `Gamemaster`. `FOUNDRY_USERNAME` is only the server administrator.
+2. **Password strength.** No change: the `.env` password is a test value.
+3. **Launch fallback.** The admin login stays the only path. No `--world` launch.
+4. **Standing permission.** The "Allowed without asking" column holds, for `fvtt-dev-world-1` only.
+5. **Setup exit.** Return to setup after a `module.json` change, when no other user is connected.
