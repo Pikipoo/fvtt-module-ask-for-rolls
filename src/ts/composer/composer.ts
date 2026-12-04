@@ -1,0 +1,180 @@
+import { moduleId } from "../constants";
+import { postCard } from "../roll-request/card";
+import ApplicationV2 = foundry.applications.api.ApplicationV2;
+
+const { HandlebarsApplicationMixin, DialogV2 } = foundry.applications.api;
+const { createFormGroup, createSelectInput } = foundry.applications.fields;
+
+const templates = `modules/${moduleId}/templates`;
+const composerId = `${moduleId}-composer`;
+
+type ActorDocument = Actor.Implementation;
+
+interface ComposerContext {
+  participants: ReturnType<typeof participantRow>[];
+  characteristics: Record<string, string>;
+  difficulties: Record<string, string>;
+  difficulty: string;
+  buttons: object[];
+}
+
+/** The GM's window for composing a Roll Request: Participants on the left, the request on the right. */
+export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
+  static override DEFAULT_OPTIONS = {
+    id: composerId,
+    tag: "form",
+    classes: [moduleId, "composer"],
+    window: { title: "ask-for-rolls.composer.title", icon: "fa-solid fa-dice-d10", resizable: true },
+    position: { width: 780 },
+    form: { handler: Composer.#send, closeOnSubmit: true },
+    actions: { addSelected: Composer.#addSelected, addActor: Composer.#addActor, remove: Composer.#remove },
+  };
+
+  static override PARTS = {
+    participants: { template: `${templates}/composer-participants.hbs` },
+    request: { template: `${templates}/composer-request.hbs` },
+    footer: { template: "templates/generic/form-footer.hbs" },
+  };
+
+  #participants = uniqueByUuid(initialParticipants());
+
+  override async _prepareContext(): Promise<ApplicationV2.RenderContext & ComposerContext> {
+    const count = this.#participants.length;
+    const { characteristics, difficultyLabels } = game.wfrp4e.config;
+    return {
+      participants: this.#participants.map(participantRow),
+      characteristics,
+      difficulties: difficultyLabels,
+      difficulty: "challenging",
+      buttons: [
+        {
+          type: "submit",
+          cssClass: "bright",
+          icon: "fa-solid fa-paper-plane",
+          label: game.i18n.format(`ask-for-rolls.composer.send.${pluralCategory(count)}`, { count }),
+          disabled: count === 0,
+        },
+      ],
+    };
+  }
+
+  override _attachFrameListeners(): void {
+    super._attachFrameListeners();
+    // Enter in a field submits a form implicitly; a half-composed Roll Request must not reach the table.
+    this.element.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && event.target instanceof HTMLInputElement) event.preventDefault();
+    });
+    this.element.addEventListener("dragover", (event) => event.preventDefault());
+    this.element.addEventListener("drop", (event) => void this.#onDrop(event));
+  }
+
+  async #onDrop(event: DragEvent): Promise<void> {
+    const data = foundry.applications.ux.TextEditor.implementation.getDragEventData(event) as {
+      type?: string;
+      uuid?: string;
+    };
+    if (data.type !== "Actor" || !data.uuid) return;
+    const actor = await fromUuid(data.uuid);
+    // Compendium actors cannot roll: only world actors and tokens' actors can be Participants.
+    if (actor instanceof Actor && !actor.pack) await this.#addParticipants([actor]);
+  }
+
+  async #addParticipants(actors: ActorDocument[]): Promise<void> {
+    this.#participants = uniqueByUuid([...this.#participants, ...actors]);
+    await this.render({ parts: ["participants", "footer"] });
+  }
+
+  static async #addSelected(this: Composer): Promise<void> {
+    const actors = selectedActors();
+    if (!actors.length) {
+      ui.notifications.info("ask-for-rolls.composer.noSelection", { localize: true });
+      return;
+    }
+    await this.#addParticipants(actors);
+  }
+
+  static async #addActor(this: Composer): Promise<void> {
+    const options = game.actors
+      .filter((actor) => !this.#participants.some((p) => p.uuid === actor.uuid))
+      .map((actor) => ({ value: actor.uuid, label: actor.name }));
+    const input = createSelectInput({ name: "actor", options, sort: true, autofocus: true });
+    const group = createFormGroup({
+      label: "ask-for-rolls.composer.actor",
+      localize: true,
+      input,
+      rootId: `${composerId}-add`,
+    });
+    const data = (await DialogV2.input({
+      window: { title: "ask-for-rolls.composer.addActorTitle" },
+      content: group.outerHTML,
+      ok: { label: "ask-for-rolls.composer.add", icon: "fa-solid fa-plus" },
+    })) as { actor?: string } | null;
+    const actor = data?.actor ? fromUuidSync(data.actor) : null;
+    if (actor instanceof Actor) await this.#addParticipants([actor]);
+  }
+
+  static async #remove(this: Composer, _event: PointerEvent, target: HTMLElement): Promise<void> {
+    const index = this.#participants.findIndex((p) => p.uuid === target.dataset.uuid);
+    this.#participants = this.#participants.filter((p) => p.uuid !== target.dataset.uuid);
+    await this.render({ parts: ["participants", "footer"] });
+    // The focused button is gone: keep keyboard users in the list rather than dropping focus to the page.
+    const removeButtons = this.element.querySelectorAll<HTMLElement>("[data-action=remove]");
+    const next = removeButtons[Math.min(index, removeButtons.length - 1)];
+    (next ?? this.element.querySelector<HTMLElement>("[data-action=addSelected]"))?.focus();
+  }
+
+  static async #send(
+    this: Composer,
+    _event: Event | SubmitEvent,
+    _form: HTMLFormElement,
+    formData: foundry.applications.ux.FormDataExtended,
+  ): Promise<void> {
+    if (!this.#participants.length) return;
+    const { characteristic, difficulty, note } = formData.object as Record<string, string>;
+    await postCard({
+      // World and token actors always have a uuid; only unsaved documents lack one.
+      participants: this.#participants.map(({ uuid, name }) => ({ uuid: uuid!, name })),
+      rolls: [{ id: foundry.utils.randomID(), characteristic: characteristic!, difficulty: difficulty! }],
+      note: note?.trim() ?? "",
+      responses: [],
+    });
+  }
+}
+
+export function openComposer(): void {
+  const open = foundry.applications.instances.get(composerId);
+  if (open) open.bringToFront();
+  else void new Composer().render({ force: true });
+}
+
+function pluralCategory(count: number): Intl.LDMLPluralRule {
+  return new Intl.PluralRules(game.i18n.lang).select(count);
+}
+
+function participantRow(actor: ActorDocument) {
+  const owners = game.users
+    .filter((user) => !user.isGM && actor.testUserPermission(user, "OWNER"))
+    .map((user) => user.name);
+  return {
+    uuid: actor.uuid,
+    name: actor.name,
+    img: actor.img,
+    owners: owners.join(", ") || game.i18n.localize("ask-for-rolls.composer.noOwner"),
+    removeLabel: game.i18n.format("ask-for-rolls.composer.remove", { name: actor.name }),
+  };
+}
+
+/** The selected tokens' actors, or else every player's assigned character. */
+function initialParticipants(): ActorDocument[] {
+  const selected = selectedActors();
+  if (selected.length) return selected;
+  return game.users.contents.flatMap((user) => (!user.isGM && user.character ? [user.character] : []));
+}
+
+function selectedActors(): ActorDocument[] {
+  return canvas?.tokens?.controlled.flatMap((token) => (token.actor ? [token.actor] : [])) ?? [];
+}
+
+function uniqueByUuid(actors: ActorDocument[]): ActorDocument[] {
+  return [...new Map(actors.map((actor) => [actor.uuid, actor])).values()];
+}

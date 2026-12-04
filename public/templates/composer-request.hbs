@@ -1,0 +1,24 @@
+<section class="composer-request" aria-labelledby="ask-for-rolls-rolls-heading">
+  <h3 id="ask-for-rolls-rolls-heading" class="pane-heading">{{localize "ask-for-rolls.composer.requestedRolls"}}</h3>
+
+  <fieldset class="requested-roll">
+    <legend>{{localize "ask-for-rolls.composer.roll" number=1}}</legend>
+    <div class="form-group stacked">
+      <label for="ask-for-rolls-characteristic">{{localize "ask-for-rolls.composer.characteristic"}}</label>
+      <select id="ask-for-rolls-characteristic" name="characteristic" autofocus>
+        {{selectOptions characteristics selected=characteristic}}
+      </select>
+    </div>
+    <div class="form-group stacked">
+      <label for="ask-for-rolls-difficulty">{{localize "ask-for-rolls.composer.difficulty"}}</label>
+      <select id="ask-for-rolls-difficulty" name="difficulty">
+        {{selectOptions difficulties selected=difficulty}}
+      </select>
+    </div>
+  </fieldset>
+
+  <div class="form-group stacked">
+    <label for="ask-for-rolls-note">{{localize "ask-for-rolls.composer.note"}}</label>
+    <input id="ask-for-rolls-note" type="text" name="note">
+  </div>
+</section>

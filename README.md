@@ -4,7 +4,19 @@ Ask for Rolls is a Foundry VTT module that lets Game Masters ask their players t
 
 Built with TypeScript, Vite, and Bun.
 
-> The module is being rebuilt: roll requests are not implemented yet.
+The GM asks for a characteristic Test, and each Participant's owner rolls it from a chat card. The card shows who has rolled, each Outcome, and how many succeeded.
+
+> The module is being rebuilt. For now a Roll Request holds one characteristic Test, and every card is public.
+
+## Usage
+
+1. Open the composer, as GM, from the **Ask for Rolls** button in the token controls. You can also bind a key to it in **Configure Controls**; it has none by default.
+2. The composer starts with the selected tokens, or else every player's assigned character. Add Participants with **+ Selected tokens**, **+ Actor…**, or by dropping actors on the window. Remove one with the button on its row.
+3. Pick the characteristic and the difficulty, add a note if you like, and press **Send**.
+
+A card appears in chat with one row per Participant. Each actor's owner, or a GM, presses **Roll** on that actor's row. This opens the system's own Test dialog with the difficulty already set, and the system posts its usual roll card. Once the roll is in, the row shows Done with the Outcome, and the Roll Request shows Complete when everyone has rolled. Closing the dialog without rolling records nothing.
+
+A GM must be connected for rolls to be recorded on the card. It works under both the 4e and 5e Test Rules of the `wfrp4e` system.
 
 ## Compatibility
 

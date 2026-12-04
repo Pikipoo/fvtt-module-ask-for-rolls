@@ -6,6 +6,7 @@ Operate the user's Foundry VTT: start it, log in, deploy and test `ask-for-rolls
 | --- | --- |
 | Test world | `fvtt-dev-world-1` (system `wfrp4e`). Every write stays in this world. |
 | GM | User `Gamemaster`, no password |
+| Players | Users `Player1`, `Player2`, `Player3`, no password |
 | Server admin | `FOUNDRY_USERNAME` and `FOUNDRY_PASSWORD` in `.env`: for `/auth` only, not a world user |
 | URL | `http://localhost:30000`, from the Windows-side Playwright browser |
 
@@ -129,7 +130,7 @@ If the module is inactive, merge `ask-for-rolls: true` into the `core.moduleConf
 4. Clean up: names start with `[ask-for-rolls-test]`. Record each created id, delete by id.
 5. Done when the baseline matches.
 
-For a GM and a player at once, keep the GM in the default context and open the player with `browser_tabs` `isolatedContext: "player"`. The player needs its own world user, because a user already in the world is disabled on Join. Creating that user needs the user's OK.
+For a GM and a player at once, keep the GM in the default context and open the player with `browser_tabs` `isolatedContext: "player"`. Join there as `Player1`, `Player2` or `Player3`: a user already in the world is disabled on Join, so each client needs its own.
 
 ### Chat test
 
