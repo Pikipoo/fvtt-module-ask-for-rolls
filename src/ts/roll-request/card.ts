@@ -1,7 +1,7 @@
 import { moduleId } from "../constants";
 import { launch } from "./launcher";
 import { readOutcome } from "./roll-message";
-import { view, type Outcome, type Outcomes, type RequestedRoll, type RollRequest } from "./rules";
+import { view, type Outcome, type Outcomes, type RequestedRoll, type RollRequest, type Viewer } from "./rules";
 
 const template = `modules/${moduleId}/templates/card.hbs`;
 
@@ -48,11 +48,16 @@ function prompt(card: string, request: RollRequest, { participant, roll }: DOMSt
   void launch({ card, roll: requested.id, participant }, requested);
 }
 
-function cardContext(request: RollRequest) {
+/** The current user as a viewer of a card: a GM, or a player with the Participants they own. */
+export function currentViewer(request: RollRequest): Viewer {
   const owned = request.participants
     .map((p) => p.uuid)
     .filter((uuid) => (fromUuidSync(uuid) as Actor.Implementation | null)?.isOwner);
-  const shown = view(request, { isGM: game.user.isGM, owned }, readOutcomes(request));
+  return { isGM: game.user.isGM, owned };
+}
+
+function cardContext(request: RollRequest) {
+  const shown = view(request, currentViewer(request), readOutcomes(request));
   const test = describeRolls(request);
   return {
     test,
@@ -83,7 +88,7 @@ function readOutcomes(request: RollRequest): Outcomes {
   return outcomes;
 }
 
-function describeRolls(request: RollRequest): string {
+export function describeRolls(request: RollRequest): string {
   return request.rolls.map(describeRoll).join(", ");
 }
 

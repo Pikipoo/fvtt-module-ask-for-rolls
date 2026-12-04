@@ -81,6 +81,35 @@ export function view(state: RollRequest, viewer: Viewer, outcomes: Outcomes): Ro
   };
 }
 
+/** What a viewer is told about a card, compared with its previous state if there is one. */
+export interface Notices {
+  /** Names of the Participants newly waiting on the viewer's roll. A GM is never prompted. */
+  prompts: string[];
+  /** The Roll Request has just become Complete. Only a GM is told. */
+  complete: boolean;
+}
+
+export function notices(state: RollRequest, viewer: Viewer, previous?: RollRequest): Notices {
+  if (viewer.isGM) {
+    const status = (request: RollRequest) => view(request, viewer, {}).status;
+    return {
+      prompts: [],
+      complete: previous !== undefined && status(previous) === "open" && status(state) === "complete",
+    };
+  }
+  const waited = new Set(previous && waitingOn(previous, viewer).map((row) => row.uuid));
+  return {
+    prompts: waitingOn(state, viewer)
+      .filter((row) => !waited.has(row.uuid))
+      .map((row) => row.name),
+    complete: false,
+  };
+}
+
+function waitingOn(state: RollRequest, viewer: Viewer): RowView[] {
+  return view(state, viewer, {}).rows.filter((row) => row.prompt?.enabled);
+}
+
 function rowView(state: RollRequest, participant: Participant, viewer: Viewer, outcomes: Outcomes): RowView {
   const { uuid, name } = participant;
   // shortcut: one Requested Roll per Roll Request, until ticket 04 adds any/all.
