@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- A composer for the GM, opened from the token controls or from a key you set in Configure Controls. The GM picks Participants, one characteristic Test and its difficulty, and adds an optional note.
+- A Roll Request chat card with a Roll button per Participant. Rolls go through the `wfrp4e` system's own dialog and roll card, and the card shows each Participant's status and Outcome, how many succeeded, and when the Roll Request is Complete.
+- Works under both the 4e and 5e Test Rules.
+
 ## [v0.3.0] - 2026-12-03
 
 The module is being rebuilt. This version has no features yet.

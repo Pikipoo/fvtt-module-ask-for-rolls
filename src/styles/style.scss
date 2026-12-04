@@ -1,3 +1,181 @@
+// Layout and status markers only: fonts, colours and controls come from Foundry and wfrp4e.
+
 .ask-for-rolls {
   box-sizing: border-box;
+
+  ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  // Status reads as icon and text; only the icon carries the colour, so text keeps its theme contrast.
+  .status-done i,
+  .status-complete i,
+  .outcome-success i {
+    color: var(--color-level-success);
+  }
+
+  .status-pending i,
+  .status-open i {
+    color: var(--color-level-warning);
+  }
+
+  .outcome-failure i {
+    color: var(--color-level-error);
+  }
+}
+
+.ask-for-rolls.composer {
+  container-type: inline-size;
+
+  .window-content {
+    display: grid;
+    grid-template-columns: 18rem 1fr;
+    grid-template-areas:
+      "participants request"
+      "footer footer";
+    gap: 1rem;
+    align-items: start;
+  }
+
+  .composer-participants {
+    grid-area: participants;
+  }
+
+  .composer-request {
+    grid-area: request;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .form-footer {
+    grid-area: footer;
+  }
+
+  .pane-heading {
+    display: flex;
+    justify-content: space-between;
+  }
+
+  .participant-list {
+    max-block-size: 24rem;
+    overflow-y: auto;
+  }
+
+  .participant {
+    display: grid;
+    grid-template-columns: 36px 1fr auto;
+    gap: 0.5rem;
+    align-items: center;
+    padding-block: 0.25rem;
+
+    img {
+      border: none;
+      border-radius: 4px;
+      object-fit: cover;
+    }
+  }
+
+  .participant-details {
+    display: flex;
+    flex-direction: column;
+    min-inline-size: 0;
+  }
+
+  .participant-name {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+  }
+
+  .participant-owners {
+    font-size: var(--font-size-12);
+    color: var(--color-text-secondary);
+  }
+
+  .participant-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-block-start: 0.5rem;
+
+    button {
+      flex: 1 1 auto;
+    }
+  }
+
+  .requested-roll {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+  }
+
+  @container (width < 600px) {
+    .window-content {
+      grid-template-columns: 1fr;
+      grid-template-areas:
+        "participants"
+        "request"
+        "footer";
+    }
+  }
+}
+
+.ask-for-rolls.card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+
+  .card-title,
+  .card-note {
+    margin: 0;
+  }
+
+  .card-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+      "name status"
+      "outcome prompt";
+    gap: 0.25rem 0.5rem;
+    align-items: center;
+    padding-block: 0.25rem;
+  }
+
+  .card-name {
+    grid-area: name;
+    font-weight: bold;
+    overflow-wrap: anywhere;
+  }
+
+  .card-row > .status {
+    grid-area: status;
+  }
+
+  .outcome {
+    grid-area: outcome;
+  }
+
+  .prompt {
+    grid-area: prompt;
+    inline-size: auto;
+    margin: 0;
+
+    // wfrp4e dims a disabled chat button only outside the light theme (wfrp4e.css:4367-4386).
+    &:disabled {
+      opacity: 0.5;
+    }
+  }
+
+  .card-summary {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
 }

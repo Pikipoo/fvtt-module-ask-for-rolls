@@ -1,7 +1,7 @@
 ---
 version: 1
 slug: "src-templates-composer-hbs"
-primary_target: "src/templates/composer.hbs"
+primary_target: "public/templates/composer-request.hbs"
 related_targets: []
 ---
 

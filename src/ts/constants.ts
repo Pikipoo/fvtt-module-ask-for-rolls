@@ -1,3 +1,4 @@
 import { id } from "../module.json";
 
-export const moduleId = id;
+// A literal type, so that flag scopes type-check against fvtt-types' FlagConfig.
+export const moduleId = id as "ask-for-rolls";
