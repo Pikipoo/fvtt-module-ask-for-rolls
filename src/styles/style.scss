@@ -113,6 +113,18 @@
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 0.5rem;
+
+    // Its Remove button, shown once there are several Requested Rolls.
+    &:has(> [data-action="removeRoll"]) {
+      grid-template-columns: 1fr 1fr auto;
+      align-items: end;
+    }
+  }
+
+  .completion-rule {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
   }
 
   @container (width < 600px) {
@@ -139,30 +151,31 @@
   .card-row {
     display: grid;
     grid-template-columns: 1fr auto;
-    grid-template-areas:
-      "name status"
-      "outcome prompt";
     gap: 0.25rem 0.5rem;
     align-items: center;
     padding-block: 0.25rem;
   }
 
   .card-name {
-    grid-area: name;
     font-weight: bold;
     overflow-wrap: anywhere;
   }
 
-  .card-row > .status {
-    grid-area: status;
+  // One line per Requested Roll under the name and status: its label and Outcome, then its Prompt.
+  .card-roll {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0.5rem;
+    align-items: center;
   }
 
-  .outcome {
-    grid-area: outcome;
+  .card-result {
+    display: flex;
+    flex-direction: column;
   }
 
   .prompt {
-    grid-area: prompt;
     inline-size: auto;
     margin: 0;
 

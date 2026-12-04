@@ -1,7 +1,7 @@
 import { moduleId } from "../constants";
 import { launch } from "./launcher";
 import { readOutcome } from "./roll-message";
-import { view, type Outcome, type Outcomes, type RequestedRoll, type RollRequest } from "./rules";
+import { view, type Outcome, type Outcomes, type RequestedRoll, type RollRequest, type RowView } from "./rules";
 
 const template = `modules/${moduleId}/templates/card.hbs`;
 
@@ -53,14 +53,22 @@ function cardContext(request: RollRequest) {
     .map((p) => p.uuid)
     .filter((uuid) => (fromUuidSync(uuid) as Actor.Implementation | null)?.isOwner);
   const shown = view(request, { isGM: game.user.isGM, owned }, readOutcomes(request));
-  const test = describeRolls(request);
+  const several = request.rolls.length > 1;
   return {
-    test,
+    // Several Requested Rolls are named on each row, so the title states the Completion Rule.
+    title: several ? game.i18n.localize(`ask-for-rolls.card.${request.completion}`) : describeRolls(request),
     note: request.note,
     rows: shown.rows.map((row) => ({
       ...row,
-      ...displayStatus(row.status),
-      promptLabel: game.i18n.format("ask-for-rolls.card.promptLabel", { test, name: row.name }),
+      ...displayStatus(row.status, row.progress),
+      rolls: row.rolls.map((entry) => {
+        const test = describeRoll(entry.roll);
+        return {
+          ...entry,
+          label: several ? test : "",
+          promptLabel: game.i18n.format("ask-for-rolls.card.promptLabel", { test, name: row.name }),
+        };
+      }),
     })),
     status: shown.status,
     ...displayStatus(shown.status),
@@ -68,9 +76,12 @@ function cardContext(request: RollRequest) {
   };
 }
 
-function displayStatus(status: keyof typeof statusDisplay) {
+function displayStatus(status: keyof typeof statusDisplay, progress?: RowView["progress"]) {
   const { icon, label } = statusDisplay[status];
-  return { statusIcon: icon, statusLabel: game.i18n.localize(label) };
+  const statusLabel = game.i18n.localize(label);
+  if (!progress) return { statusIcon: icon, statusLabel };
+  const withProgress = game.i18n.format("ask-for-rolls.card.progress", { status: statusLabel, ...progress });
+  return { statusIcon: icon, statusLabel: withProgress };
 }
 
 function readOutcomes(request: RollRequest): Outcomes {
