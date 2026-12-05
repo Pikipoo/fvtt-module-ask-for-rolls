@@ -111,15 +111,21 @@
     }
   }
 
+  // The kind and what to roll on the first row, the settings below. minmax(0, …) keeps a long skill name
+  // from widening its column.
   .requested-roll {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.5rem;
 
-    // Its Remove button, shown once there are several Requested Rolls.
+    // Its Remove button, shown once there are several Requested Rolls, ends the first row.
     &:has(> [data-action="removeRoll"]) {
-      grid-template-columns: 1fr 1fr auto;
+      grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
       align-items: end;
+    }
+
+    > [data-action="removeRoll"] {
+      grid-area: 1 / 3;
     }
   }
 

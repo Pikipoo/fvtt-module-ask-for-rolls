@@ -31,7 +31,8 @@ export function loadCardTemplate(): Promise<unknown> {
 export async function postCard(request: RollRequest, whisper: string[]): Promise<void> {
   await ChatMessage.implementation.create({
     // Shown only where the module is not active: the card draws itself on render.
-    content: `<p>${describeRolls(request)}</p>`,
+    // Escaped, since a skill's name comes from an actor that a player may own.
+    content: `<p>${foundry.utils.escapeHTML(describeRolls(request))}</p>`,
     speaker: { alias: game.user.name },
     whisper,
     flags: { [moduleId]: { request } },
@@ -138,10 +139,10 @@ export function describeRolls(request: RollRequest): string {
   return game.i18n.getListFormatter({ type }).format(request.rolls.map(describeRoll));
 }
 
-function describeRoll({ characteristic, difficulty }: RequestedRoll): string {
+function describeRoll({ kind, characteristic, skill, difficulty }: RequestedRoll): string {
   const { characteristics, difficultyLabels } = game.wfrp4e.config;
   return game.i18n.format("ask-for-rolls.card.test", {
-    characteristic: characteristics[characteristic] ?? characteristic,
+    name: kind === "skill" && skill ? skill : (characteristics[characteristic] ?? characteristic),
     difficulty: difficultyLabels[difficulty] ?? difficulty,
   });
 }
