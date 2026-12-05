@@ -163,17 +163,18 @@ export function openManager(): void {
   open.focusBack();
 }
 
-// A burst of changes, such as clearing the chat log, redraws the window once.
-const redraw = foundry.utils.debounce(() => void foundry.applications.instances.get(managerId)?.render(), 100);
+/** How long the window waits for a burst of changes, such as clearing the chat log, to end, so that it redraws once. */
+const redrawDelay = 100;
+
+/** Redraws the open window: as its Drafts change, and as players come and go, which its cards mark. */
+export const redrawManager = foundry.utils.debounce(
+  () => void foundry.applications.instances.get(managerId)?.render(),
+  redrawDelay,
+);
 
 /** Keeps the open window live: a change to a card, or to a roll message that answers one, redraws it. */
 export function refreshManager(message: ChatMessage.Implementation): void {
-  if (readRequest(message) || readMark(message)) redraw();
-}
-
-/** Redraws the open window when its Drafts change, and as players come and go, which its cards mark. */
-export function redrawManager(): void {
-  redraw();
+  if (readRequest(message) || readMark(message)) redrawManager();
 }
 
 /** A Draft as the window lists it: what it asks for, of whom, and buttons that name it. */
