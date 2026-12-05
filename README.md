@@ -41,9 +41,11 @@ The Outcome Visibility decides who sees the card, and the roll mode of each roll
 - The roller can't change that roll mode in the Test dialog, even under **Players may change settings**.
 - This hiding happens only in Foundry's interface. Foundry sends every chat message, whispered or blind, to every connected client, so a player who opens the browser console can read any Outcome.
 
-As GM, you also see two buttons that players never see:
+As GM, you also see buttons that players never see:
 
 - **Excuse**, on each Pending row, stops waiting for that Participant. Its row shows Excused and its buttons are disabled.
+- **Edit**, under the summary while the Roll Request is Open, opens it in the composer. Add or remove Participants, or change the note or the Outcome Visibility, then press **Save changes**. An added Participant gets a row, and its owners see the card and are notified. A removed one leaves the card, Outcomes included. A new Outcome Visibility applies only to rolls not made yet: Outcomes already in stay shown or hidden as before. The Requested Rolls, the Completion Rule and the two options can change only until the first roll is in. After that, cancel the Roll Request and duplicate it. A Test dialog that is already open keeps the settings and roll mode it opened with.
+- **Duplicate** opens a new composer filled from the card, Participants, Requested Rolls and options included, ready to send as a new Roll Request. It works on Complete and Cancelled cards too.
 - **Cancel Roll Request**, at the bottom of the card, ends the Roll Request after you confirm. The card shows Cancelled, keeps the Outcomes already in, and disables every button. A roll made after that, such as from a Test dialog that was already open, still posts its roll card but is not recorded on the Roll Request.
 
 When a Roll Request asks one of your characters to roll, a notification names the character and the Tests, and a sound plays. To turn the sound off, untick **Sound on new Prompt** in **Configure Settings**, under **Ask for Rolls**. Each player sets it for their own browser. If you connect while a Roll Request still waits on one of your characters, one notification lists them, without a sound. As GM, you are notified when a Roll Request becomes Complete.

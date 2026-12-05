@@ -1,3 +1,4 @@
+import { Composer } from "../composer/composer";
 import { moduleId } from "../constants";
 import { launch } from "./launcher";
 import { updateCard } from "./recorder";
@@ -58,6 +59,8 @@ export function renderCard(message: ChatMessage.Implementation, html: HTMLElemen
     button.addEventListener("click", () => excuse(message.id!, button.dataset));
   }
   content.querySelector("button.cancel")?.addEventListener("click", () => void cancel(message.id!));
+  content.querySelector("button.edit")?.addEventListener("click", () => Composer.openWith(request, message.id!));
+  content.querySelector("button.duplicate")?.addEventListener("click", () => Composer.openWith(request));
 }
 
 function prompt(card: string, request: RollRequest, { participant, roll }: DOMStringMap): void {
@@ -110,6 +113,8 @@ function cardContext(request: RollRequest) {
     })),
     status: shown.status,
     canCancel: shown.canCancel,
+    canEdit: shown.canEdit,
+    canDuplicate: shown.canDuplicate,
     ...displayStatus(shown.status),
     tally: shown.tally.responded ? game.i18n.format("ask-for-rolls.card.tally", shown.tally) : "",
   };

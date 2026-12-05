@@ -55,6 +55,8 @@ export interface Response {
   participant: string;
   roll: string;
   message: string;
+  /** The Outcome Visibility it was made under: a later change applies only to Responses not yet made. */
+  visibility: OutcomeVisibility;
 }
 
 /** Whether each Participant makes any one of the Requested Rolls, or all of them. */
@@ -76,10 +78,18 @@ export interface RollRequest {
   skipDialog?: boolean;
 }
 
+/** A GM's edit of an Open Roll Request: the Participants to add and remove, and the rest as the composer has it. */
+export type RollRequestEdit = Omit<RollRequest, "participants" | "responses" | "cancelled"> & {
+  added: Participant[];
+  /** Uuids of the Participants to remove. */
+  removed: string[];
+};
+
 export type RollRequestEvent =
-  | { type: "responseRecorded"; response: Response }
+  | { type: "responseRecorded"; response: Omit<Response, "visibility"> }
   | { type: "participantExcused"; participant: string }
-  | { type: "rollRequestCancelled" };
+  | { type: "rollRequestCancelled" }
+  | { type: "rollRequestEdited"; edit: RollRequestEdit };
 
 export interface Viewer {
   isGM: boolean;
@@ -121,6 +131,8 @@ export interface RollRequestView {
   tally: { succeeded: number; responded: number };
   status: "open" | "complete" | "cancelled";
   canCancel: boolean;
+  canEdit: boolean;
+  canDuplicate: boolean;
 }
 
 /** The system dialog's initial fields for a Requested Roll: the GM's settings under the world's Test Rules. */
@@ -184,15 +196,41 @@ export function apply(state: RollRequest, event: RollRequestEvent): RollRequest 
       return excuse(state, event.participant);
     case "rollRequestCancelled":
       return requestStatus(state) === "open" ? { ...state, cancelled: true } : state;
+    case "rollRequestEdited":
+      return edit(state, event.edit);
   }
 }
 
-function record(state: RollRequest, response: Response): RollRequest {
+/**
+ * What a GM may still edit: the Participants, the note and the Outcome Visibility of an Open Roll Request, and its
+ * Requested Rolls and their settings until the first Response.
+ */
+export function editable(state: RollRequest): { request: boolean; rolls: boolean } {
+  return { request: requestStatus(state) === "open", rolls: !state.responses.length };
+}
+
+function edit(state: RollRequest, change: RollRequestEdit): RollRequest {
+  const allowed = editable(state);
+  if (!allowed.request) return state;
+  const { added, removed, note, visibility, ...settings } = change;
+  const kept = state.participants.filter((p) => !removed.includes(p.uuid));
+  const joined = added.filter((p) => !kept.some((q) => q.uuid === p.uuid));
+  return {
+    ...state,
+    ...(allowed.rolls ? settings : {}),
+    participants: [...kept, ...joined],
+    responses: state.responses.filter((r) => !removed.includes(r.participant)),
+    note,
+    visibility,
+  };
+}
+
+function record(state: RollRequest, response: Omit<Response, "visibility">): RollRequest {
   const recordable =
     state.participants.some((p) => p.uuid === response.participant && !p.excused) &&
     state.rolls.some((r) => r.id === response.roll);
   if (!recordable) return state;
-  return { ...state, responses: [...state.responses, response] };
+  return { ...state, responses: [...state.responses, { ...response, visibility: state.visibility }] };
 }
 
 function excuse(state: RollRequest, uuid: string): RollRequest {
@@ -205,7 +243,7 @@ export function view(state: RollRequest, viewer: Viewer, outcomes: Outcomes): Ro
   const rows = state.participants.filter((p) => seesRow(viewer, p)).map((p) => rowView(state, p, viewer, outcomes));
   const shown = rows.map((row) => row.uuid);
   const results = state.responses
-    .filter((r) => shown.includes(r.participant) && seesOutcome(state.visibility, viewer, r.participant))
+    .filter((r) => shown.includes(r.participant) && seesOutcome(viewer, r))
     .map((r) => outcomes[r.message]);
   // Counts every Participant, including those whose row the viewer does not see.
   const status = requestStatus(state);
@@ -217,6 +255,9 @@ export function view(state: RollRequest, viewer: Viewer, outcomes: Outcomes): Ro
     },
     status,
     canCancel: viewer.isGM && status === "open",
+    canEdit: viewer.isGM && status === "open",
+    // Duplicate re-asks in a new Roll Request, so it suits a finished one too.
+    canDuplicate: viewer.isGM,
   };
 }
 
@@ -260,9 +301,9 @@ function rowView(state: RollRequest, participant: Participant, viewer: Viewer, o
   const status = participantStatus(state, participant);
   const awaited = status === "pending" && !state.cancelled;
   const responder = viewer.isGM || viewer.owned.includes(uuid);
-  const seen = seesOutcome(state.visibility, viewer, uuid);
   const rolls = answers.map(({ roll, response }) => {
     const entry: RollView = { roll };
+    const seen = response && seesOutcome(viewer, response);
     const outcome = response && outcomes[response.message];
     if (outcome && seen) entry.outcome = outcome;
     if (response && !seen && responder) entry.rolled = true;
@@ -281,8 +322,8 @@ function seesRow(viewer: Viewer, participant: Participant): boolean {
   return viewer.isGM || !participant.npc;
 }
 
-/** Whether the viewer may see the Outcomes of a Participant's Responses. */
-function seesOutcome(visibility: OutcomeVisibility, viewer: Viewer, participant: string): boolean {
+/** Whether the viewer may see a Response's Outcome, under the Outcome Visibility it was made under. */
+function seesOutcome(viewer: Viewer, { visibility, participant }: Response): boolean {
   if (viewer.isGM || visibility === "public") return true;
   return visibility === "private" && viewer.owned.includes(participant);
 }
