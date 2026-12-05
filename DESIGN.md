@@ -104,7 +104,7 @@ The module defines no colours of its own. The values below are Foundry 14.371's 
 
 **Participant rows.** A three-column grid: a 36px portrait, then the name and owner stacked, then an auto-width Remove button, with 0.5rem gaps and 0.25rem vertical padding. The list scrolls past 24rem and the pane heading shows the count. The add buttons below it wrap and grow to fill the row.
 
-**Requested Roll.** A fieldset holding a two-column grid of stacked form groups (for example, characteristic and difficulty side by side) with 0.5rem gaps.
+**Requested Roll.** A fieldset holding a two-column grid of stacked form groups with 0.5rem gaps: what to roll on the first row, then the difficulty and the GM's other settings for the world's Test Rules, two by two (4e: modifier, SL bonus, success bonus; 5e: SL, advantage, disadvantage).
 
 **Card.** A vertical flex column with 0.5rem gaps: header, rows, summary, then the GM's Cancel button aligned to the end. Each row is a two-column grid: the name and status on top, then one line per Requested Roll (its label and outcome, then its Prompt button), then, for a GM, the Excuse button aligned to the end. Gaps are 0.25rem vertically and 0.5rem horizontally. The summary is a wrapping flex row with the overall status on the left and the tally on the right.
 
@@ -131,7 +131,9 @@ Native, unchanged.
 - **Excuse and Cancel (card, GMs only):** the same `chat-button`. Excuse sits beside the Prompt on each Pending row, with a user-slash icon and an `aria-label` naming the Participant. "Cancel Roll Request" (ban icon) sits under the summary, aligned to the end, and asks for confirmation in Foundry's Yes/No dialog because Cancelled is final. Both show only while they can act, so they are never drawn disabled.
 
 ### Inputs / Fields
-Foundry's `form-group stacked`: the label above a native `select` or `input`. A Requested Roll is a `fieldset` whose `legend` numbers it. Enter in a text field never submits the composer.
+Foundry's `form-group stacked`: the label above a native `select` or `input`. A Requested Roll is a `fieldset` whose `legend` numbers it. The request's options, such as "Skip dialog", are Foundry's `label.checkbox`, side by side and wrapping. Enter in a text field never submits the composer.
+
+In the system's roll dialog, the fields a Roll Request locks are disabled and drop to 0.5 opacity, as `wfrp4e` dims its disabled buttons, because the system draws a disabled field like an enabled one. Under 5e the locked advantage and disadvantage are `aria-disabled` and keep the default cursor.
 
 ### Participant Row (signature)
 The portrait, then the name and owner line, then Remove. Owner text is Secondary Text at 0.75rem. Ticket 05 adds a status line under the owner line: can roll, untrained but allowed, cannot roll (with the reason) or "Starts Excused". It will be a Status Mark that updates live as the rolls change.

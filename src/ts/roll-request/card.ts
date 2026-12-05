@@ -3,7 +3,15 @@ import { moduleId } from "../constants";
 import { launch } from "./launcher";
 import { updateCard } from "./recorder";
 import { readOutcome } from "./roll-message";
-import { view, type Outcome, type Outcomes, type RequestedRoll, type RollRequest, type RowView } from "./rules";
+import {
+  view,
+  type Outcome,
+  type Outcomes,
+  type RequestedRoll,
+  type RollRequest,
+  type RowView,
+  type Viewer,
+} from "./rules";
 
 const template = `modules/${moduleId}/templates/card.hbs`;
 
@@ -24,7 +32,8 @@ export function loadCardTemplate(): Promise<unknown> {
 export async function postCard(request: RollRequest, whisper: string[]): Promise<void> {
   await ChatMessage.implementation.create({
     // Shown only where the module is not active: the card draws itself on render.
-    content: `<p>${describeRolls(request)}</p>`,
+    // Escaped, since a skill's name comes from an actor that a player may own.
+    content: `<p>${foundry.utils.escapeHTML(describeRolls(request))}</p>`,
     speaker: { alias: game.user.name },
     whisper,
     flags: { [moduleId]: { request } },
@@ -57,7 +66,7 @@ export function renderCard(message: ChatMessage.Implementation, html: HTMLElemen
 function prompt(card: string, request: RollRequest, { participant, roll }: DOMStringMap): void {
   const requested = request.rolls.find((r) => r.id === roll);
   if (!participant || !requested) return;
-  void launch({ card, roll: requested.id, participant }, requested, request.visibility);
+  void launch({ card, roll: requested.id, participant }, requested, request);
 }
 
 function excuse(card: string, { participant }: DOMStringMap): void {
@@ -73,12 +82,17 @@ async function cancel(card: string): Promise<void> {
   if (confirmed) updateCard(card, { type: "rollRequestCancelled" });
 }
 
-function cardContext(request: RollRequest) {
+/** The current user as a viewer of a card: a GM, or a player with the Participants they own. */
+export function currentViewer(request: RollRequest): Viewer {
   const owned = request.participants
     .map((p) => p.uuid)
     .filter((uuid) => (fromUuidSync(uuid) as Actor.Implementation | null)?.isOwner);
+  return { isGM: game.user.isGM, owned };
+}
+
+function cardContext(request: RollRequest) {
   // The roll messages reach every client (the server does not filter whispers): `view` decides what shows.
-  const shown = view(request, { isGM: game.user.isGM, owned }, readOutcomes(request));
+  const shown = view(request, currentViewer(request), readOutcomes(request));
   const several = request.rolls.length > 1;
   return {
     // Several Requested Rolls are named on each row, so the title states the Completion Rule.
@@ -124,14 +138,16 @@ function readOutcomes(request: RollRequest): Outcomes {
   return outcomes;
 }
 
-function describeRolls(request: RollRequest): string {
-  return request.rolls.map(describeRoll).join(", ");
+/** Names the Requested Rolls: "A or B" under *any*, "A and B" under *all*. */
+export function describeRolls(request: RollRequest): string {
+  const type = request.completion === "any" ? "disjunction" : "conjunction";
+  return game.i18n.getListFormatter({ type }).format(request.rolls.map(describeRoll));
 }
 
-function describeRoll({ characteristic, difficulty }: RequestedRoll): string {
+function describeRoll({ kind, characteristic, skill, difficulty }: RequestedRoll): string {
   const { characteristics, difficultyLabels } = game.wfrp4e.config;
   return game.i18n.format("ask-for-rolls.card.test", {
-    characteristic: characteristics[characteristic] ?? characteristic,
+    name: kind === "skill" && skill ? skill : (characteristics[characteristic] ?? characteristic),
     difficulty: difficultyLabels[difficulty] ?? difficulty,
   });
 }

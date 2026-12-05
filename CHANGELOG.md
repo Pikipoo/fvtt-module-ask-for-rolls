@@ -6,15 +6,18 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
-- A composer for the GM, opened from the token controls or from a key you set in Configure Controls. The GM picks Participants, one or more characteristic Tests with their difficulties, and adds an optional note.
+- A composer for the GM, opened from the token controls or from a key you set in Configure Controls. The GM picks Participants, one or more Tests with their difficulties, and adds an optional note.
 - A Roll Request chat card with a Roll button per Participant. Rolls go through the `wfrp4e` system's own dialog and roll card, and the card shows each Participant's status and Outcome, how many succeeded, and when the Roll Request is Complete.
+- Skill Tests. Each Requested Roll is a Characteristic Test or a Skill Test. The skill list holds the Participants' skills, specialisations such as Lore (Reikland) included, and the skills in the compendiums and the world's items, so the GM can't ask for a skill the system can't find. A Participant without the skill rolls the skill's characteristic, as the system does.
+- The Test dialog's settings in each Requested Roll: the difficulty, plus the modifier, SL bonus and success bonus under the 4e Test Rules, or SL, advantage and disadvantage under 5e. They pre-fill the system's dialog and are locked there, the characteristic included, unless the GM ticks **Players may change settings**. The roll mode is always locked, so the Outcome Visibility holds. **Skip dialog** rolls at once with the GM's settings, talents and effects included. Rolls from a character sheet are unaffected.
 - With several Tests, a Completion Rule: each Participant rolls one of them, or all of them in any order. Each row shows every Outcome, and under *all* its progress, such as "Pending, 1 of 2".
 - Excuse and Cancel, on the card for GMs only. Excusing a Pending Participant stops waiting for it, and excusing the last one makes the Roll Request Complete. Cancelling asks first, then marks the card Cancelled: it keeps the Outcomes already in, disables every button, and records no later roll.
 - Outcome Visibility in the composer: Public, Private or GM-only.
-  - Private and GM-only whisper the card to the GMs and the Participants' owners. The Test dialog starts on a Private or Blind roll.
+  - Private and GM-only whisper the card to the GMs and the Participants' owners. The Test dialog is set to a Private or Blind roll, which the roller can't change.
   - Under Private, a player sees the Outcomes of its own actors. Under GM-only, it sees only "Rolled" on its own rows. Other players' rows show status only.
   - Players never see NPC Participants' rows.
   - The hiding is in Foundry's interface only: Foundry sends every chat message to every client.
+- Notifications. A player gets one, with a sound, when a Roll Request asks one of its characters to roll, and one on connecting while a roll is still awaited. The GM gets one when a Roll Request becomes Complete. The client setting **Sound on new Prompt** turns the sound off.
 - Works under both the 4e and 5e Test Rules.
 
 ## [v0.3.0] - 2026-12-03

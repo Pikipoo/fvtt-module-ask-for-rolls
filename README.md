@@ -4,26 +4,31 @@ Ask for Rolls is a Foundry VTT module that lets Game Masters ask their players t
 
 Built with TypeScript, Vite, and Bun.
 
-The GM asks for one or more characteristic Tests, and each Participant's owner rolls them from a chat card. The card shows who has rolled, each Outcome, and how many succeeded. The GM chooses who may see the Outcomes.
+The GM asks for one or more characteristic or skill Tests, and each Participant's owner rolls them from a chat card. The card shows who has rolled, each Outcome, and how many succeeded. The GM chooses who may see the Outcomes.
 
-> The module is being rebuilt. For now a Roll Request holds characteristic Tests only.
+> The module is being rebuilt. For now a Roll Request holds characteristic and skill Tests only.
 
 ## Usage
 
 1. Open the composer, as GM, from the **Ask for Rolls** button in the token controls. You can also bind a key to it in **Configure Controls**; it has none by default.
 2. The composer starts with the selected tokens, or else every player's assigned character. Add Participants with **+ Selected tokens**, **+ Actor…**, or by dropping actors on the window. Remove one with the button on its row.
-3. Pick the characteristic and the difficulty. To ask for more than one Test, press **Add Requested Roll**, then choose whether each Participant rolls **One of them** or **All of them**.
-4. Choose the **Outcome Visibility**: who may see the Outcomes. It is Public by default.
-5. Add a note if you like, and press **Send**.
+3. Pick a **Characteristic Test** or a **Skill Test**, then the characteristic or skill, the difficulty, and the Test dialog's other settings: **Modifier**, **SL bonus** and **Success bonus** under the 4e Test Rules, or **SL**, **Advantage** and **Disadvantage** under 5e. To ask for more than one Test, press **Add Requested Roll**, then choose whether each Participant rolls **One of them** or **All of them**.
+4. Tick **Players may change settings** to let the rollers change those settings, or **Skip dialog** to roll at once with yours.
+5. Choose the **Outcome Visibility**: who may see the Outcomes. It is Public by default.
+6. Add a note if you like, and press **Send**.
 
-A card appears in chat with one row per Participant, and a **Roll** button for each Requested Roll. Each actor's owner, or a GM, presses **Roll** on that actor's row. This opens the system's own Test dialog with the difficulty already set, and the system posts its usual roll card. Once the roll is in, the row shows its Outcome. Closing the dialog without rolling records nothing.
+The skill list holds the Participants' skills, specialisations such as Lore (Reikland) included, and every skill in the compendiums and the world's items. You can't type a skill of your own, since the system can only roll a skill it finds. With the list focused, type a skill's first letters to jump to it. A Participant without the skill rolls the skill's characteristic, as the system does. For now this holds for advanced skills too.
+
+A card appears in chat with one row per Participant, and a **Roll** button for each Requested Roll. Each actor's owner, or a GM, presses **Roll** on that actor's row. This opens the system's own Test dialog with your settings already set, and the system posts its usual roll card. Once the roll is in, the row shows its Outcome. Closing the dialog without rolling records nothing.
+
+Your settings are locked and dimmed in the Test dialog: the roller can't change the difficulty, your other settings, the characteristic the Test uses, or the roll mode. **Players may change settings** unlocks all of them but the roll mode. The actor's talents and effects still apply, and under 4e so does its Advantage, which the roller can still change. With **Skip dialog**, **Roll** rolls at once, with no dialog. A roll from a character sheet is never locked.
 
 - With **One of them**, one roll makes the Participant Done and disables its other buttons.
 - With **All of them**, the row counts the rolls made, such as "Pending, 1 of 2". It shows Done after the last one, made in any order.
 
 The Roll Request shows Complete when every Participant is Done or Excused.
 
-The Outcome Visibility decides who sees the card, and the roll mode the Test dialog starts on:
+The Outcome Visibility decides who sees the card, and the roll mode of each roll:
 
 | Outcome Visibility | Who sees the card | Roll mode | Outcomes a player sees on the card |
 | --- | --- | --- | --- |
@@ -33,13 +38,15 @@ The Outcome Visibility decides who sees the card, and the roll mode the Test dia
 
 - GMs always see every Outcome. Under Private and GM-only, a player sees only the status of other players' rows, and its count of successes covers only the Outcomes it may see.
 - Players never see the row of an NPC Participant, an actor that no player owned when you sent the Roll Request. The Roll Request still waits for it: roll for it or excuse it.
-- The roller can still change the roll mode in the Test dialog, which changes who sees that roll card.
+- The roller can't change that roll mode in the Test dialog, even under **Players may change settings**.
 - This hiding happens only in Foundry's interface. Foundry sends every chat message, whispered or blind, to every connected client, so a player who opens the browser console can read any Outcome.
 
 As GM, you also see two buttons that players never see:
 
 - **Excuse**, on each Pending row, stops waiting for that Participant. Its row shows Excused and its buttons are disabled.
 - **Cancel Roll Request**, at the bottom of the card, ends the Roll Request after you confirm. The card shows Cancelled, keeps the Outcomes already in, and disables every button. A roll made after that, such as from a Test dialog that was already open, still posts its roll card but is not recorded on the Roll Request.
+
+When a Roll Request asks one of your characters to roll, a notification names the character and the Tests, and a sound plays. To turn the sound off, untick **Sound on new Prompt** in **Configure Settings**, under **Ask for Rolls**. Each player sets it for their own browser. If you connect while a Roll Request still waits on one of your characters, one notification lists them, without a sound. As GM, you are notified when a Roll Request becomes Complete.
 
 A GM must be connected for rolls to be recorded on the card. It works under both the 4e and 5e Test Rules of the `wfrp4e` system.
 

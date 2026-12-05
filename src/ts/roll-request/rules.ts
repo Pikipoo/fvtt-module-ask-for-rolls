@@ -13,9 +13,30 @@ export interface Participant {
 
 export interface RequestedRoll {
   id: string;
+  /** What the Responder rolls. Absent means a Characteristic Test. */
+  kind?: "characteristic" | "skill";
+  /** The characteristic's key, such as "ws". */
   characteristic: string;
+  /** For a Skill Test: the skill's name, such as "Lore (Reikland)". */
+  skill?: string;
   difficulty: string;
+  /** The GM's other settings, named as the system's dialog names its fields. Absent means 0. */
+  modifier?: number;
+  slBonus?: number;
+  successBonus?: number;
+  SL?: number;
+  advantage?: number;
+  disadvantage?: number;
 }
+
+/** The edition whose rules resolve Tests in the world. `wfrp4e` runs both. */
+export type TestRules = "4e" | "5e";
+
+/** The fields of the system's dialog that the GM sets, besides the difficulty, under each Test Rules. */
+export const settingFields = {
+  "4e": ["modifier", "slBonus", "successBonus"],
+  "5e": ["SL", "advantage", "disadvantage"],
+} as const satisfies Record<TestRules, readonly (keyof RequestedRoll)[]>;
 
 /** Who may see an Outcome. */
 export type OutcomeVisibility = "public" | "private" | "gmOnly";
@@ -51,6 +72,10 @@ export interface RollRequest {
   responses: Response[];
   /** Set once a GM cancels the Roll Request: Cancelled is final. */
   cancelled?: boolean;
+  /** "Players may change settings": the Responder may change the difficulty and the GM's other settings. */
+  playersMayChange?: boolean;
+  /** "Skip dialog": the roll is made at once with the GM's settings. */
+  skipDialog?: boolean;
 }
 
 /** A GM's edit of an Open Roll Request: the Participants to add and remove, and the rest as the composer has it. */
@@ -110,6 +135,24 @@ export interface RollRequestView {
   canDuplicate: boolean;
 }
 
+/** The system dialog's initial fields for a Requested Roll: the GM's settings under the world's Test Rules. */
+export function dialogFields(roll: RequestedRoll, rules: TestRules): Record<string, string | number> {
+  // An emptied number field reads as null, so it counts as 0 too.
+  return Object.fromEntries([
+    ["difficulty", roll.difficulty],
+    ...settingFields[rules].map((field) => [field, roll[field] ?? 0]),
+  ]);
+}
+
+/**
+ * The fields of the system's dialog that the Responder cannot change. The characteristic decides which Test is
+ * rolled, and on a skill it is the alternative characteristic. The roll mode keeps the Outcome Visibility.
+ */
+export function lockedFields(request: RollRequest, rules: TestRules): string[] {
+  if (request.playersMayChange) return ["rollMode"];
+  return ["characteristic", "difficulty", ...settingFields[rules], "rollMode"];
+}
+
 /** The roll mode a Responder's roll is made in, so that its roll message hides the Outcome where it must. */
 export function rollMode(visibility: OutcomeVisibility): RollMode {
   return rollModes[visibility];
@@ -125,6 +168,23 @@ export function cardWhisper(
   owners: readonly string[],
 ): string[] {
   return visibility === "public" ? [] : [...new Set([...gms, ...owners])];
+}
+
+/** Where the skills a GM may ask for come from, by name. */
+export interface SkillSources {
+  /** Every skill on the Participants, specialisations included. */
+  participants: readonly string[];
+  /** Every skill in the compendiums and the world's items. */
+  compendiums: readonly string[];
+  /** The skills the GM has already chosen, which stay on offer. */
+  chosen?: readonly string[];
+}
+
+/** The skills the composer offers. The system fails a Test of a skill it cannot find, so it offers nothing else. */
+export function skillList({ participants, compendiums, chosen = [] }: SkillSources): string[] {
+  // A blank specialisation such as "Lore ()" is a template that actors specialise when they learn it.
+  const named = [...participants, ...compendiums, ...chosen].filter((name) => !/\(\s*\)$/.test(name));
+  return [...new Set(named)].sort((a, b) => a.localeCompare(b));
 }
 
 export function apply(state: RollRequest, event: RollRequestEvent): RollRequest {
@@ -199,6 +259,35 @@ export function view(state: RollRequest, viewer: Viewer, outcomes: Outcomes): Ro
     // Duplicate re-asks in a new Roll Request, so it suits a finished one too.
     canDuplicate: viewer.isGM,
   };
+}
+
+/** What a viewer is told about a card, compared with its previous state if there is one. */
+export interface Notices {
+  /** Names of the Participants newly waiting on the viewer's roll. A GM is never prompted. */
+  prompts: string[];
+  /** The Roll Request has just become Complete. Only a GM is told. */
+  complete: boolean;
+}
+
+export function notices(state: RollRequest, viewer: Viewer, previous?: RollRequest): Notices {
+  if (viewer.isGM) {
+    return {
+      prompts: [],
+      complete: previous !== undefined && requestStatus(previous) === "open" && requestStatus(state) === "complete",
+    };
+  }
+  const waited = new Set(previous && waitingOn(previous, viewer).map((row) => row.uuid));
+  return {
+    prompts: waitingOn(state, viewer)
+      .filter((row) => !waited.has(row.uuid))
+      .map((row) => row.name),
+    complete: false,
+  };
+}
+
+/** The rows with a Prompt still enabled for the viewer. */
+function waitingOn(state: RollRequest, viewer: Viewer): RowView[] {
+  return view(state, viewer, {}).rows.filter((row) => row.rolls.some((entry) => entry.prompt?.enabled));
 }
 
 function requestStatus(state: RollRequest): RollRequestView["status"] {

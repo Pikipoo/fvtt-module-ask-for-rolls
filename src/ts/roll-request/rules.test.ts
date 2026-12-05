@@ -2,11 +2,16 @@ import { describe, expect, test } from "vitest";
 import {
   apply,
   cardWhisper,
+  dialogFields,
   editable,
+  lockedFields,
+  notices,
   rollMode,
+  skillList,
   view,
   type CompletionRule,
   type Outcomes,
+  type RequestedRoll,
   type RollRequest,
   type RollRequestEdit,
   type Viewer,
@@ -255,17 +260,26 @@ describe("editing an Open Roll Request", () => {
     expect(edit(answered, { note: "The bridge creaks." }).note).toBe("The bridge creaks.");
   });
 
-  test("changes the Requested Rolls and the Completion Rule until the first Response", () => {
+  test("changes the Requested Rolls, the Completion Rule and the options until the first Response", () => {
     const { rolls } = twoRolls("all");
-    const row = view(edit(request, { rolls, completion: "all" }), gm, {}).rows[0];
+    const edited = edit(request, { rolls, completion: "all", playersMayChange: true, skipDialog: true });
+    const row = view(edited, gm, {}).rows[0];
     expect(row?.rolls.map((entry) => entry.roll)).toEqual(rolls);
     expect(row?.progress).toEqual({ answered: 0, total: 2 });
+    expect(edited).toMatchObject({ playersMayChange: true, skipDialog: true });
   });
 
-  test("keeps the Requested Rolls and the Completion Rule once a Response exists, and applies the rest", () => {
+  test("keeps the Requested Rolls, the Completion Rule and the options once a Response exists, and applies the rest", () => {
     const answered = respond(request, "Actor.ingrid", "msgIngrid");
-    const edited = edit(answered, { rolls: twoRolls("all").rolls, completion: "all", note: "Again.", added: [goblin] });
+    const edited = edit(answered, {
+      rolls: twoRolls("all").rolls,
+      completion: "all",
+      skipDialog: true,
+      note: "Again.",
+      added: [goblin],
+    });
     expect(edited).toMatchObject({ rolls: request.rolls, completion: "any", note: "Again." });
+    expect(edited.skipDialog).toBeUndefined();
     expect(edited.participants.map((p) => p.name)).toEqual(["Ingrid", "Bruno", "Goblin"]);
   });
 
@@ -504,6 +518,68 @@ describe("the Completion Rule all", () => {
   });
 });
 
+describe("the GM's settings", () => {
+  const agility: RequestedRoll = {
+    id: "roll1",
+    characteristic: "ag",
+    difficulty: "hard",
+    modifier: 20,
+    slBonus: 1,
+    successBonus: 2,
+  };
+
+  test("fill the dialog's difficulty, modifier, SL bonus and success bonus under 4e", () => {
+    expect(dialogFields(agility, "4e")).toEqual({ difficulty: "hard", modifier: 20, slBonus: 1, successBonus: 2 });
+  });
+
+  test("fill the dialog's difficulty, SL, advantage and disadvantage under 5e", () => {
+    const dodge: RequestedRoll = {
+      id: "roll1",
+      characteristic: "ag",
+      difficulty: "easy",
+      SL: 1,
+      advantage: 2,
+      disadvantage: 1,
+    };
+    expect(dialogFields(dodge, "5e")).toEqual({ difficulty: "easy", SL: 1, advantage: 2, disadvantage: 1 });
+  });
+
+  test("count a setting the GM left out as 0", () => {
+    const plain: RequestedRoll = { id: "roll1", characteristic: "ag", difficulty: "average" };
+    expect(dialogFields(plain, "5e")).toEqual({ difficulty: "average", SL: 0, advantage: 0, disadvantage: 0 });
+  });
+});
+
+describe("the dialog lock", () => {
+  test("holds the characteristic, the difficulty, the GM's settings and the roll mode under 4e", () => {
+    expect(lockedFields(request, "4e")).toEqual([
+      "characteristic",
+      "difficulty",
+      "modifier",
+      "slBonus",
+      "successBonus",
+      "rollMode",
+    ]);
+  });
+
+  test("holds the characteristic, the difficulty, the GM's settings and the roll mode under 5e", () => {
+    expect(lockedFields(request, "5e")).toEqual([
+      "characteristic",
+      "difficulty",
+      "SL",
+      "advantage",
+      "disadvantage",
+      "rollMode",
+    ]);
+  });
+
+  test("holds only the roll mode when players may change settings, so the Outcome Visibility still holds", () => {
+    const unlocked = { ...request, playersMayChange: true };
+    expect(lockedFields(unlocked, "4e")).toEqual(["rollMode"]);
+    expect(lockedFields(unlocked, "5e")).toEqual(["rollMode"]);
+  });
+});
+
 describe("under Private Outcome Visibility", () => {
   const answered = respond(
     respond({ ...request, visibility: "private" }, "Actor.ingrid", "msgIngrid"),
@@ -623,4 +699,105 @@ describe("the Outcome Visibility", () => {
       ]);
     },
   );
+});
+
+describe("a new Prompt", () => {
+  test("is announced to the player who owns its Participant", () => {
+    expect(notices(request, ingridsPlayer).prompts).toEqual(["Ingrid"]);
+  });
+
+  test("is not announced to a player who owns none of its Participants", () => {
+    expect(notices(request, { isGM: false, owned: [] }).prompts).toEqual([]);
+  });
+
+  test("is not announced to a GM", () => {
+    expect(notices(request, gm).prompts).toEqual([]);
+  });
+
+  test("is not announced again when the card changes", () => {
+    const brunoDone = respond(request, "Actor.bruno", "msgBruno");
+    expect(notices(brunoDone, ingridsPlayer, request).prompts).toEqual([]);
+  });
+
+  test("is announced to the player whose Participant an edit adds", () => {
+    const hilde = { uuid: "Actor.hilde", name: "Hilde", npc: false };
+    const hildesPlayer: Viewer = { isGM: false, owned: ["Actor.hilde"] };
+    expect(notices(edit(request, { added: [hilde] }), hildesPlayer, request).prompts).toEqual(["Hilde"]);
+  });
+});
+
+describe("a player connecting", () => {
+  test("is told about the Prompts still waiting on their roll", () => {
+    const brunoDone = respond(request, "Actor.bruno", "msgBruno");
+    expect(notices(brunoDone, ingridsPlayer).prompts).toEqual(["Ingrid"]);
+  });
+
+  test("is told nothing once their Participants are Done", () => {
+    const ingridDone = respond(request, "Actor.ingrid", "msgIngrid");
+    expect(notices(ingridDone, ingridsPlayer).prompts).toEqual([]);
+  });
+
+  test("is told while the last of all the Requested Rolls is still waiting on them", () => {
+    const climbed = respond(twoRolls("all"), "Actor.ingrid", "msgIngrid", "climb");
+    expect(notices(climbed, ingridsPlayer).prompts).toEqual(["Ingrid"]);
+  });
+
+  test("is told nothing about an Excused Participant", () => {
+    expect(notices(excuse(request, "Actor.ingrid"), ingridsPlayer).prompts).toEqual([]);
+  });
+
+  test("is told nothing about a Cancelled Roll Request", () => {
+    expect(notices(cancel(request), ingridsPlayer).prompts).toEqual([]);
+  });
+});
+
+describe("completion", () => {
+  const ingridDone = respond(request, "Actor.ingrid", "msgIngrid");
+  const bothDone = respond(ingridDone, "Actor.bruno", "msgBruno");
+
+  test("is announced to a GM when the last Participant is Done", () => {
+    expect(notices(bothDone, gm, ingridDone).complete).toBe(true);
+  });
+
+  test("is not announced while a Participant is Pending", () => {
+    expect(notices(ingridDone, gm, request).complete).toBe(false);
+  });
+
+  test("is not announced again when a Complete card changes", () => {
+    expect(notices({ ...bothDone, note: "Edited" }, gm, bothDone).complete).toBe(false);
+  });
+
+  test("is not announced to players", () => {
+    expect(notices(bothDone, ingridsPlayer, ingridDone).complete).toBe(false);
+  });
+
+  test("is announced to a GM when the last Pending Participant is Excused", () => {
+    expect(notices(excuse(ingridDone, "Actor.bruno"), gm, ingridDone).complete).toBe(true);
+  });
+
+  test("is not announced when the Roll Request is Cancelled", () => {
+    expect(notices(cancel(ingridDone), gm, ingridDone).complete).toBe(false);
+  });
+});
+
+describe("the skill list", () => {
+  test("offers the Participants' skills, specialisations included, and the compendium skills", () => {
+    const skills = skillList({ participants: ["Lore (Reikland)", "Melee (Basic)"], compendiums: ["Athletics", "Cool"] });
+    expect(skills).toEqual(["Athletics", "Cool", "Lore (Reikland)", "Melee (Basic)"]);
+  });
+
+  test("names once a skill that several Participants or compendiums hold", () => {
+    const skills = skillList({ participants: ["Cool", "Athletics", "Cool"], compendiums: ["Athletics", "Cool"] });
+    expect(skills).toEqual(["Athletics", "Cool"]);
+  });
+
+  test("leaves out a compendium's blank specialisation, such as Lore (), which names no skill to roll", () => {
+    const skills = skillList({ participants: [], compendiums: ["Lore ()", "Lore (History)", "Stealth ()"] });
+    expect(skills).toEqual(["Lore (History)"]);
+  });
+
+  test("keeps the skills already chosen, so that removing a Participant never changes a Requested Roll", () => {
+    const skills = skillList({ participants: ["Cool"], compendiums: [], chosen: ["Lore (Reikland)"] });
+    expect(skills).toEqual(["Cool", "Lore (Reikland)"]);
+  });
 });
