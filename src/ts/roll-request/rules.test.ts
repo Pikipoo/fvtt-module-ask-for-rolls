@@ -374,12 +374,26 @@ describe("the GM's settings", () => {
 });
 
 describe("the dialog lock", () => {
-  test("holds the difficulty, the GM's settings and the roll mode under 4e", () => {
-    expect(lockedFields(request, "4e")).toEqual(["difficulty", "modifier", "slBonus", "successBonus", "rollMode"]);
+  test("holds the characteristic, the difficulty, the GM's settings and the roll mode under 4e", () => {
+    expect(lockedFields(request, "4e")).toEqual([
+      "characteristic",
+      "difficulty",
+      "modifier",
+      "slBonus",
+      "successBonus",
+      "rollMode",
+    ]);
   });
 
-  test("holds the difficulty, the GM's settings and the roll mode under 5e", () => {
-    expect(lockedFields(request, "5e")).toEqual(["difficulty", "SL", "advantage", "disadvantage", "rollMode"]);
+  test("holds the characteristic, the difficulty, the GM's settings and the roll mode under 5e", () => {
+    expect(lockedFields(request, "5e")).toEqual([
+      "characteristic",
+      "difficulty",
+      "SL",
+      "advantage",
+      "disadvantage",
+      "rollMode",
+    ]);
   });
 
   test("holds only the roll mode when players may change settings, so the Outcome Visibility still holds", () => {

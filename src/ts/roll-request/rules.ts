@@ -110,9 +110,13 @@ export function dialogFields(roll: RequestedRoll, rules: TestRules): Record<stri
   ]);
 }
 
-/** The fields of the system's dialog that the Responder cannot change. The roll mode keeps the Outcome Visibility. */
+/**
+ * The fields of the system's dialog that the Responder cannot change. The characteristic decides which Test is
+ * rolled, and on a skill it is the alternative characteristic. The roll mode keeps the Outcome Visibility.
+ */
 export function lockedFields(request: RollRequest, rules: TestRules): string[] {
-  return request.playersMayChange ? ["rollMode"] : ["difficulty", ...settingFields[rules], "rollMode"];
+  if (request.playersMayChange) return ["rollMode"];
+  return ["characteristic", "difficulty", ...settingFields[rules], "rollMode"];
 }
 
 export function apply(state: RollRequest, event: RollRequestEvent): RollRequest {
