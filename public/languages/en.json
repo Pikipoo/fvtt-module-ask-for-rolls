@@ -155,6 +155,7 @@
   "ask-for-rolls.card.remindLabel": "Remind {name}",
   "ask-for-rolls.card.remindAll": "Remind all",
   "ask-for-rolls.card.remindAllLabel": "Remind all Pending Participants",
+  "ask-for-rolls.card.rollForNpcs": "Roll for NPCs",
   "ask-for-rolls.card.offline": "Offline",
   "ask-for-rolls.card.edit": "Edit",
   "ask-for-rolls.card.editLabel": "Edit Roll Request",

@@ -275,8 +275,8 @@
     }
   }
 
-  // The GM's actions: Remind and Excuse act on the whole Participant, so they close its row. Remind all, Edit,
-  // Duplicate, Reveal now and Cancel act on the whole card, under the summary.
+  // The GM's actions: Remind and Excuse act on the whole Participant, so they close its row. Roll for NPCs, Remind
+  // all, Edit, Duplicate, Reveal now and Cancel act on the whole card, under the summary.
   .row-actions,
   .card-actions {
     display: flex;

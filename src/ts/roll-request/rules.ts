@@ -257,6 +257,8 @@ export interface RollRequestView {
   canRemindAll: boolean;
   /** "Reveal now": a GM may reveal the Sealed Outcomes of an Open Roll Request early. */
   canReveal: boolean;
+  /** "Roll for NPCs" (`rollsForNpcs`): present only for a GM, on a card with NPCs; enabled while one is Pending. */
+  rollForNpcs?: { enabled: boolean };
 }
 
 /** The system dialog's initial fields for a Requested Roll: the GM's settings under the world's Test Rules. */
@@ -591,6 +593,19 @@ function remindable(state: RollRequest, participant: Participant): boolean {
 }
 
 /**
+ * The rolls "Roll for NPCs" makes: on the row of each NPC, which only GMs see, the Requested Rolls whose Prompt a GM
+ * has enabled. Under *any* one roll is enough, so an NPC makes the first of them.
+ */
+export function rollsForNpcs(state: RollRequest): { participant: string; roll: RequestedRoll }[] {
+  return state.participants
+    .filter((p) => p.npc)
+    .flatMap((p) => {
+      const open = rowView(state, p, { isGM: true, owned: [] }, {}, []).rolls.filter((entry) => entry.prompt?.enabled);
+      return (state.completion === "any" ? open.slice(0, 1) : open).map(({ roll }) => ({ participant: p.uuid, roll }));
+    });
+}
+
+/**
  * What a viewer sees of a card, given the Outcomes read from its roll messages and the Participants none of whose
  * player owners is connected.
  */
@@ -609,6 +624,8 @@ export function view(
   const tests = seen.filter((r) => !isDiceRoll(state, r.roll)).map((r) => outcomes[r.message]);
   // Counts every Participant, including those whose row the viewer does not see.
   const status = requestStatus(state);
+  // A card without NPCs would never have a roll for it to make.
+  const forNpcs = viewer.isGM && state.participants.some((p) => p.npc);
   return {
     rows,
     tally: {
@@ -626,6 +643,7 @@ export function view(
     canDuplicate: viewer.isGM,
     canRemindAll: rows.some((row) => row.canRemind),
     canReveal: viewer.isGM && status === "open" && hidesSealed(state),
+    ...(forNpcs && { rollForNpcs: { enabled: rollsForNpcs(state).length > 0 } }),
   };
 }
 

@@ -16,6 +16,7 @@ import {
   revealedMessages,
   rollMode,
   rollVisibility,
+  rollsForNpcs,
   skillList,
   unarmed,
   view,
@@ -1872,5 +1873,74 @@ describe("deleting or sending a Draft", () => {
   test("takes it out of the Drafts, leaving the others in order", () => {
     const ambush: Draft = { id: "draft3", request: { ...request, note: "Ambush" } };
     expect(withoutDraft([coolTest, fright, ambush], "draft2")).toEqual([coolTest, ambush]);
+  });
+});
+
+// Goblin and Orc are NPCs: no player owned them when the GM sent the Roll Request.
+const orc = { uuid: "Actor.orc", name: "Orc", npc: true };
+const withNpcs: RollRequest = { ...request, participants: [...request.participants, goblin, orc] };
+
+/** Who Roll for NPCs rolls for, and which Requested Roll each makes. */
+function rolledForNpcs(state: RollRequest): [string, string][] {
+  return rollsForNpcs(state).map(({ participant, roll }) => [participant, roll.id]);
+}
+
+describe("Roll for NPCs", () => {
+  test("rolls each Pending NPC Participant, and none that a player owns", () => {
+    expect(rolledForNpcs(withNpcs)).toEqual([
+      ["Actor.goblin", "roll1"],
+      ["Actor.orc", "roll1"],
+    ]);
+  });
+
+  test("rolls no NPC that is Done or Excused", () => {
+    const goblinDone = respond(withNpcs, "Actor.goblin", "msgGoblin");
+    expect(rolledForNpcs(goblinDone)).toEqual([["Actor.orc", "roll1"]]);
+    expect(rolledForNpcs(excuse(goblinDone, "Actor.orc"))).toEqual([]);
+  });
+
+  test("makes under any the first Requested Roll each NPC can make", () => {
+    // The Goblin has no ranged weapon; the Orc has one.
+    const attack: RollRequest = {
+      ...request,
+      participants: [{ ...goblin, checks: { shoot: { cannot: "noRangedWeapon" } } }, orc],
+      rolls: [rangedAttack, meleeAttack],
+    };
+    expect(rolledForNpcs(attack)).toEqual([
+      ["Actor.goblin", "strike"],
+      ["Actor.orc", "shoot"],
+    ]);
+  });
+
+  test("makes under all every Requested Roll each NPC has yet to make", () => {
+    const goblinClimbed = respond({ ...twoRolls("all"), participants: [goblin, orc] }, "Actor.goblin", "msgG", "climb");
+    expect(rolledForNpcs(goblinClimbed)).toEqual([
+      ["Actor.goblin", "dodge"],
+      ["Actor.orc", "climb"],
+      ["Actor.orc", "dodge"],
+    ]);
+  });
+
+  test("rolls nothing once the Roll Request is Cancelled", () => {
+    expect(rolledForNpcs(cancel(withNpcs))).toEqual([]);
+  });
+});
+
+describe("the Roll for NPCs control", () => {
+  test("is offered to a GM, enabled while an NPC is Pending", () => {
+    expect(view(withNpcs, gm, {}).rollForNpcs).toEqual({ enabled: true });
+  });
+
+  test("is disabled once no NPC is Pending", () => {
+    const npcsDone = excuse(respond(withNpcs, "Actor.goblin", "msgGoblin"), "Actor.orc");
+    expect(view(npcsDone, gm, {}).rollForNpcs).toEqual({ enabled: false });
+  });
+
+  test("is never offered to a player", () => {
+    expect(view(withNpcs, ingridsPlayer, {}).rollForNpcs).toBeUndefined();
+  });
+
+  test("is not offered on a card without NPCs, where it would never have a roll to make", () => {
+    expect(view(request, gm, {}).rollForNpcs).toBeUndefined();
   });
 });

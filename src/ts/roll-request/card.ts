@@ -5,6 +5,7 @@ import { updateCard } from "./recorder";
 import { readMark, readOutcome } from "./roll-message";
 import {
   isItemKind,
+  rollsForNpcs,
   view,
   type LostReason,
   type Outcome,
@@ -72,6 +73,7 @@ export function drawCard(message: ChatMessage.Implementation, element: HTMLEleme
   for (const button of element.querySelectorAll<HTMLButtonElement>("button.remind")) {
     button.addEventListener("click", () => remind(message.id!, button.dataset));
   }
+  element.querySelector("button.roll-npcs")?.addEventListener("click", () => void rollForNpcs(message.id!, request));
   element
     .querySelector("button.remind-all")
     ?.addEventListener("click", () => updateCard(message.id!, { type: "rollRequestReminded", at: Date.now() }));
@@ -108,6 +110,25 @@ function prompt(card: string, request: RollRequest, { participant, roll }: DOMSt
   const requested = request.rolls.find((r) => r.id === roll);
   if (!participant || !requested) return;
   void launch({ card, roll: requested.id, participant }, requested, request);
+}
+
+/** The cards whose NPCs are being rolled for. Each recorded roll redraws the card, with the button enabled again. */
+const rollingForNpcs = new Set<string>();
+
+/**
+ * Rolls for every Pending NPC (`rollsForNpcs`) with no dialog, one after another, as a GM pressing their Prompts would.
+ * Each roll is recorded as any other.
+ */
+async function rollForNpcs(card: string, request: RollRequest): Promise<void> {
+  if (rollingForNpcs.has(card)) return;
+  rollingForNpcs.add(card);
+  for (const { participant, roll } of rollsForNpcs(request)) {
+    // One NPC that can't roll, such as one whose weapon is out of ammunition, doesn't stop the others.
+    await launch({ card, roll: roll.id, participant }, roll, request, { noDialog: true }).catch((error: unknown) =>
+      console.error(`${moduleId} | Could not roll for an NPC`, error),
+    );
+  }
+  rollingForNpcs.delete(card);
 }
 
 function reset(card: string, { participant, roll }: DOMStringMap): void {
@@ -173,6 +194,7 @@ function cardContext(request: RollRequest) {
     canDuplicate: shown.canDuplicate,
     canRemindAll: shown.canRemindAll,
     canReveal: shown.canReveal,
+    rollForNpcs: shown.rollForNpcs,
     ...displayStatus(shown.status),
     // One line for the Tests, then one per Dice Roll: "Initiative (1d10): 9, 7, 4".
     tally: [
