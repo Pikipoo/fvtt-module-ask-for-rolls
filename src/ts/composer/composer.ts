@@ -638,14 +638,13 @@ function footerButtons(count: number, editing: boolean): object[] {
 }
 
 /**
- * Shows or hides a formula's error in place. A redraw would replace the field while it loses focus: the focus would
- * drop to the page, and a click on the next control would be lost.
+ * Marks a formula invalid or not in place, which shows or hides its error (style.scss). A redraw would replace the
+ * field while it loses focus: the focus would drop to the page, and a click on the next control would be lost.
  */
 function markFormula(input: HTMLInputElement): void {
   const error = document.getElementById(`${input.id}-error`);
   if (!error) return;
-  error.hidden = Roll.validate(input.value);
-  if (error.hidden) {
+  if (Roll.validate(input.value)) {
     input.removeAttribute("aria-invalid");
     input.removeAttribute("aria-describedby");
   } else {

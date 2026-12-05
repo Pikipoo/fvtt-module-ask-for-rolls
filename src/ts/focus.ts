@@ -36,17 +36,25 @@ export function holdFocus(): () => void {
   const control = document.activeElement;
   if (!(control instanceof HTMLElement) || !control.matches(":focus-visible")) return () => {};
   const card = control.closest<HTMLElement>("[data-message-id]");
+  const focusInRedrawn = card ? holdPlaceIn(card, control) : () => {};
+  return () => {
+    if (document.activeElement && document.activeElement !== document.body) return;
+    if (control.isConnected) return control.focus();
+    focusInRedrawn();
+  };
+}
+
+/** Remembers where a control is in its card, and returns what focuses it, or what stands for it, once redrawn. */
+function holdPlaceIn(card: HTMLElement, control: HTMLElement): () => void {
   // The chat log, its notifications and its popout each draw the card: it is found again in the same list.
-  const list = card?.parentElement;
+  const list = card.parentElement;
   const { participant, roll } = control.dataset;
   const ofParticipant = participant && `[data-participant="${CSS.escape(participant)}"]`;
   const forSameRoll = [ofParticipant, roll && `[data-roll="${CSS.escape(roll)}"]`].join("");
   const selectors = [controlSelector(control), ...(participant ? [`button${forSameRoll}`] : [])];
-  const index = card ? [...card.querySelectorAll("button")].indexOf(control as HTMLButtonElement) : -1;
+  const index = [...card.querySelectorAll("button")].indexOf(control as HTMLButtonElement);
   return () => {
-    if (document.activeElement && document.activeElement !== document.body) return;
-    if (control.isConnected) return control.focus();
-    const redrawn = list?.querySelector(`[data-message-id="${card!.dataset.messageId}"]`);
+    const redrawn = list?.querySelector(`[data-message-id="${card.dataset.messageId}"]`);
     if (!redrawn) return;
     const buttons = [...redrawn.querySelectorAll("button")];
     const enabled = (button: HTMLButtonElement) => !button.disabled;
@@ -55,12 +63,17 @@ export function holdFocus(): () => void {
       .find(Boolean);
     const target = kept ?? buttons.slice(index).find(enabled) ?? buttons.findLast(enabled);
     if (target) return target.focus();
-    const row = ofParticipant && redrawn.querySelector<HTMLElement>(`li${ofParticipant}`);
-    if (!row) return;
-    // Tab moves on from the row, as from the card's buttons; a row a click focuses keeps Foundry's keys.
-    row.dataset.keyboardFocus = "";
-    row.focus();
+    if (ofParticipant) focusRow(redrawn, ofParticipant);
   };
+}
+
+/** Focuses the Participant's row, which a screen reader reads with its Outcome. */
+function focusRow(card: Element, ofParticipant: string): void {
+  const row = card.querySelector<HTMLElement>(`li${ofParticipant}`);
+  if (!row) return;
+  // Tab moves on from the row, as from the card's buttons; a row a click focuses keeps Foundry's keys.
+  row.dataset.keyboardFocus = "";
+  row.focus();
 }
 
 /**

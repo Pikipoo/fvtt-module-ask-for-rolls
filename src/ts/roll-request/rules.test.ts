@@ -1357,14 +1357,17 @@ describe("an NPC Participant", () => {
     expect(view(answered, ingridsPlayer, outcomes).status).toBe("open");
   });
 
-  // Its row is the GMs' alone (story 62), so its roll message is too, whatever the Outcome Visibility.
-  test.each(["public", "sealed", "private", "gmOnly"] as const)("rolls in the GM-only roll mode under %s", (visibility) => {
-    expect(rollMode(rollVisibility({ ...withNpc, visibility }, "Actor.goblin"))).toBe("blindroll");
+  // Its row is the GMs' alone (story 62), so its roll message is too, whatever the Outcome Visibility. Only GMs roll
+  // for it, so a roll whispered to them hides it from the players, as a blind one would.
+  test.each(["public", "sealed", "private", "gmOnly"] as const)("rolls whispered to the GMs under %s", (visibility) => {
+    const state = { ...withNpc, visibility };
+    expect(rollMode(rollVisibility(state, "Actor.goblin"))).toBe("gmroll");
+    expect(messageMode(rollVisibility(state, "Actor.goblin"))).toBe("gm");
   });
 
-  test("rolls in the GM-only roll mode after a Reveal too", () => {
+  test("rolls whispered to the GMs after a Reveal too", () => {
     const revealed = reveal(respond({ ...withNpc, visibility: "sealed" }, "Actor.ingrid", "msgIngrid"));
-    expect(rollMode(rollVisibility(revealed, "Actor.goblin"))).toBe("blindroll");
+    expect(rollMode(rollVisibility(revealed, "Actor.goblin"))).toBe("gmroll");
   });
 
   test("keeps its roll message from the players when a GM reveals a Sealed Roll Request", () => {

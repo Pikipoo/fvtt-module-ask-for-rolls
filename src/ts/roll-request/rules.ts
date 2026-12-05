@@ -237,6 +237,9 @@ export type RollRequestEvent =
 /** An event that brings a roll message to the card. */
 export type ResponseEvent = Extract<RollRequestEvent, { response: unknown }>;
 
+/** An event for the whole Roll Request. */
+type RequestEvent = Extract<RollRequestEvent, { type: `rollRequest${string}` }>;
+
 /** Why a roll is not recorded: another roll answered first, or the Roll Request no longer waits for it. */
 export type Refusal = "answered" | "closed";
 
@@ -362,11 +365,12 @@ export function rollVisibility(state: RollRequest, participant: string): Outcome
 }
 
 /**
- * The Outcome Visibility a Participant's Responses are made under: the card's, but GM-only for an NPC, whose row
- * only GMs see (story 62), so that no Reveal shows its roll message either.
+ * The Outcome Visibility a Participant's Responses are made under: the card's, but Private for an NPC, whose row only
+ * GMs see (story 62), so that no Reveal shows its roll message either. Only GMs roll for an NPC, so Private's roll
+ * whispered to the GMs hides it from the players as well as a blind one, which wfrp4e fails to render for a player.
  */
 function visibilityFor(state: RollRequest, participant: string): OutcomeVisibility {
-  return state.participants.find((p) => p.uuid === participant)?.npc ? "gmOnly" : state.visibility;
+  return state.participants.find((p) => p.uuid === participant)?.npc ? "private" : state.visibility;
 }
 
 /** The roll mode a Responder's roll is made in, so that its roll message hides the Outcome where it must. */
@@ -541,6 +545,14 @@ function applyEvent(state: RollRequest, event: RollRequestEvent): RollRequest {
       return excuse(state, event.participant, event.lost);
     case "participantReminded":
       return remind(state, [event.participant], event.at);
+    default:
+      return applyRequestEvent(state, event);
+  }
+}
+
+/** Applies an event from a GM's button for the whole Roll Request, under the card's summary. */
+function applyRequestEvent(state: RollRequest, event: RequestEvent): RollRequest {
+  switch (event.type) {
     case "rollRequestReminded":
       return remind(state, state.participants.map((p) => p.uuid), event.at);
     case "rollRequestCancelled":

@@ -3,7 +3,7 @@
   <input id="{{rootId}}-formula-{{id}}" type="text" name="rolls.{{id}}.formula" value="{{formula}}"
          {{#if invalid}}aria-invalid="true" aria-describedby="{{rootId}}-formula-{{id}}-error"{{/if}}>
 </div>
-<p id="{{rootId}}-formula-{{id}}-error" class="formula-error" {{#unless invalid}}hidden{{/unless}}>
+<p id="{{rootId}}-formula-{{id}}-error" class="formula-error">
   <i class="fa-solid fa-circle-exclamation" inert></i> {{localize "ask-for-rolls.composer.formulaInvalid"}}
 </p>
 <div class="form-group stacked">

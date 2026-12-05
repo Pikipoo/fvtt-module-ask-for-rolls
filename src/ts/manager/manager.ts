@@ -53,7 +53,10 @@ export class Manager extends HandlebarsApplicationMixin(ApplicationV2) {
 
   static override PARTS = {
     requests: { template: `modules/${moduleId}/templates/manager.hbs` },
-    drafts: { template: `modules/${moduleId}/templates/manager-drafts.hbs` },
+    drafts: {
+      template: `modules/${moduleId}/templates/manager-drafts.hbs`,
+      templates: [`modules/${moduleId}/templates/partials/_draft.hbs`],
+    },
   };
 
   /** The control in the list that last had focus. */
