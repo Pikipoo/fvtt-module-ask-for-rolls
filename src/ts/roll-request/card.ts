@@ -67,7 +67,8 @@ export function drawCard(message: ChatMessage.Implementation, element: HTMLEleme
   for (const button of element.querySelectorAll<HTMLButtonElement>("button.excuse")) {
     button.addEventListener("click", () => excuse(message.id!, button.dataset));
   }
-  element.querySelector("button.cancel")?.addEventListener("click", () => void cancel(message.id!));
+  const cancelButton = element.querySelector<HTMLButtonElement>("button.cancel");
+  cancelButton?.addEventListener("click", () => void cancel(message.id!, cancelButton));
   element.querySelector("button.edit")?.addEventListener("click", () => Composer.openWith(request, message.id!));
   element.querySelector("button.duplicate")?.addEventListener("click", () => Composer.openWith(request));
   return true;
@@ -95,11 +96,13 @@ function excuse(card: string, { participant }: DOMStringMap): void {
 }
 
 /** Cancelling is final, so it asks first. */
-async function cancel(card: string): Promise<void> {
+async function cancel(card: string, opener: HTMLElement): Promise<void> {
   const confirmed = await foundry.applications.api.DialogV2.confirm({
     window: { title: "ask-for-rolls.card.cancel", icon: "fa-solid fa-ban" },
     content: `<p>${game.i18n.localize("ask-for-rolls.card.cancelQuestion")}</p>`,
   });
+  // The dialog leaves the focus on the page (dialog.mjs:264-276), where Tab can't move it: give it back to Cancel.
+  opener.focus();
   if (confirmed) updateCard(card, { type: "rollRequestCancelled" });
 }
 

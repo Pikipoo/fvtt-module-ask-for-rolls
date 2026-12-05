@@ -13,7 +13,7 @@ interface ManagerContext {
   requests: { id: string; progress: string }[];
 }
 
-/** The control that had keyboard focus before a redraw, and the position of its entry in the list. */
+/** A control that had the focus, and the position of its entry in the list. */
 interface Focused {
   selector: string;
   card: string;
@@ -39,7 +39,9 @@ export class Manager extends HandlebarsApplicationMixin(ApplicationV2) {
     requests: { template: `modules/${moduleId}/templates/manager.hbs` },
   };
 
-  #focused?: Focused;
+  /** The control in the list that last had focus. */
+  #last?: Focused;
+  #hadFocus = false;
   #scrollTop = 0;
 
   override async _prepareContext(): Promise<ApplicationV2.RenderContext & ManagerContext> {
@@ -53,32 +55,44 @@ export class Manager extends HandlebarsApplicationMixin(ApplicationV2) {
     return { requests };
   }
 
+  override async _onFirstRender(...args: Parameters<ApplicationV2["_onFirstRender"]>): Promise<void> {
+    await super._onFirstRender(...args);
+    this.element.addEventListener("focusin", (event) => {
+      const control = event.target as HTMLElement;
+      if (control.closest("[data-card]")) this.#last = describeFocus(control, this.#entries());
+    });
+  }
+
   override async _preRender(...args: Parameters<ApplicationV2["_preRender"]>): Promise<void> {
     await super._preRender(...args);
-    const control = this.element?.querySelector<HTMLElement>("[data-card] :focus");
-    this.#focused = control ? describeFocus(control, this.#entries()) : undefined;
+    this.#hadFocus = !!this.element?.querySelector("[data-card] :focus");
     this.#scrollTop = this.#content()?.scrollTop ?? 0;
   }
 
-  /**
-   * Draws each card into its entry. A redraw replaces every control, so focus goes back to the same one, or else to
-   * its entry or the entry now in its place: keyboard users keep their place as the list changes.
-   */
+  /** Draws each card into its entry. A redraw replaces every control, so the focus goes back to its place. */
   override async _onRender(...args: Parameters<ApplicationV2["_onRender"]>): Promise<void> {
     await super._onRender(...args);
-    const entries = this.#entries();
-    for (const entry of entries) {
+    for (const entry of this.#entries()) {
       const card = game.messages.get(entry.dataset.card!);
       const element = entry.querySelector<HTMLElement>(".manager-card");
       if (card && element) drawCard(card, element);
     }
     // The cards were empty until now, so the list may have scrolled back.
     this.#content()!.scrollTop = this.#scrollTop;
-    const { card, index, selector } = this.#focused ?? {};
-    if (selector) {
-      const entry = entries.find((e) => e.dataset.card === card) ?? entries[Math.min(index!, entries.length - 1)];
-      (this.element.querySelector<HTMLElement>(selector) ?? firstControl(entry))?.focus();
-    } else if (args[1].isFirstRender) firstControl(entries[0])?.focus();
+    if (this.#hadFocus || args[1].isFirstRender) this.focusBack();
+  }
+
+  /**
+   * Focuses the control in the list that last had focus, or else its entry or the entry now in its place, or the
+   * first control: keyboard users keep their place as the list changes.
+   */
+  focusBack(): void {
+    const entries = this.#entries();
+    const { card, index = 0, selector } = this.#last ?? {};
+    const entry = entries.find((e) => e.dataset.card === card) ?? entries[Math.min(index, entries.length - 1)];
+    // A Prompt is disabled once its Participant is Done, and a disabled button can't take the focus.
+    const same = selector && this.element.querySelector<HTMLElement>(`${selector}:not(:disabled)`);
+    (same || firstControl(entry))?.focus();
   }
 
   #entries(): HTMLElement[] {
@@ -97,8 +111,10 @@ export class Manager extends HandlebarsApplicationMixin(ApplicationV2) {
 
 export function openManager(): void {
   const open = foundry.applications.instances.get(managerId);
-  if (open) open.bringToFront();
-  else void new Manager().render({ force: true });
+  if (!(open instanceof Manager)) return void new Manager().render({ force: true });
+  open.bringToFront();
+  // Tab can't reach the window from the canvas (it cycles tokens), so the key brings the focus back into it.
+  open.focusBack();
 }
 
 // A burst of changes, such as clearing the chat log, redraws the window once.
