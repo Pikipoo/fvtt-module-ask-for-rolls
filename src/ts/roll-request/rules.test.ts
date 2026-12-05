@@ -6,6 +6,7 @@ import {
   dialogFields,
   editable,
   holdsWeapon,
+  hudTokens,
   itemChoices,
   itemNoun,
   lockedFields,
@@ -1872,5 +1873,19 @@ describe("deleting or sending a Draft", () => {
   test("takes it out of the Drafts, leaving the others in order", () => {
     const ambush: Draft = { id: "draft3", request: { ...request, note: "Ambush" } };
     expect(withoutDraft([coolTest, fright, ambush], "draft2")).toEqual([coolTest, ambush]);
+  });
+});
+
+describe("the token HUD's button", () => {
+  test("asks the HUD's token when it is the only one selected", () => {
+    expect(hudTokens("ingrid", ["ingrid"])).toEqual(["ingrid"]);
+  });
+
+  test("asks every selected token when the HUD's token is one of several selected", () => {
+    expect(hudTokens("bruno", ["ingrid", "bruno", "goblin"])).toEqual(["ingrid", "bruno", "goblin"]);
+  });
+
+  test("asks the HUD's token alone when it is not one of the selected tokens", () => {
+    expect(hudTokens("goblin", ["ingrid", "bruno"])).toEqual(["goblin"]);
   });
 });

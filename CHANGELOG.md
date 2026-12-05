@@ -33,6 +33,8 @@ All notable changes to this project will be documented in this file.
   - With several GMs connected, one GM's client writes every card, so each roll is recorded once.
 - Notifications. A player gets one, with a sound, when a Roll Request asks one of its characters to roll, and one on connecting while a roll is still awaited. The GM gets one when a Roll Request becomes Complete. The client setting **Sound on new Prompt** turns the sound off.
 - Reminders and offline owners, on the card for GMs only. **Remind** on a Pending row notifies that Participant's connected owners again, with the notification sound of a new Roll Request, and **Remind all** reminds every Pending Participant. A Pending row whose owners are all offline is marked **Offline**, and the mark clears when one of them connects.
+- An **Ask for Rolls** button on the token HUD, for GMs. It opens the composer with that token, or with every selected token when that token is one of them. With the composer already open, it adds them as Participants.
+- Remembered choices. Each **Send** in the composer remembers the GM's Requested Rolls with their settings, the Completion Rule, the options, the Outcome Visibility and the note, and the next composer starts from them with fresh Participants. Each GM's choices are their own and survive a reload. **Save as Draft**, an edit's **Save changes** and **Send** in the Roll Requests window leave them as they were.
 - Works under both the 4e and 5e Test Rules.
 
 ## [v0.3.0] - 2026-12-03

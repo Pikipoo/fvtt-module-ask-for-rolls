@@ -2,7 +2,7 @@ import type { RollDialog } from "./roll-request/dialog-lock";
 import type { NotRecorded } from "./roll-request/notifications";
 import type { CardUpdate } from "./roll-request/recorder";
 import type { Mark } from "./roll-request/roll-message";
-import type { Draft, RollRequest } from "./roll-request/rules";
+import type { Choices, Draft, RollRequest } from "./roll-request/rules";
 
 declare module "fvtt-types/configuration" {
   namespace Hooks {
@@ -27,6 +27,8 @@ declare module "fvtt-types/configuration" {
   interface SettingConfig {
     "ask-for-rolls.promptSound": boolean;
     "ask-for-rolls.drafts": Draft[];
+    /** Null until the GM sends a first Roll Request. */
+    "ask-for-rolls.choices": Choices | null;
   }
 }
 
