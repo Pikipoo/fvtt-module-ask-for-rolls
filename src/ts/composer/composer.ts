@@ -1,7 +1,9 @@
 import { moduleId } from "../constants";
 import { postCard } from "../roll-request/card";
+import { worldTestRules } from "../roll-request/launcher";
 import {
   cardWhisper,
+  settingFields,
   skillList,
   type CompletionRule,
   type OutcomeVisibility,
@@ -20,6 +22,8 @@ const composerId = `${moduleId}-composer`;
 
 type ActorDocument = Actor.Implementation;
 
+type RequestOptions = Pick<RollRequest, "playersMayChange" | "skipDialog">;
+
 const visibilities = {
   public: "ask-for-rolls.visibility.public",
   private: "ask-for-rolls.visibility.private",
@@ -28,10 +32,11 @@ const visibilities = {
 
 interface ComposerContext {
   participants: ReturnType<typeof participantRow>[];
-  rolls: (RequestedRoll & { number: number; removeLabel: string; isSkill: boolean })[];
+  rolls: (RequestedRoll & { number: number; removeLabel: string; isSkill: boolean; settings: SettingInput[] })[];
   several: boolean;
   completion: CompletionRule;
   completionChoices: Record<CompletionRule, string>;
+  options: RequestOptions;
   note: string;
   kinds: Record<NonNullable<RequestedRoll["kind"]>, string>;
   characteristics: Record<string, string>;
@@ -42,9 +47,16 @@ interface ComposerContext {
   buttons: object[];
 }
 
+/** A number field for one of the GM's settings, such as the modifier. */
+interface SettingInput {
+  field: string;
+  label: string;
+  value: number;
+}
+
 /** The composer's form, once its `rolls.<id>.<field>` names are expanded. */
-interface ComposerForm {
-  rolls?: Record<string, Pick<RequestedRoll, "kind" | "characteristic" | "skill" | "difficulty">>;
+interface ComposerForm extends RequestOptions {
+  rolls?: Record<string, Partial<RequestedRoll>>;
   completion?: CompletionRule;
   visibility?: OutcomeVisibility;
   note?: string;
@@ -77,12 +89,15 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
   #participants = uniqueByUuid(initialParticipants());
   #rolls = [newRoll()];
   #completion: CompletionRule = "any";
+  #options: RequestOptions = {};
   #visibility: OutcomeVisibility = "public";
   #note = "";
 
   override async _prepareContext(): Promise<ApplicationV2.RenderContext & ComposerContext> {
     const count = this.#participants.length;
     const { characteristics, difficultyLabels } = game.wfrp4e.config;
+    // The settings follow the world's Test Rules, as the system's dialog does.
+    const fields = settingFields[worldTestRules()];
     return {
       participants: this.#participants.map(participantRow),
       rolls: this.#rolls.map((roll, index) => ({
@@ -90,10 +105,16 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
         number: index + 1,
         removeLabel: game.i18n.format("ask-for-rolls.composer.removeRoll", { number: index + 1 }),
         isSkill: roll.kind === "skill",
+        settings: fields.map((field) => ({
+          field,
+          label: game.i18n.localize(`ask-for-rolls.composer.${field}`),
+          value: roll[field] ?? 0,
+        })),
       })),
       several: this.#rolls.length > 1,
       completion: this.#completion,
       completionChoices: { any: "ask-for-rolls.composer.any", all: "ask-for-rolls.composer.all" },
+      options: this.#options,
       note: this.#note,
       kinds: { characteristic: "ask-for-rolls.composer.characteristicTest", skill: "ask-for-rolls.composer.skillTest" },
       characteristics,
@@ -226,10 +247,13 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
 
   /** Keeps what the GM has entered, since rendering the request part redraws its fields. */
   #readForm(formData = new FormDataExtended(this.element as HTMLFormElement)): void {
-    const { rolls, completion, visibility, note } = foundry.utils.expandObject(formData.object) as ComposerForm;
+    const { rolls, completion, visibility, playersMayChange, skipDialog, note } = foundry.utils.expandObject(
+      formData.object,
+    ) as ComposerForm;
     this.#rolls = this.#rolls.map((roll) => ({ ...roll, ...rolls?.[roll.id] }));
     if (completion) this.#completion = completion;
     if (visibility) this.#visibility = visibility;
+    this.#options = { playersMayChange, skipDialog };
     this.#note = note ?? "";
   }
 
@@ -245,6 +269,7 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
       participants: this.#participants.map(toParticipant),
       rolls: this.#rolls,
       completion: this.#completion,
+      ...this.#options,
       note: this.#note.trim(),
       visibility: this.#visibility,
       responses: [],

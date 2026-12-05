@@ -25,11 +25,19 @@
       </select>
     </div>
     {{/if}}
-    <div class="form-group stacked">
-      <label for="ask-for-rolls-difficulty-{{id}}">{{localize "ask-for-rolls.composer.difficulty"}}</label>
-      <select id="ask-for-rolls-difficulty-{{id}}" name="rolls.{{id}}.difficulty">
-        {{selectOptions @root.difficulties selected=difficulty}}
-      </select>
+    <div class="roll-settings">
+      <div class="form-group stacked">
+        <label for="ask-for-rolls-difficulty-{{id}}">{{localize "ask-for-rolls.composer.difficulty"}}</label>
+        <select id="ask-for-rolls-difficulty-{{id}}" name="rolls.{{id}}.difficulty">
+          {{selectOptions @root.difficulties selected=difficulty}}
+        </select>
+      </div>
+      {{#each settings}}
+      <div class="form-group stacked">
+        <label for="ask-for-rolls-{{field}}-{{../id}}">{{label}}</label>
+        <input id="ask-for-rolls-{{field}}-{{../id}}" type="number" name="rolls.{{../id}}.{{field}}" value="{{value}}">
+      </div>
+      {{/each}}
     </div>
     {{#if @root.several}}
     <button type="button" class="icon fa-solid fa-xmark" data-action="removeRoll" data-id="{{id}}"
@@ -48,6 +56,17 @@
     {{radioBoxes "completion" completionChoices checked=completion localize=true}}
   </fieldset>
   {{/if}}
+
+  <div class="request-options">
+    <label class="checkbox">
+      <input type="checkbox" name="playersMayChange" {{checked options.playersMayChange}}>
+      {{localize "ask-for-rolls.composer.playersMayChange"}}
+    </label>
+    <label class="checkbox">
+      <input type="checkbox" name="skipDialog" {{checked options.skipDialog}}>
+      {{localize "ask-for-rolls.composer.skipDialog"}}
+    </label>
+  </div>
 
   <div class="form-group stacked">
     <label for="ask-for-rolls-visibility">{{localize "ask-for-rolls.composer.visibility"}}</label>

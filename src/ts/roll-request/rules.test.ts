@@ -2,12 +2,15 @@ import { describe, expect, test } from "vitest";
 import {
   apply,
   cardWhisper,
+  dialogFields,
+  lockedFields,
   notices,
   rollMode,
   skillList,
   view,
   type CompletionRule,
   type Outcomes,
+  type RequestedRoll,
   type RollRequest,
   type Viewer,
 } from "./rules";
@@ -340,6 +343,68 @@ describe("the Completion Rule all", () => {
 
   test("counts each Requested Roll a Participant made in the tally", () => {
     expect(view(ingridMadeBoth, gm, outcomes).tally).toEqual({ succeeded: 1, responded: 2 });
+  });
+});
+
+describe("the GM's settings", () => {
+  const agility: RequestedRoll = {
+    id: "roll1",
+    characteristic: "ag",
+    difficulty: "hard",
+    modifier: 20,
+    slBonus: 1,
+    successBonus: 2,
+  };
+
+  test("fill the dialog's difficulty, modifier, SL bonus and success bonus under 4e", () => {
+    expect(dialogFields(agility, "4e")).toEqual({ difficulty: "hard", modifier: 20, slBonus: 1, successBonus: 2 });
+  });
+
+  test("fill the dialog's difficulty, SL, advantage and disadvantage under 5e", () => {
+    const dodge: RequestedRoll = {
+      id: "roll1",
+      characteristic: "ag",
+      difficulty: "easy",
+      SL: 1,
+      advantage: 2,
+      disadvantage: 1,
+    };
+    expect(dialogFields(dodge, "5e")).toEqual({ difficulty: "easy", SL: 1, advantage: 2, disadvantage: 1 });
+  });
+
+  test("count a setting the GM left out as 0", () => {
+    const plain: RequestedRoll = { id: "roll1", characteristic: "ag", difficulty: "average" };
+    expect(dialogFields(plain, "5e")).toEqual({ difficulty: "average", SL: 0, advantage: 0, disadvantage: 0 });
+  });
+});
+
+describe("the dialog lock", () => {
+  test("holds the characteristic, the difficulty, the GM's settings and the roll mode under 4e", () => {
+    expect(lockedFields(request, "4e")).toEqual([
+      "characteristic",
+      "difficulty",
+      "modifier",
+      "slBonus",
+      "successBonus",
+      "rollMode",
+    ]);
+  });
+
+  test("holds the characteristic, the difficulty, the GM's settings and the roll mode under 5e", () => {
+    expect(lockedFields(request, "5e")).toEqual([
+      "characteristic",
+      "difficulty",
+      "SL",
+      "advantage",
+      "disadvantage",
+      "rollMode",
+    ]);
+  });
+
+  test("holds only the roll mode when players may change settings, so the Outcome Visibility still holds", () => {
+    const unlocked = { ...request, playersMayChange: true };
+    expect(lockedFields(unlocked, "4e")).toEqual(["rollMode"]);
+    expect(lockedFields(unlocked, "5e")).toEqual(["rollMode"]);
   });
 });
 

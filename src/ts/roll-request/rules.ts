@@ -20,7 +20,23 @@ export interface RequestedRoll {
   /** For a Skill Test: the skill's name, such as "Lore (Reikland)". */
   skill?: string;
   difficulty: string;
+  /** The GM's other settings, named as the system's dialog names its fields. Absent means 0. */
+  modifier?: number;
+  slBonus?: number;
+  successBonus?: number;
+  SL?: number;
+  advantage?: number;
+  disadvantage?: number;
 }
+
+/** The edition whose rules resolve Tests in the world. `wfrp4e` runs both. */
+export type TestRules = "4e" | "5e";
+
+/** The fields of the system's dialog that the GM sets, besides the difficulty, under each Test Rules. */
+export const settingFields = {
+  "4e": ["modifier", "slBonus", "successBonus"],
+  "5e": ["SL", "advantage", "disadvantage"],
+} as const satisfies Record<TestRules, readonly (keyof RequestedRoll)[]>;
 
 /** Who may see an Outcome. */
 export type OutcomeVisibility = "public" | "private" | "gmOnly";
@@ -54,6 +70,10 @@ export interface RollRequest {
   responses: Response[];
   /** Set once a GM cancels the Roll Request: Cancelled is final. */
   cancelled?: boolean;
+  /** "Players may change settings": the Responder may change the difficulty and the GM's other settings. */
+  playersMayChange?: boolean;
+  /** "Skip dialog": the roll is made at once with the GM's settings. */
+  skipDialog?: boolean;
 }
 
 export type RollRequestEvent =
@@ -101,6 +121,24 @@ export interface RollRequestView {
   tally: { succeeded: number; responded: number };
   status: "open" | "complete" | "cancelled";
   canCancel: boolean;
+}
+
+/** The system dialog's initial fields for a Requested Roll: the GM's settings under the world's Test Rules. */
+export function dialogFields(roll: RequestedRoll, rules: TestRules): Record<string, string | number> {
+  // An emptied number field reads as null, so it counts as 0 too.
+  return Object.fromEntries([
+    ["difficulty", roll.difficulty],
+    ...settingFields[rules].map((field) => [field, roll[field] ?? 0]),
+  ]);
+}
+
+/**
+ * The fields of the system's dialog that the Responder cannot change. The characteristic decides which Test is
+ * rolled, and on a skill it is the alternative characteristic. The roll mode keeps the Outcome Visibility.
+ */
+export function lockedFields(request: RollRequest, rules: TestRules): string[] {
+  if (request.playersMayChange) return ["rollMode"];
+  return ["characteristic", "difficulty", ...settingFields[rules], "rollMode"];
 }
 
 /** The roll mode a Responder's roll is made in, so that its roll message hides the Outcome where it must. */

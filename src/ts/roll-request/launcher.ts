@@ -1,6 +1,6 @@
 import { moduleId } from "../constants";
 import type { Mark } from "./roll-message";
-import { rollMode, type OutcomeVisibility, type RequestedRoll } from "./rules";
+import { dialogFields, rollMode, type RequestedRoll, type RollRequest, type TestRules } from "./rules";
 
 interface Test {
   roll(): Promise<unknown>;
@@ -16,11 +16,17 @@ interface TestActor {
   setupSkill(skill: string, context: object): Promise<Test | undefined>;
 }
 
+export function worldTestRules(): TestRules {
+  return game.wfrp5e.tests ? "5e" : "4e";
+}
+
 /**
- * Opens the system's own dialog for a Requested Roll, with the GM's difficulty, the roll mode and the mark.
+ * Opens the system's own dialog for a Requested Roll, pre-filled with the GM's settings, the roll mode and the mark.
+ * Under "Skip dialog" the system computes the dialog without showing it, talents and effects included, and rolls
+ * at once (warhammer-lib.js:6043-6045, 14926-14939).
  * Closing the dialog never resolves the setup (warhammer-lib.js:14949-14957), so nothing is posted.
  */
-export async function launch(mark: Mark, roll: RequestedRoll, visibility: OutcomeVisibility): Promise<void> {
+export async function launch(mark: Mark, roll: RequestedRoll, request: RollRequest): Promise<void> {
   const actor = fromUuidSync(mark.participant) as TestActor | null;
   if (!actor) {
     ui.notifications.warn("ask-for-rolls.card.actorMissing", { localize: true });
@@ -28,7 +34,8 @@ export async function launch(mark: Mark, roll: RequestedRoll, visibility: Outcom
   }
   // `fields.rollMode` pre-selects the dialog's roll mode, as the system does for extended Tests (wfrp4e.js:22043).
   const context = {
-    fields: { difficulty: roll.difficulty, rollMode: rollMode(visibility) },
+    fields: { ...dialogFields(roll, worldTestRules()), rollMode: rollMode(request.visibility) },
+    skipDialog: request.skipDialog,
     flags: { [moduleId]: mark },
   };
   const test =
