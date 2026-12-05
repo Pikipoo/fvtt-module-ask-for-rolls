@@ -2,7 +2,7 @@ import { Composer } from "../composer/composer";
 import { moduleId } from "../constants";
 import { launch } from "./launcher";
 import { updateCard } from "./recorder";
-import { readOutcome } from "./roll-message";
+import { readMark, readOutcome } from "./roll-message";
 import {
   view,
   type Outcome,
@@ -55,6 +55,9 @@ export function renderCard(message: ChatMessage.Implementation, html: HTMLElemen
   for (const button of content.querySelectorAll<HTMLButtonElement>("button.prompt")) {
     button.addEventListener("click", () => prompt(message.id!, request, button.dataset));
   }
+  for (const button of content.querySelectorAll<HTMLButtonElement>("button.reset")) {
+    button.addEventListener("click", () => reset(message.id!, button.dataset));
+  }
   for (const button of content.querySelectorAll<HTMLButtonElement>("button.excuse")) {
     button.addEventListener("click", () => excuse(message.id!, button.dataset));
   }
@@ -63,10 +66,21 @@ export function renderCard(message: ChatMessage.Implementation, html: HTMLElemen
   content.querySelector("button.duplicate")?.addEventListener("click", () => Composer.openWith(request));
 }
 
+/** "Add SL" and edits change a roll message in place, so the card it answers draws its Outcome again. */
+export function refreshCard(message: ChatMessage.Implementation): void {
+  const mark = readMark(message);
+  const card = mark && game.messages.get(mark.card);
+  if (card) void ui.chat.updateMessage(card);
+}
+
 function prompt(card: string, request: RollRequest, { participant, roll }: DOMStringMap): void {
   const requested = request.rolls.find((r) => r.id === roll);
   if (!participant || !requested) return;
   void launch({ card, roll: requested.id, participant }, requested, request);
+}
+
+function reset(card: string, { participant, roll }: DOMStringMap): void {
+  if (participant && roll) updateCard(card, { type: "responseReset", participant, roll });
 }
 
 function excuse(card: string, { participant }: DOMStringMap): void {
@@ -107,6 +121,7 @@ function cardContext(request: RollRequest) {
           ...entry,
           label: several ? test : "",
           promptLabel: game.i18n.format("ask-for-rolls.card.promptLabel", { test, name: row.name }),
+          resetLabel: game.i18n.format("ask-for-rolls.card.resetLabel", { test, name: row.name }),
         };
       }),
       excuseLabel: game.i18n.format("ask-for-rolls.card.excuseLabel", { name: row.name }),

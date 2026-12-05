@@ -65,6 +65,19 @@ function cancel(state: RollRequest): RollRequest {
   return apply(state, { type: "rollRequestCancelled" });
 }
 
+/** A system reroll (Fortune, Dark Deal or a GM's) of the roll message `previous`. */
+function reroll(state: RollRequest, participant: string, message: string, previous: string): RollRequest {
+  return apply(state, {
+    type: "responseRerolled",
+    response: { participant, roll: "roll1", message },
+    previous,
+  });
+}
+
+function reset(state: RollRequest, participant: string, roll = "roll1"): RollRequest {
+  return apply(state, { type: "responseReset", participant, roll });
+}
+
 /** A GM's edit that changes only what `changes` names. */
 function edit(state: RollRequest, changes: Partial<RollRequestEdit>): RollRequest {
   const { note, visibility, rolls, completion } = state;
@@ -233,6 +246,159 @@ describe("the Cancel control", () => {
 
   test("is gone once the Roll Request is Cancelled", () => {
     expect(view(cancel(request), gm, {}).canCancel).toBe(false);
+  });
+});
+
+describe("a system reroll", () => {
+  // Ingrid fails her roll, then spends Fortune to reroll it, and succeeds.
+  const failed = respond(request, "Actor.ingrid", "msgIngridFirst");
+  const rerolled = reroll(failed, "Actor.ingrid", "msgIngrid", "msgIngridFirst");
+  const rolls = { ...outcomes, msgIngridFirst: { succeeded: false, label: "Failure, -1 SL" } };
+
+  test("replaces the Response it rerolls, marked as rerolled", () => {
+    expect(view(rerolled, gm, rolls).rows[0]?.rolls).toMatchObject([
+      { outcome: { succeeded: true, label: "Success, +2 SL" }, rerolled: true },
+    ]);
+  });
+
+  test("counts once in the tally, with the new Outcome", () => {
+    expect(view(rerolled, gm, rolls).tally).toEqual({ succeeded: 1, responded: 1 });
+  });
+
+  test("leaves the Participant Done, with its Prompt disabled", () => {
+    expect(view(rerolled, ingridsPlayer, rolls).rows[0]).toMatchObject({
+      status: "done",
+      rolls: [{ prompt: { enabled: false } }],
+    });
+  });
+
+  // The system rerolls in the first roll's mode, so the new roll message is as hidden as the one it replaces.
+  test("keeps the Outcome Visibility the replaced Response was made under", () => {
+    const madePrivate = respond({ ...request, visibility: "private" }, "Actor.bruno", "msgBrunoFirst");
+    const madePublic = edit(madePrivate, { visibility: "public" });
+    const shown = view(reroll(madePublic, "Actor.bruno", "msgBruno", "msgBrunoFirst"), ingridsPlayer, outcomes);
+    expect(shown.rows[1]?.rolls[0]?.outcome).toBeUndefined();
+  });
+
+  test("of a reroll replaces it in turn", () => {
+    const again = reroll(rerolled, "Actor.ingrid", "msgIngridDodge", "msgIngrid");
+    expect(view(again, gm, rolls).rows[0]?.rolls).toMatchObject([
+      { outcome: { succeeded: false, label: "Failure, -3 SL" }, rerolled: true },
+    ]);
+  });
+
+  test("of the roll a Reset cleared counts as the Participant's next roll", () => {
+    const rolledAgain = reroll(reset(failed, "Actor.ingrid"), "Actor.ingrid", "msgIngrid", "msgIngridFirst");
+    expect(view(rolledAgain, gm, rolls).rows[0]).toMatchObject({
+      status: "done",
+      rolls: [{ outcome: { succeeded: true, label: "Success, +2 SL" } }],
+    });
+  });
+
+  test("shows as rerolled only to viewers who may see the Outcome", () => {
+    const hidden = reroll(
+      respond({ ...request, visibility: "private" }, "Actor.ingrid", "msgIngridFirst"),
+      "Actor.ingrid",
+      "msgIngrid",
+      "msgIngridFirst",
+    );
+    const brunosPlayer: Viewer = { isGM: false, owned: ["Actor.bruno"] };
+    expect(view(hidden, ingridsPlayer, rolls).rows[0]?.rolls[0]?.rerolled).toBe(true);
+    expect(view(hidden, brunosPlayer, rolls).rows[0]?.rolls[0]?.rerolled).toBeUndefined();
+  });
+});
+
+describe("resetting a Response", () => {
+  const ingridDone = respond(request, "Actor.ingrid", "msgIngrid");
+
+  test("makes its Participant Pending again, with its Prompt enabled", () => {
+    const row = view(reset(ingridDone, "Actor.ingrid"), ingridsPlayer, outcomes).rows[0];
+    expect(row).toMatchObject({ status: "pending", rolls: [{ prompt: { enabled: true } }] });
+    expect(row?.rolls[0]?.outcome).toBeUndefined();
+  });
+
+  test("records the Participant's next roll", () => {
+    const rolledAgain = respond(reset(ingridDone, "Actor.ingrid"), "Actor.ingrid", "msgIngridAgain");
+    const again = { msgIngridAgain: { succeeded: false, label: "Failure, -2 SL" } };
+    expect(view(rolledAgain, gm, again).rows[0]).toMatchObject({
+      status: "done",
+      rolls: [{ outcome: { succeeded: false, label: "Failure, -2 SL" } }],
+    });
+  });
+
+  test("under all, clears only that Requested Roll", () => {
+    const madeBoth = respond(
+      respond(twoRolls("all"), "Actor.ingrid", "msgIngrid", "climb"),
+      "Actor.ingrid",
+      "msgIngridDodge",
+      "dodge",
+    );
+    const row = view(reset(madeBoth, "Actor.ingrid", "dodge"), ingridsPlayer, outcomes).rows[0];
+    expect(row).toMatchObject({
+      status: "pending",
+      progress: { answered: 1, total: 2 },
+      rolls: [
+        { outcome: { succeeded: true, label: "Success, +2 SL" }, prompt: { enabled: false } },
+        { prompt: { enabled: true } },
+      ],
+    });
+    expect(row?.rolls[1]?.outcome).toBeUndefined();
+  });
+
+  test("makes a Complete Roll Request Open again", () => {
+    const answered = respond(ingridDone, "Actor.bruno", "msgBruno");
+    expect(view(reset(answered, "Actor.bruno"), gm, outcomes).status).toBe("open");
+  });
+
+  test("of an Excused Participant changes nothing, since it is no longer awaited", () => {
+    const climbed = respond(twoRolls("all"), "Actor.ingrid", "msgIngrid", "climb");
+    const excused = excuse(climbed, "Actor.ingrid");
+    expect(reset(excused, "Actor.ingrid", "climb")).toEqual(excused);
+  });
+
+  // The recorder writes the card only when `apply` returns a new state, so a second click on Reset writes nothing.
+  test("of a Requested Roll not made leaves the state as it was", () => {
+    const once = reset(ingridDone, "Actor.ingrid");
+    expect(reset(once, "Actor.ingrid")).toBe(once);
+  });
+
+  test("announces the Prompt again to the player who owns the Participant", () => {
+    expect(notices(reset(ingridDone, "Actor.ingrid"), ingridsPlayer, ingridDone).prompts).toEqual(["Ingrid"]);
+  });
+});
+
+describe("the Reset control", () => {
+  const climbed = respond(twoRolls("all"), "Actor.ingrid", "msgIngrid", "climb");
+
+  function resets(state: RollRequest, viewer: Viewer) {
+    return view(state, viewer, outcomes).rows.map((row) => row.rolls.map((entry) => entry.canReset ?? false));
+  }
+
+  test("is offered to a GM for each Requested Roll a Participant has made", () => {
+    expect(resets(climbed, gm)).toEqual([
+      [true, false],
+      [false, false],
+    ]);
+  });
+
+  test("stays once the Roll Request is Complete", () => {
+    const answered = respond(respond(request, "Actor.ingrid", "msgIngrid"), "Actor.bruno", "msgBruno");
+    expect(resets(answered, gm)).toEqual([[true], [true]]);
+  });
+
+  test("is never offered to a player", () => {
+    expect(resets(climbed, ingridsPlayer)).toEqual([
+      [false, false],
+      [false, false],
+    ]);
+  });
+
+  test("is gone once its Participant is Excused", () => {
+    expect(resets(excuse(climbed, "Actor.ingrid"), gm)[0]).toEqual([false, false]);
+  });
+
+  test("is gone once the Roll Request is Cancelled", () => {
+    expect(resets(cancel(climbed), gm)[0]).toEqual([false, false]);
   });
 });
 

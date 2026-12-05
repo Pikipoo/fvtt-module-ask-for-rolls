@@ -1,5 +1,5 @@
 import { moduleId } from "../constants";
-import { readMark } from "./roll-message";
+import { readMark, readRerolled } from "./roll-message";
 import { apply, type RollRequestEvent } from "./rules";
 
 let writes = Promise.resolve();
@@ -10,7 +10,11 @@ export function recordResponse(message: ChatMessage.Implementation): void {
   const mark = readMark(message);
   if (!mark) return;
   const response = { participant: mark.participant, roll: mark.roll, message: message.id! };
-  updateCard(mark.card, { type: "responseRecorded", response });
+  const previous = readRerolled(message);
+  updateCard(
+    mark.card,
+    previous ? { type: "responseRerolled", response, previous } : { type: "responseRecorded", response },
+  );
 }
 
 /**

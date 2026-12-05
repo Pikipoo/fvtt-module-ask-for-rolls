@@ -192,11 +192,13 @@
     overflow-wrap: anywhere;
   }
 
-  // One line per Requested Roll under the name and status: its label and Outcome, then its Prompt.
+  // One line per Requested Roll under the name and status: its label and Outcome, then its Prompt and the GM's Reset,
+  // each in a column of its own width.
   .card-roll {
     grid-column: 1 / -1;
     display: grid;
-    grid-template-columns: 1fr auto;
+    grid-template-columns: 1fr;
+    grid-auto-flow: column;
     gap: 0.5rem;
     align-items: center;
   }
