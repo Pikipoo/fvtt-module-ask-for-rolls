@@ -159,12 +159,20 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
     void composer.render({ force: true });
   }
 
-  /** Sends a Roll Request as a composer filled with it would, checking its Participants' actors as they are now. */
-  static async send(request: RollRequest): Promise<void> {
+  /**
+   * Sends a Roll Request as a composer filled with it would, checking its Participants' actors as they are now. False,
+   * with a warning, when none of them is left to send it to.
+   */
+  static async send(request: RollRequest): Promise<boolean> {
     const composer = new Composer();
     composer.#fill(request);
-    if (!composer.#participants.length) throw new Error(game.i18n.localize("ask-for-rolls.manager.cannotSend"));
+    if (!composer.#participants.length) {
+      // As an edit whose card closed meanwhile: the window drew the Draft before its actors were deleted.
+      ui.notifications.warn("ask-for-rolls.manager.cannotSend", { localize: true });
+      return false;
+    }
     await postCard(await composer.#request(), composer.#whisper());
+    return true;
   }
 
   #fill(

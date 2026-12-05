@@ -22,12 +22,14 @@ export function deleteDraft(id: string): Promise<void> {
   return change((saved) => withoutDraft(saved, id));
 }
 
-/** Sends a Draft, then removes it. A second Send of the same Draft finds it gone, so it is sent once. */
-export function sendDraft(id: string, send: (draft: Draft) => Promise<void>): Promise<void> {
+/**
+ * Sends a Draft, then removes it. A second Send of the same Draft finds it gone, so it is sent once. A Draft that
+ * `send` could not send stays.
+ */
+export function sendDraft(id: string, send: (draft: Draft) => Promise<boolean>): Promise<void> {
   return change(async (saved) => {
     const draft = saved.find((d) => d.id === id);
-    if (!draft) return saved;
-    await send(draft);
+    if (!draft || !(await send(draft))) return saved;
     return withoutDraft(saved, id);
   });
 }
