@@ -133,7 +133,7 @@ Native, unchanged.
 - **Excuse (card, GMs only):** the same `chat-button`, beside the Prompt on each Pending row, with a user-slash icon and an `aria-label` naming the Participant.
 - **Edit, Duplicate and Cancel (card, GMs only):** the same `chat-button`, in the action row under the summary. Edit (pen-to-square icon) opens the composer on the card while it is Open. Duplicate (copy icon) opens a new composer filled from the card, Complete and Cancelled cards included. "Cancel Roll Request" (ban icon) asks for confirmation in Foundry's Yes/No dialog because Cancelled is final. In the narrow chat sidebar, Cancel wraps to its own line.
 - **Reset (card, GMs only):** the same `chat-button`, with a rotate-left icon, after the Prompt of each Requested Roll a Participant has made. Its `aria-label` names the Test and the Participant. Like Excuse it acts at once.
-- **Reveal now (card, GMs only):** the same `chat-button`, with an eye icon, between Duplicate and Cancel while an Open Sealed card hides an Outcome. Like Foundry's own "Reveal to Everyone" it acts at once.
+- **Reveal now (card, GMs only):** the same `chat-button`, with an eye icon, between Duplicate and Cancel while an Open Sealed card hides an Outcome. Like Foundry's own "Reveal to Everyone" it acts at once. In the narrow chat sidebar it wraps to its own line, as Cancel does.
 - Excuse, Reset, Edit, Reveal now and Cancel show only while they can act, so they are never drawn disabled.
 - **In the Manager window** the card's buttons act as on the card, but draw as plain Foundry buttons: `wfrp4e` styles `chat-button` only inside the chat log. Beside each card, **Show in chat** (the chat tab's comments icon) opens the chat log at that card.
 
