@@ -1,4 +1,5 @@
 import type { RollDialog } from "./roll-request/dialog-lock";
+import type { Mark } from "./roll-request/roll-message";
 import type { RollRequest } from "./roll-request/rules";
 
 declare module "fvtt-types/configuration" {
@@ -16,7 +17,8 @@ declare module "fvtt-types/configuration" {
 
   interface FlagConfig {
     ChatMessage: {
-      "ask-for-rolls": { request: RollRequest };
+      // A card holds its request; a Dice Roll's message, which has no Test context, holds its mark.
+      "ask-for-rolls": { request: RollRequest; mark: Mark };
     };
   }
 

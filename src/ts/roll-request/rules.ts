@@ -16,11 +16,15 @@ export interface Participant {
 export interface RequestedRoll {
   id: string;
   /** What the Responder rolls. Absent means a Characteristic Test. */
-  kind?: "characteristic" | "skill";
+  kind?: "characteristic" | "skill" | "dice";
   /** The characteristic's key, such as "ws". */
   characteristic: string;
   /** For a Skill Test: the skill's name, such as "Lore (Reikland)". */
   skill?: string;
+  /** For a Dice Roll: the formula Foundry rolls, such as "1d10". */
+  formula?: string;
+  /** For a Dice Roll: what the GM calls it, such as "Initiative". */
+  label?: string;
   difficulty: string;
   /** The GM's other settings, named as the system's dialog names its fields. Absent means 0. */
   modifier?: number;
@@ -51,6 +55,15 @@ const rollModes = {
   private: "gmroll",
   gmOnly: "blindroll",
 } as const satisfies Record<OutcomeVisibility, RollMode>;
+
+/** The message modes of Foundry 14 that those roll modes stand for, in which a Dice Roll posts its message. */
+export type MessageMode = "public" | "gm" | "blind";
+
+const messageModes = {
+  public: "public",
+  private: "gm",
+  gmOnly: "blind",
+} as const satisfies Record<OutcomeVisibility, MessageMode>;
 
 /** Links a Participant's answer to one Requested Roll to its roll message. */
 export interface Response {
@@ -108,8 +121,11 @@ export interface Viewer {
   owned: readonly string[];
 }
 
-export interface Outcome {
-  succeeded: boolean;
+/** What a Response came to: success or failure for a Test, a total for a Dice Roll. */
+export type Outcome = { succeeded: boolean; label: string } | DiceOutcome;
+
+export interface DiceOutcome {
+  total: number;
   label: string;
 }
 
@@ -143,7 +159,10 @@ export interface RowView {
 
 export interface RollRequestView {
   rows: RowView[];
+  /** How the Tests went. */
   tally: { succeeded: number; responded: number };
+  /** The totals of each Dice Roll the viewer sees one of, highest first. */
+  totals: { roll: RequestedRoll; outcomes: DiceOutcome[] }[];
   status: "open" | "complete" | "cancelled";
   canCancel: boolean;
   canEdit: boolean;
@@ -171,6 +190,11 @@ export function lockedFields(request: RollRequest, rules: TestRules): string[] {
 /** The roll mode a Responder's roll is made in, so that its roll message hides the Outcome where it must. */
 export function rollMode(visibility: OutcomeVisibility): RollMode {
   return rollModes[visibility];
+}
+
+/** The mode a Dice Roll's message is posted in: a Dice Roll has no dialog, so it has no roll mode. */
+export function messageMode(visibility: OutcomeVisibility): MessageMode {
+  return messageModes[visibility];
 }
 
 /**
@@ -339,17 +363,20 @@ function excuse(state: RollRequest, uuid: string): RollRequest {
 export function view(state: RollRequest, viewer: Viewer, outcomes: Outcomes): RollRequestView {
   const rows = state.participants.filter((p) => seesRow(viewer, p)).map((p) => rowView(state, p, viewer, outcomes));
   const shown = rows.map((row) => row.uuid);
-  const results = state.responses
-    .filter((r) => shown.includes(r.participant) && seesOutcome(viewer, r))
-    .map((r) => outcomes[r.message]);
+  const seen = state.responses.filter((r) => shown.includes(r.participant) && seesOutcome(viewer, r));
+  // A Dice Roll comes to a total, with no success or failure, so the tally counts the Tests alone.
+  const tests = seen.filter((r) => !isDiceRoll(state, r.roll)).map((r) => outcomes[r.message]);
   // Counts every Participant, including those whose row the viewer does not see.
   const status = requestStatus(state);
   return {
     rows,
     tally: {
-      succeeded: results.filter((o) => o?.succeeded).length,
-      responded: results.length,
+      succeeded: tests.filter((o) => o && "succeeded" in o && o.succeeded).length,
+      responded: tests.length,
     },
+    totals: state.rolls
+      .map((roll) => ({ roll, outcomes: totalsOf(roll, seen, outcomes) }))
+      .filter((entry) => entry.outcomes.length),
     status,
     canCancel: viewer.isGM && status === "open",
     canEdit: viewer.isGM && status === "open",
@@ -449,6 +476,21 @@ function participantStatus(state: RollRequest, participant: Participant): RowVie
   const answered = countAnswered(answersOf(state, participant.uuid));
   const done = state.completion === "any" ? answered > 0 : answered === state.rolls.length;
   return done ? "done" : "pending";
+}
+
+function isDiceRoll(state: RollRequest, id: string): boolean {
+  return state.rolls.find((roll) => roll.id === id)?.kind === "dice";
+}
+
+/** The totals that Responses to a Requested Roll came to, highest first. A Test has none. */
+function totalsOf(roll: RequestedRoll, responses: readonly Response[], outcomes: Outcomes): DiceOutcome[] {
+  return responses
+    .filter((response) => response.roll === roll.id)
+    .flatMap((response) => {
+      const outcome = outcomes[response.message];
+      return outcome && "total" in outcome ? [outcome] : [];
+    })
+    .sort((a, b) => b.total - a.total);
 }
 
 /** Each Requested Roll, with the Participant's Response to it if there is one. */

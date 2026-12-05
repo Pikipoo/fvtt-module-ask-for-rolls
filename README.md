@@ -4,15 +4,15 @@ Ask for Rolls is a Foundry VTT module that lets Game Masters ask their players t
 
 Built with TypeScript, Vite, and Bun.
 
-The GM asks for one or more characteristic or skill Tests, and each Participant's owner rolls them from a chat card. The card shows who has rolled, each Outcome, and how many succeeded. The GM chooses who may see the Outcomes.
+The GM asks for one or more characteristic or skill Tests or Dice Rolls, and each Participant's owner rolls them from a chat card. The card shows who has rolled, each Outcome, how many succeeded, and each Dice Roll's totals. The GM chooses who may see the Outcomes.
 
-> The module is being rebuilt. For now a Roll Request holds characteristic and skill Tests only.
+> The module is being rebuilt. For now a Roll Request holds characteristic Tests, skill Tests and Dice Rolls only.
 
 ## Usage
 
 1. Open the composer, as GM, from the **Ask for Rolls** button in the token controls. You can also bind a key to it in **Configure Controls**; it has none by default.
 2. The composer starts with the selected tokens, or else every player's assigned character. Add Participants with **+ Selected tokens**, **+ Actor…**, or by dropping actors on the window. Remove one with the button on its row.
-3. Pick a **Characteristic Test** or a **Skill Test**, then the characteristic or skill, the difficulty, and the Test dialog's other settings: **Modifier**, **SL bonus** and **Success bonus** under the 4e Test Rules, or **SL**, **Advantage** and **Disadvantage** under 5e. To ask for more than one Test, press **Add Requested Roll**, then choose whether each Participant rolls **One of them** or **All of them**.
+3. Pick a **Characteristic Test**, a **Skill Test** or a **Dice Roll**. For a Test, pick the characteristic or skill, the difficulty, and the Test dialog's other settings: **Modifier**, **SL bonus** and **Success bonus** under the 4e Test Rules, or **SL**, **Advantage** and **Disadvantage** under 5e. For a Dice Roll, type its **Formula**, such as `1d10`, and a **Label** if you like, such as Initiative. To ask for more than one roll, press **Add Requested Roll**, then choose whether each Participant rolls **One of them** or **All of them**.
 4. Tick **Players may change settings** to let the rollers change those settings, or **Skip dialog** to roll at once with yours. Tick **Allow untrained** to let a Participant roll an advanced skill it lacks.
 5. Choose the **Outcome Visibility**: who may see the Outcomes. It is Public by default.
 6. Add a note if you like, and press **Send**.
@@ -24,6 +24,8 @@ A Participant without a basic skill rolls the skill's characteristic, as the sys
 Under each Participant, the composer marks every Test it can't make as asked, such as "Lore (Magic): Can't roll, untrained in this advanced skill", or "Lore (Magic): Untrained, rolls Int" under **Allow untrained**. The marks follow every change you make. A Participant that can't make any of the Tests under **One of them**, or one of them under **All of them**, reads **Starts Excused**. If you send anyway, it starts Excused, its row shows why, and the Roll Request can still become Complete without it.
 
 A card appears in chat with one row per Participant, and a **Roll** button for each Requested Roll. Each actor's owner, or a GM, presses **Roll** on that actor's row. This opens the system's own Test dialog with your settings already set, and the system posts its usual roll card. Once the roll is in, the row shows its Outcome. Closing the dialog without rolling records nothing. A Test the Participant can't make shows the reason under it, and its **Roll** button is disabled. One it rolls untrained says so, such as "Untrained, rolls Int".
+
+A Dice Roll has no dialog: **Roll** rolls its formula at once, as the Participant, and Foundry posts its usual dice roll card. The formula can read the actor's data with `@`, such as `1d10 + @characteristics.ag.bonus` for Initiative. The composer marks a formula Foundry can't read, such as `2d6 +`, and won't send it. A Dice Roll's Outcome is its total, neither a success nor a failure: the card's count of successes covers the Tests only, and under it the card lists each Dice Roll's totals, highest first, such as "Initiative (1d10): 9, 7, 4".
 
 Your settings are locked and dimmed in the Test dialog: the roller can't change the difficulty, your other settings, the characteristic the Test uses, or the roll mode. **Players may change settings** unlocks all of them but the roll mode. The actor's talents and effects still apply, and under 4e so does its Advantage, which the roller can still change. With **Skip dialog**, **Roll** rolls at once, with no dialog. A roll from a character sheet is never locked.
 
@@ -38,7 +40,7 @@ Once a roll is in, the Participant can't roll that Requested Roll again unless a
 - A Fortune point's +1 SL and a GM's **Edit Test** change the roll card in place, and the card's Outcome and count follow.
 - A reroll keeps the roll mode of the roll it replaces, so its Outcome stays exactly as visible as before.
 
-The Outcome Visibility decides who sees the card, and the roll mode of each roll:
+The Outcome Visibility decides who sees the card, and the roll mode of each roll, Dice Rolls included:
 
 | Outcome Visibility | Who sees the card | Roll mode | Outcomes a player sees on the card |
 | --- | --- | --- | --- |
@@ -46,7 +48,7 @@ The Outcome Visibility decides who sees the card, and the roll mode of each roll
 | Private | the GMs and the Participants' owners | Private | those of its own actors |
 | GM-only | the GMs and the Participants' owners | Blind | none: its own rows show "Rolled" |
 
-- GMs always see every Outcome. Under Private and GM-only, a player sees only the status of other players' rows, and its count of successes covers only the Outcomes it may see.
+- GMs always see every Outcome. Under Private and GM-only, a player sees only the status of other players' rows, and its count of successes and its totals cover only the Outcomes it may see.
 - Players never see the row of an NPC Participant, an actor that no player owned when you sent the Roll Request. The Roll Request still waits for it: roll for it or excuse it.
 - The roller can't change that roll mode in the Test dialog, even under **Players may change settings**.
 - This hiding happens only in Foundry's interface. Foundry sends every chat message, whispered or blind, to every connected client, so a player who opens the browser console can read any Outcome.

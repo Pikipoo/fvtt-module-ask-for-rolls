@@ -10,7 +10,7 @@
   }
 
   // Status reads as icon and text; only the icon carries the colour, so text keeps its theme contrast.
-  // An Excused icon has none: the GM stopped waiting, which is neither success nor failure.
+  // An Excused icon has none: the GM stopped waiting, which is neither success nor failure. Nor is a Dice Roll's total.
   .status-done i,
   .status-complete i,
   .outcome-success i {
@@ -26,7 +26,8 @@
 
   .outcome-failure i,
   .status-cancelled i,
-  .check-cannot i {
+  .check-cannot i,
+  .formula-error i {
     color: var(--color-level-error);
   }
 }
@@ -137,6 +138,12 @@
     }
   }
 
+  // Under the formula and across the Requested Roll, so that the fields of the first row stay aligned.
+  .formula-error {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+
   // The difficulty and the GM's other settings, two by two under what to roll.
   .roll-settings {
     grid-column: 1 / -1;
@@ -245,5 +252,12 @@
     flex-wrap: wrap;
     justify-content: space-between;
     gap: 0.5rem;
+  }
+
+  // The Tests' count, then each Dice Roll's totals, one per line.
+  .card-tally {
+    display: flex;
+    flex-direction: column;
+    align-items: end;
   }
 }

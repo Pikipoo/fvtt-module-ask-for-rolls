@@ -120,6 +120,8 @@ function cardContext(request: RollRequest) {
         const test = describeRoll(entry.roll);
         return {
           ...entry,
+          // A Dice Roll's total is neither a success nor a failure.
+          isTotal: entry.outcome !== undefined && "total" in entry.outcome,
           label: several ? test : "",
           check: describeCheck(entry),
           promptLabel: game.i18n.format("ask-for-rolls.card.promptLabel", { test, name: row.name }),
@@ -133,7 +135,16 @@ function cardContext(request: RollRequest) {
     canEdit: shown.canEdit,
     canDuplicate: shown.canDuplicate,
     ...displayStatus(shown.status),
-    tally: shown.tally.responded ? game.i18n.format("ask-for-rolls.card.tally", shown.tally) : "",
+    // One line for the Tests, then one per Dice Roll: "Initiative (1d10): 9, 7, 4".
+    tally: [
+      ...(shown.tally.responded ? [game.i18n.format("ask-for-rolls.card.tally", shown.tally)] : []),
+      ...shown.totals.map(({ roll, outcomes }) =>
+        game.i18n.format("ask-for-rolls.card.totals", {
+          roll: describeRoll(roll),
+          totals: game.i18n.getListFormatter({ type: "unit" }).format(outcomes.map((outcome) => outcome.label)),
+        }),
+      ),
+    ],
   };
 }
 
@@ -162,6 +173,9 @@ export function describeRolls(request: RollRequest): string {
 }
 
 function describeRoll(roll: RequestedRoll): string {
+  const { kind, formula = "", label } = roll;
+  // A Dice Roll has no difficulty: "Initiative (1d10)", or its formula alone.
+  if (kind === "dice") return label ? game.i18n.format("ask-for-rolls.card.dice", { label, formula }) : formula;
   const { difficultyLabels } = game.wfrp4e.config;
   return game.i18n.format("ask-for-rolls.card.test", {
     name: rollName(roll),
