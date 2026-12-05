@@ -1140,7 +1140,7 @@ const rangedAttack: RequestedRoll = { ...meleeAttack, id: "shoot", attack: "rang
 function named(id: string, name: string): RequestedRoll {
   return { id: "named", kind: "weapon", item: { id, name }, characteristic: "", difficulty: "challenging" };
 }
-// A sword and a dagger for melee, and a bow.
+// Equipped: a sword and a dagger for melee, and a bow.
 const fighter: ActorSnapshot = {
   skills: [],
   weapons: [
@@ -1165,7 +1165,7 @@ describe("the weapons a Responder may pick", () => {
 });
 
 describe("the can-roll checks of a Weapon Test", () => {
-  test("refuse a ranged attack to an actor with no ranged weapon", () => {
+  test("refuse a ranged attack to an actor with no ranged weapon equipped", () => {
     expect(checkRolls([rangedAttack], novice, skills)).toEqual({ shoot: { cannot: "noRangedWeapon" } });
     expect(checkRolls([rangedAttack], fighter, skills)).toEqual({});
   });
@@ -1174,8 +1174,8 @@ describe("the can-roll checks of a Weapon Test", () => {
     expect(checkRolls([meleeAttack], novice, skills)).toEqual({});
   });
 
-  test("refuse a weapon the GM named to an actor that lacks it, such as a Participant added later", () => {
-    expect(checkRolls([named("dagger", "Dagger")], novice, skills)).toEqual({ named: { cannot: "missingItem" } });
+  test("refuse a weapon the GM named to an actor without it equipped, such as a Participant added later", () => {
+    expect(checkRolls([named("dagger", "Dagger")], novice, skills)).toEqual({ named: { cannot: "missingWeapon" } });
     expect(checkRolls([named("dagger", "Dagger")], fighter, skills)).toEqual({});
   });
 
@@ -1184,7 +1184,7 @@ describe("the can-roll checks of a Weapon Test", () => {
   });
 });
 
-// Bruno has no ranged weapon; Ingrid has one.
+// Bruno has no ranged weapon equipped; Ingrid has one.
 describe("a Participant with no ranged weapon", () => {
   test("starts Excused when asked for a ranged attack, with the reason on the roll", () => {
     const row = view(checked([rangedAttack]), gm, {}).rows[1];

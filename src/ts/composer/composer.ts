@@ -1,6 +1,6 @@
 import { moduleId } from "../constants";
 import { describeCheck, postCard, rollName, type CheckMark } from "../roll-request/card";
-import { itemsOfType, snapshot, worldTestRules } from "../roll-request/launcher";
+import { equippedWeapons, snapshot, worldTestRules } from "../roll-request/launcher";
 import { updateCard } from "../roll-request/recorder";
 import {
   cardWhisper,
@@ -266,8 +266,8 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   /**
-   * The weapons the GM may name: a single Participant's, Unarmed included. A weapon already named stays on offer, so
-   * that adding a Participant never changes the Requested Roll: the others are marked if they lack it.
+   * The weapons the GM may name: those a single Participant holds, Unarmed included. A weapon already named stays on
+   * offer, so that adding a Participant never changes the Requested Roll: the others are marked if they don't hold it.
    */
   #namedWeapons({ item }: RequestedRoll): NamedItem[] {
     const [only, ...others] = this.#participants;
@@ -498,10 +498,10 @@ function toParticipant(actor: ActorDocument, checks: RollChecks): Participant {
   return { uuid: actor.uuid!, name: actor.name, npc: !playerOwners(actor).length, checks };
 }
 
-/** An actor's weapons by name, and the built-in Unarmed that every actor has. */
+/** The weapons an actor holds, by name, and the built-in Unarmed that every actor has. */
 function namedWeapons(actor: ActorDocument): NamedItem[] {
   // An embedded Item always has an id.
-  const own = itemsOfType(actor, "weapon").map((weapon) => ({ id: weapon.id!, name: weapon.name }));
+  const own = equippedWeapons(actor).map((weapon) => ({ id: weapon.id!, name: weapon.name }));
   return [...own, { id: unarmed, name: game.wfrp4e.config.systemItems.unarmed.name }];
 }
 

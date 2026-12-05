@@ -223,8 +223,8 @@ export interface ActorSnapshot {
   /** The names of its skills. */
   skills: readonly string[];
   /**
-   * Its weapons, by id, with the kind of attack each makes if the system gives it one. The built-in Unarmed is not one
-   * of them.
+   * The weapons it holds, which are its equipped ones, by id, with the kind of attack each makes if the system gives it
+   * one. The built-in Unarmed is not one of them.
    */
   weapons: readonly { id: string; attack?: Attack }[];
 }
@@ -247,7 +247,7 @@ export function itemChoices(roll: RequestedRoll, actor: ActorSnapshot): string[]
 export type SkillLookup = Readonly<Record<string, { advanced: boolean; characteristic: string } | null>>;
 
 /** Why an actor cannot make a Requested Roll. Each kind of Test adds its own reasons. */
-export type CannotRoll = "untrained" | "unknownSkill" | "noRangedWeapon" | "missingItem";
+export type CannotRoll = "untrained" | "unknownSkill" | "noRangedWeapon" | "missingWeapon";
 
 /** How an actor stands against a Requested Roll it cannot make as asked. */
 export interface RollCheck {
@@ -275,8 +275,8 @@ function checkRoll(roll: RequestedRoll, actor: ActorSnapshot, skills: SkillLooku
       return roll.skill ? checkSkill(roll.skill, actor, skills) : undefined;
     case "weapon":
       if (itemChoices(roll, actor).length) return undefined;
-      // Only a ranged attack, or a weapon named for another actor, can find no weapon: Unarmed is always melee.
-      return { cannot: roll.item ? "missingItem" : "noRangedWeapon" };
+      // Only a ranged attack, or a weapon the actor does not hold, can find none: Unarmed is always melee.
+      return { cannot: roll.item ? "missingWeapon" : "noRangedWeapon" };
     default:
       return undefined;
   }
