@@ -4,17 +4,19 @@ Ask for Rolls is a Foundry VTT module that lets Game Masters ask their players t
 
 Built with TypeScript, Vite, and Bun.
 
-The GM asks for one or more characteristic Tests, and each Participant's owner rolls them from a chat card. The card shows who has rolled, each Outcome, and how many succeeded. The GM chooses who may see the Outcomes.
+The GM asks for one or more characteristic or skill Tests, and each Participant's owner rolls them from a chat card. The card shows who has rolled, each Outcome, and how many succeeded. The GM chooses who may see the Outcomes.
 
-> The module is being rebuilt. For now a Roll Request holds characteristic Tests only.
+> The module is being rebuilt. For now a Roll Request holds characteristic and skill Tests only.
 
 ## Usage
 
 1. Open the composer, as GM, from the **Ask for Rolls** button in the token controls. You can also bind a key to it in **Configure Controls**; it has none by default.
 2. The composer starts with the selected tokens, or else every player's assigned character. Add Participants with **+ Selected tokens**, **+ Actor…**, or by dropping actors on the window. Remove one with the button on its row.
-3. Pick the characteristic and the difficulty. To ask for more than one Test, press **Add Requested Roll**, then choose whether each Participant rolls **One of them** or **All of them**.
+3. Pick a **Characteristic Test** or a **Skill Test**, then the characteristic or skill, and the difficulty. To ask for more than one Test, press **Add Requested Roll**, then choose whether each Participant rolls **One of them** or **All of them**.
 4. Choose the **Outcome Visibility**: who may see the Outcomes. It is Public by default.
 5. Add a note if you like, and press **Send**.
+
+The skill list holds the Participants' skills, specialisations such as Lore (Reikland) included, and every skill in the compendiums and the world's items. You can't type a skill of your own, since the system can only roll a skill it finds. With the list focused, type a skill's first letters to jump to it. A Participant without the skill rolls the skill's characteristic, as the system does. For now this holds for advanced skills too.
 
 A card appears in chat with one row per Participant, and a **Roll** button for each Requested Roll. Each actor's owner, or a GM, presses **Roll** on that actor's row. This opens the system's own Test dialog with the difficulty already set, and the system posts its usual roll card. Once the roll is in, the row shows its Outcome. Closing the dialog without rolling records nothing.
 
