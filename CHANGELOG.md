@@ -22,6 +22,11 @@ All notable changes to this project will be documented in this file.
   - Under Private, a player sees the Outcomes of its own actors. Under GM-only, it sees only "Rolled" on its own rows. Other players' rows show status only.
   - Players never see NPC Participants' rows.
   - The hiding is in Foundry's interface only: Foundry sends every chat message to every client.
+- Recording when things go wrong:
+  - Players can roll while no GM is connected, and their rolls are recorded once a GM connects, or once another GM takes over from one who left.
+  - When two owners roll the same Requested Roll for a Participant, the first roll recorded counts, and the other owner is told theirs wasn't. The roller of a roll that the Roll Request no longer waits for is told too.
+  - A Participant whose actor is deleted, or that no player owns any more, is Excused with the reason on its row.
+  - With several GMs connected, one GM's client writes every card, so each roll is recorded once.
 - Notifications. A player gets one, with a sound, when a Roll Request asks one of its characters to roll, and one on connecting while a roll is still awaited. The GM gets one when a Roll Request becomes Complete. The client setting **Sound on new Prompt** turns the sound off.
 - Works under both the 4e and 5e Test Rules.
 

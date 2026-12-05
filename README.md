@@ -32,13 +32,15 @@ Your settings are locked and dimmed in the Test dialog: the roller can't change 
 - With **One of them**, one roll makes the Participant Done and disables its other buttons.
 - With **All of them**, the row counts the rolls made, such as "Pending, 1 of 2". It shows Done after the last one, made in any order.
 
-The Roll Request shows Complete when every Participant is Done or Excused.
+The Roll Request shows Complete when every Participant is Done or Excused. A Pending Participant is Excused on its own when its actor is deleted, or when no player owns it any more, and its row says why: "Excused, actor deleted" or "Excused, no owner left". This doesn't apply to an NPC Participant, which no player owned to begin with.
 
 Once a roll is in, the Participant can't roll that Requested Roll again unless a GM resets it. The system's own changes to a roll still count:
 
 - A reroll from the roll card's right-click menu replaces the roll on the card, and the row marks it **Rerolled**. That is a Fortune point (4e Test Rules only), a Dark Deal, or a GM's **Reroll**.
 - A Fortune point's +1 SL and a GM's **Edit Test** change the roll card in place, and the card's Outcome and count follow.
 - A reroll keeps the roll mode of the roll it replaces, so its Outcome stays exactly as visible as before.
+
+If two owners roll the same Requested Roll for a Participant, the first roll recorded counts. The other owner is told that theirs was not recorded, because another roll answered first. A roll that comes in after the Roll Request stopped waiting for it isn't recorded either, and its roller is told why. That happens when the Participant was Excused or removed, or the Roll Request was Cancelled.
 
 The Outcome Visibility decides who sees the card, and the roll mode of each roll, Dice Rolls included:
 
@@ -65,7 +67,7 @@ To see every Open Roll Request at once, press **Manage Roll Requests** in the to
 
 When a Roll Request asks one of your characters to roll, a notification names the character and the Tests, and a sound plays. To turn the sound off, untick **Sound on new Prompt** in **Configure Settings**, under **Ask for Rolls**. Each player sets it for their own browser. If you connect while a Roll Request still waits on one of your characters, one notification lists them, without a sound. As GM, you are notified when a Roll Request becomes Complete.
 
-A GM must be connected for rolls to be recorded on the card. It works under both the 4e and 5e Test Rules of the `wfrp4e` system.
+Players can roll while no GM is connected. Their rolls show on the card once a GM connects, and the card's **Roll** buttons don't update until then. With several GMs connected, one GM's client records every roll and applies the other GMs' buttons and edits, so each roll is recorded once. If that GM leaves, the next GM catches up. It works under both the 4e and 5e Test Rules of the `wfrp4e` system.
 
 ## Compatibility
 
