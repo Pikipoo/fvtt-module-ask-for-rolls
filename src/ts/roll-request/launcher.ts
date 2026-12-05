@@ -7,6 +7,7 @@ import {
   itemNoun,
   messageMode,
   rollMode,
+  rollVisibility,
   unarmed,
   type ActorSnapshot,
   type Attack,
@@ -74,13 +75,14 @@ export async function launch(mark: Mark, roll: RequestedRoll, request: RollReque
     ui.notifications.warn("ask-for-rolls.card.actorMissing", { localize: true });
     return;
   }
+  const visibility = rollVisibility(request);
   if (roll.kind === "dice") {
-    await rollDice(actor, mark, roll, request.visibility);
+    await rollDice(actor, mark, roll, visibility);
     return;
   }
   // `fields.rollMode` pre-selects the dialog's roll mode, as the system does for extended Tests (wfrp4e.js:22043).
   const context = {
-    fields: { ...dialogFields(roll, worldTestRules()), rollMode: rollMode(request.visibility) },
+    fields: { ...dialogFields(roll, worldTestRules()), rollMode: rollMode(visibility) },
     skipDialog: request.skipDialog,
     flags: { [moduleId]: mark },
   };

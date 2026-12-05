@@ -9,6 +9,11 @@
     <li class="card-row">
       <span class="card-name">{{name}}</span>
       <span class="status status-{{status}}"><i class="{{statusIcon}}" inert></i> {{statusLabel}}</span>
+      {{#if offline}}
+      <span class="offline">
+        <i class="fa-solid fa-plug-circle-xmark" inert></i> {{localize "ask-for-rolls.card.offline"}}
+      </span>
+      {{/if}}
       {{#each rolls}}
       <div class="card-roll">
         <div class="card-result">
@@ -46,9 +51,16 @@
       </div>
       {{/each}}
       {{#if canExcuse}}
-      <button type="button" class="chat-button excuse" data-participant="{{uuid}}" aria-label="{{excuseLabel}}">
-        <i class="fa-solid fa-user-slash" inert></i> {{localize "ask-for-rolls.card.excuse"}}
-      </button>
+      <div class="row-actions">
+        {{#if canRemind}}
+        <button type="button" class="chat-button remind" data-participant="{{uuid}}" aria-label="{{remindLabel}}">
+          <i class="fa-solid fa-bell" inert></i> {{localize "ask-for-rolls.card.remind"}}
+        </button>
+        {{/if}}
+        <button type="button" class="chat-button excuse" data-participant="{{uuid}}" aria-label="{{excuseLabel}}">
+          <i class="fa-solid fa-user-slash" inert></i> {{localize "ask-for-rolls.card.excuse"}}
+        </button>
+      </div>
       {{/if}}
     </li>
     {{/each}}
@@ -61,6 +73,11 @@
 
   {{#if canDuplicate}}
   <div class="card-actions">
+    {{#if canRemindAll}}
+    <button type="button" class="chat-button remind-all" aria-label="{{localize 'ask-for-rolls.card.remindAllLabel'}}">
+      <i class="fa-solid fa-bell" inert></i> {{localize "ask-for-rolls.card.remindAll"}}
+    </button>
+    {{/if}}
     {{#if canEdit}}
     <button type="button" class="chat-button edit" aria-label="{{localize 'ask-for-rolls.card.editLabel'}}">
       <i class="fa-solid fa-pen-to-square" inert></i> {{localize "ask-for-rolls.card.edit"}}
@@ -69,6 +86,11 @@
     <button type="button" class="chat-button duplicate" aria-label="{{localize 'ask-for-rolls.card.duplicateLabel'}}">
       <i class="fa-solid fa-copy" inert></i> {{localize "ask-for-rolls.card.duplicate"}}
     </button>
+    {{#if canReveal}}
+    <button type="button" class="chat-button reveal">
+      <i class="fa-solid fa-eye" inert></i> {{localize "ask-for-rolls.card.reveal"}}
+    </button>
+    {{/if}}
     {{#if canCancel}}
     <button type="button" class="chat-button cancel">
       <i class="fa-solid fa-ban" inert></i> {{localize "ask-for-rolls.card.cancel"}}

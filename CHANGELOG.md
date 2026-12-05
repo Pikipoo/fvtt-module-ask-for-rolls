@@ -18,7 +18,9 @@ All notable changes to this project will be documented in this file.
 - Edit and Duplicate, on the card for GMs only. Edit reopens an Open Roll Request in the composer, to add or remove Participants or change the note or the Outcome Visibility. A new Outcome Visibility applies only to rolls not made yet. The Requested Rolls, the Completion Rule and the options can change only until the first roll is in. Duplicate opens a new composer filled from any card, Complete and Cancelled ones included, to send it again.
 - Reset and rerolls. A GM can Reset any roll made on the card, so the Participant can roll it again, and the new roll is recorded. A reroll from the system's right-click menu (Fortune, Dark Deal, or a GM's Reroll) replaces the roll on the card, marks it Rerolled, and keeps the Outcome Visibility the roll was made under. Fortune's +1 SL and a GM's Edit Test update the card's Outcome and count.
 - A Roll Requests window for GMs, opened from the token controls next to the composer, or from a key you set in Configure Controls. It lists every Open Roll Request as its card, with the card's buttons, how many Participants are Done, and **Show in chat**, which opens the chat log at the card. It updates as rolls and changes come in, a Roll Request leaves it once Complete or Cancelled, and it works from the keyboard alone.
-- Outcome Visibility in the composer: Public, Private or GM-only.
+- Drafts. **Save as Draft** in the composer keeps a Roll Request to send later. Each GM's Drafts are listed in their own Roll Requests window. There, **Open** reopens one in the composer to change or send it, **Send** sends it as it is, and **Delete** removes it after confirming. A sent Draft becomes a normal Roll Request and leaves the list. Drafts survive a reload, and other users never see them in Foundry's interface.
+- Outcome Visibility in the composer: Public, Sealed, Private or GM-only.
+  - Sealed shows the card to everyone, but each roll is Private until the Reveal: a player sees its own Outcomes, and "Rolled" on other players' rows. The Reveal shows every Outcome to everyone at once, on the card and in chat. It happens when the Roll Request becomes Complete, or earlier when a GM presses **Reveal now** on the card. Later rolls are public, and a revealed roll stays public when Fortune's +1 SL or a GM's Edit Test changes it.
   - Private and GM-only whisper the card to the GMs and the Participants' owners. The Test dialog is set to a Private or Blind roll, which the roller can't change.
   - Under Private, a player sees the Outcomes of its own actors. Under GM-only, it sees only "Rolled" on its own rows. Other players' rows show status only.
   - Players never see NPC Participants' rows.
@@ -29,6 +31,7 @@ All notable changes to this project will be documented in this file.
   - A Participant whose actor is deleted, or that no player owns any more, is Excused with the reason on its row.
   - With several GMs connected, one GM's client writes every card, so each roll is recorded once.
 - Notifications. A player gets one, with a sound, when a Roll Request asks one of its characters to roll, and one on connecting while a roll is still awaited. The GM gets one when a Roll Request becomes Complete. The client setting **Sound on new Prompt** turns the sound off.
+- Reminders and offline owners, on the card for GMs only. **Remind** on a Pending row notifies that Participant's connected owners again, with the notification sound of a new Roll Request, and **Remind all** reminds every Pending Participant. A Pending row whose owners are all offline is marked **Offline**, and the mark clears when one of them connects.
 - Works under both the 4e and 5e Test Rules.
 
 ## [v0.3.0] - 2026-12-03

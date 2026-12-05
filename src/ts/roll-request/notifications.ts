@@ -50,16 +50,20 @@ export function notifyNotRecorded({ name, reason }: NotRecorded, { user }: CONFI
 }
 
 function notify(request: RollRequest, previous?: RollRequest): void {
-  const { prompts, complete } = notices(request, currentViewer(request), previous);
+  const { prompts, reminders, complete } = notices(request, currentViewer(request), previous);
   const test = describeRolls(request);
-  if (prompts.length) {
-    ui.notifications.info("ask-for-rolls.notify.prompt", { format: { names: listNames(prompts), test } });
-    // The same sound and channel as Foundry's whispers (chat.mjs:1054, 1094).
-    if (game.settings.get(moduleId, "promptSound")) {
-      void game.audio.play(CONFIG.sounds.notification, { context: game.audio.interface });
-    }
-  }
+  if (prompts.length) announce("ask-for-rolls.notify.prompt", prompts, test);
+  if (reminders.length) announce("ask-for-rolls.notify.reminder", reminders, test);
   if (complete) ui.notifications.info("ask-for-rolls.notify.complete", { format: { test } });
+}
+
+/** A Prompt waiting on the user's roll, new or reminded by a GM: a notification and, unless turned off, a sound. */
+function announce(key: string, names: string[], test: string): void {
+  ui.notifications.info(key, { format: { names: listNames(names), test } });
+  // The same sound and channel as Foundry's whispers (chat.mjs:1054, 1094).
+  if (game.settings.get(moduleId, "promptSound")) {
+    void game.audio.play(CONFIG.sounds.notification, { context: game.audio.interface });
+  }
 }
 
 function listNames(names: string[]): string {

@@ -13,12 +13,17 @@ import {
   messageMode,
   notices,
   refusal,
+  revealedMessages,
   rollMode,
+  rollVisibility,
   skillList,
   unarmed,
   view,
+  withDraft,
+  withoutDraft,
   type ActorSnapshot,
   type CompletionRule,
+  type Draft,
   type ItemKind,
   type Outcomes,
   type RequestedRoll,
@@ -54,6 +59,7 @@ function twoRolls(completion: CompletionRule): RollRequest {
 
 const gm: Viewer = { isGM: true, owned: [] };
 const ingridsPlayer: Viewer = { isGM: false, owned: ["Actor.ingrid"] };
+const brunosPlayer: Viewer = { isGM: false, owned: ["Actor.bruno"] };
 
 const outcomes: Outcomes = {
   msgIngrid: { succeeded: true, label: "Success, +2 SL" },
@@ -81,6 +87,11 @@ function cancel(state: RollRequest): RollRequest {
   return apply(state, { type: "rollRequestCancelled" });
 }
 
+/** A GM's "Reveal now". */
+function reveal(state: RollRequest): RollRequest {
+  return apply(state, { type: "rollRequestRevealed" });
+}
+
 /** A system reroll (Fortune, Dark Deal or a GM's) of the roll message `previous`. */
 function reroll(state: RollRequest, participant: string, message: string, previous: string): RollRequest {
   return apply(state, {
@@ -92,6 +103,11 @@ function reroll(state: RollRequest, participant: string, message: string, previo
 
 function reset(state: RollRequest, participant: string, roll = "roll1"): RollRequest {
   return apply(state, { type: "responseReset", participant, roll });
+}
+
+/** A GM reminding one Participant's owners, at the given time. */
+function remind(state: RollRequest, participant: string, at = 1): RollRequest {
+  return apply(state, { type: "participantReminded", participant, at });
 }
 
 /** A GM's edit that changes only what `changes` names. */
@@ -696,6 +712,35 @@ describe("the Edit control", () => {
   });
 });
 
+describe("the Reveal now control", () => {
+  const sealed: RollRequest = { ...request, visibility: "sealed" };
+  const ingridDone = respond(sealed, "Actor.ingrid", "msgIngrid");
+
+  test("is offered to a GM once a Sealed Outcome is in, while the Roll Request is Open", () => {
+    expect(view(ingridDone, gm, outcomes).canReveal).toBe(true);
+  });
+
+  test("is not offered before there is an Outcome to reveal", () => {
+    expect(view(sealed, gm, {}).canReveal).toBe(false);
+  });
+
+  test("is never offered to a player", () => {
+    expect(view(ingridDone, ingridsPlayer, outcomes).canReveal).toBe(false);
+  });
+
+  test("is gone once the Outcomes are revealed", () => {
+    expect(view(reveal(ingridDone), gm, outcomes).canReveal).toBe(false);
+  });
+
+  test("is gone once the Roll Request is Cancelled", () => {
+    expect(view(cancel(ingridDone), gm, outcomes).canReveal).toBe(false);
+  });
+
+  test("is not offered when no Outcome is Sealed", () => {
+    expect(view(respond(request, "Actor.ingrid", "msgIngrid"), gm, outcomes).canReveal).toBe(false);
+  });
+});
+
 describe("the Duplicate control", () => {
   test("is offered to a GM whatever the Roll Request's status", () => {
     const complete = respond(respond(request, "Actor.ingrid", "msgIngrid"), "Actor.bruno", "msgBruno");
@@ -1068,6 +1113,112 @@ describe("under GM-only Outcome Visibility", () => {
   });
 });
 
+describe("under Sealed Outcome Visibility, until the Reveal", () => {
+  // Ingrid has rolled; Bruno has not, so the Roll Request is still Open.
+  const ingridDone = respond({ ...request, visibility: "sealed" }, "Actor.ingrid", "msgIngrid");
+
+  test("the Responder sees its own Outcome, so that it can still decide to spend Fortune", () => {
+    expect(view(ingridDone, ingridsPlayer, outcomes).rows[0]?.rolls[0]?.outcome).toEqual({
+      succeeded: true,
+      label: "Success, +2 SL",
+    });
+  });
+
+  test("another player sees the Response as rolled, without its Outcome", () => {
+    const entry = view(ingridDone, brunosPlayer, outcomes).rows[0]?.rolls[0];
+    expect(entry).toMatchObject({ rolled: true });
+    expect(entry?.outcome).toBeUndefined();
+  });
+
+  test("another player's tally counts no Outcome it can't see", () => {
+    expect(view(ingridDone, brunosPlayer, outcomes).tally).toEqual({ succeeded: 0, responded: 0 });
+  });
+});
+
+describe("the Reveal of a Sealed Roll Request", () => {
+  const sealed: RollRequest = { ...request, visibility: "sealed" };
+  const ingridDone = respond(sealed, "Actor.ingrid", "msgIngrid");
+
+  function outcomesSeenBy(state: RollRequest, viewer: Viewer) {
+    return view(state, viewer, outcomes).rows.map((row) => row.rolls[0]?.outcome?.label);
+  }
+
+  test("happens once the last Participant is Done: every player sees every Outcome", () => {
+    const bothDone = respond(ingridDone, "Actor.bruno", "msgBruno");
+    expect(outcomesSeenBy(bothDone, brunosPlayer)).toEqual(["Success, +2 SL", "Failure, -1 SL"]);
+  });
+
+  test("happens once the last Pending Participant is Excused", () => {
+    expect(outcomesSeenBy(excuse(ingridDone, "Actor.bruno"), brunosPlayer)).toEqual(["Success, +2 SL", undefined]);
+  });
+
+  test("happens early when a GM presses Reveal now, while the Roll Request is Open", () => {
+    const revealed = reveal(ingridDone);
+    expect(view(revealed, gm, outcomes).status).toBe("open");
+    expect(outcomesSeenBy(revealed, brunosPlayer)).toEqual(["Success, +2 SL", undefined]);
+  });
+
+  test("shows everyone the Outcomes of the Responses made after it", () => {
+    const hilde = { uuid: "Actor.hilde", name: "Hilde", npc: false };
+    const withHilde: RollRequest = { ...sealed, participants: [...sealed.participants, hilde] };
+    const brunoAfter = respond(reveal(respond(withHilde, "Actor.ingrid", "msgIngrid")), "Actor.bruno", "msgBruno");
+    expect(view(brunoAfter, gm, outcomes).status).toBe("open");
+    expect(outcomesSeenBy(brunoAfter, ingridsPlayer)).toEqual(["Success, +2 SL", "Failure, -1 SL", undefined]);
+  });
+
+  test("makes the rolls still to come in the public roll mode, where they were made in the private one", () => {
+    expect(rollMode(rollVisibility(ingridDone))).toBe("gmroll");
+    expect(rollMode(rollVisibility(reveal(ingridDone)))).toBe("publicroll");
+  });
+
+  // The system rerolls in the roll mode of the roll it replaces.
+  test("waits for a reroll made before it: the new Outcome stays sealed", () => {
+    const rerolled = reroll(ingridDone, "Actor.ingrid", "msgIngridDodge", "msgIngrid");
+    expect(view(rerolled, brunosPlayer, outcomes).rows[0]?.rolls[0]).toEqual({ roll: request.rolls[0], rolled: true });
+  });
+
+  test("lasts through a GM's edit of the Roll Request", () => {
+    const edited = edit(reveal(ingridDone), { note: "The bridge creaks." });
+    expect(outcomesSeenBy(edited, brunosPlayer)).toEqual(["Success, +2 SL", undefined]);
+  });
+
+  test("lasts when a Reset reopens the Roll Request: the roll made again is public", () => {
+    const reopened = reset(respond(ingridDone, "Actor.bruno", "msgBruno"), "Actor.bruno");
+    const again = { msgBrunoAgain: { succeeded: true, label: "Success, +1 SL" } };
+    const shown = view(respond(reopened, "Actor.bruno", "msgBrunoAgain"), ingridsPlayer, again);
+    expect(rollVisibility(reopened)).toBe("public");
+    expect(shown.rows[1]?.rolls[0]?.outcome?.label).toBe("Success, +1 SL");
+  });
+
+  test("does not happen to a Cancelled Roll Request, whose Outcomes stay sealed", () => {
+    const cancelled = cancel(ingridDone);
+    expect(reveal(cancelled)).toEqual(cancelled);
+    expect(outcomesSeenBy(cancelled, brunosPlayer)).toEqual([undefined, undefined]);
+  });
+
+  test("has no roll message to make public before it happens", () => {
+    expect(revealedMessages(ingridDone)).toEqual([]);
+  });
+
+  // A dialog opened before the Reveal still rolls in the private roll mode.
+  test("makes public the roll message of a Response recorded after it", () => {
+    expect(revealedMessages(respond(reveal(ingridDone), "Actor.bruno", "msgBruno"))).toEqual(["msgIngrid", "msgBruno"]);
+  });
+
+  describe("of a Roll Request made Sealed after a Private Response", () => {
+    const brunoPrivately = respond({ ...request, visibility: "private" }, "Actor.bruno", "msgBruno");
+    const bothDone = respond(edit(brunoPrivately, { visibility: "sealed" }), "Actor.ingrid", "msgIngrid");
+
+    test("leaves the Private Outcome hidden from other players", () => {
+      expect(outcomesSeenBy(bothDone, ingridsPlayer)).toEqual(["Success, +2 SL", undefined]);
+    });
+
+    test("makes public in chat only the Sealed Responses' roll messages", () => {
+      expect(revealedMessages(bothDone)).toEqual(["msgIngrid"]);
+    });
+  });
+});
+
 describe("an NPC Participant", () => {
   const withNpc: RollRequest = {
     ...request,
@@ -1097,6 +1248,7 @@ describe("an NPC Participant", () => {
 describe("the Outcome Visibility", () => {
   test.each([
     ["public", "publicroll"],
+    ["sealed", "gmroll"],
     ["private", "gmroll"],
     ["gmOnly", "blindroll"],
   ] as const)("%s makes the Responses' rolls in the %s mode", (visibility, mode) => {
@@ -1105,14 +1257,15 @@ describe("the Outcome Visibility", () => {
 
   test.each([
     ["public", "public"],
+    ["sealed", "gm"],
     ["private", "gm"],
     ["gmOnly", "blind"],
   ] as const)("%s posts a Dice Roll's message in the %s mode", (visibility, mode) => {
     expect(messageMode(visibility)).toBe(mode);
   });
 
-  test("public whispers the card to no one, so that everyone sees it", () => {
-    expect(cardWhisper("public", ["gm"], ["player1"])).toEqual([]);
+  test.each(["public", "sealed"] as const)("%s whispers the card to no one, so that everyone sees it", (visibility) => {
+    expect(cardWhisper(visibility, ["gm"], ["player1"])).toEqual([]);
   });
 
   test.each(["private", "gmOnly"] as const)(
@@ -1175,6 +1328,147 @@ describe("a player connecting", () => {
 
   test("is told nothing about a Cancelled Roll Request", () => {
     expect(notices(cancel(request), ingridsPlayer).prompts).toEqual([]);
+  });
+});
+
+describe("reminding a Participant", () => {
+  test("is announced to the player who owns it", () => {
+    expect(notices(remind(request, "Actor.ingrid"), ingridsPlayer, request).reminders).toEqual(["Ingrid"]);
+  });
+
+  test("is not announced to the owner of another Participant", () => {
+    expect(notices(remind(request, "Actor.ingrid"), brunosPlayer, request).reminders).toEqual([]);
+  });
+
+  test("is not announced to a GM", () => {
+    expect(notices(remind(request, "Actor.ingrid"), gm, request).reminders).toEqual([]);
+  });
+
+  test("is not announced as a new Prompt", () => {
+    expect(notices(remind(request, "Actor.ingrid"), ingridsPlayer, request).prompts).toEqual([]);
+  });
+
+  test("is not announced to a player who connects later, who hears of the Prompt waiting instead", () => {
+    const connecting = notices(remind(request, "Actor.ingrid"), ingridsPlayer);
+    expect(connecting).toMatchObject({ prompts: ["Ingrid"], reminders: [] });
+  });
+
+  test("is announced again at each reminder", () => {
+    const reminded = remind(request, "Actor.ingrid", 1);
+    expect(notices(remind(reminded, "Actor.ingrid", 2), ingridsPlayer, reminded).reminders).toEqual(["Ingrid"]);
+  });
+
+  test("once Done changes nothing", () => {
+    const ingridDone = respond(request, "Actor.ingrid", "msgIngrid");
+    expect(remind(ingridDone, "Actor.ingrid")).toBe(ingridDone);
+  });
+
+  test("that is an NPC changes nothing, since no player owns it", () => {
+    const withGoblin = { ...request, participants: [...request.participants, goblin] };
+    expect(remind(withGoblin, "Actor.goblin")).toBe(withGoblin);
+  });
+
+  test("of a Cancelled Roll Request changes nothing", () => {
+    const cancelled = cancel(request);
+    expect(remind(cancelled, "Actor.ingrid")).toBe(cancelled);
+  });
+});
+
+describe("reminding all Participants", () => {
+  const remindAll = (state: RollRequest) => apply(state, { type: "rollRequestReminded", at: 1 });
+
+  test("is announced to the owner of each Pending Participant", () => {
+    const reminded = remindAll(request);
+    expect(notices(reminded, ingridsPlayer, request).reminders).toEqual(["Ingrid"]);
+    expect(notices(reminded, brunosPlayer, request).reminders).toEqual(["Bruno"]);
+  });
+
+  test("names every Pending Participant a player owns in one notice", () => {
+    const both: Viewer = { isGM: false, owned: ["Actor.ingrid", "Actor.bruno"] };
+    expect(notices(remindAll(request), both, request).reminders).toEqual(["Ingrid", "Bruno"]);
+  });
+
+  test("is not announced to the owner of a Done Participant", () => {
+    const ingridDone = respond(request, "Actor.ingrid", "msgIngrid");
+    const reminded = remindAll(ingridDone);
+    expect(notices(reminded, ingridsPlayer, ingridDone).reminders).toEqual([]);
+    expect(notices(reminded, brunosPlayer, ingridDone).reminders).toEqual(["Bruno"]);
+  });
+
+  test("of a Complete Roll Request changes nothing", () => {
+    const complete = respond(respond(request, "Actor.ingrid", "msgIngrid"), "Actor.bruno", "msgBruno");
+    expect(remindAll(complete)).toBe(complete);
+  });
+});
+
+describe("the Remind control", () => {
+  test("is offered to a GM for each Pending Participant", () => {
+    const shown = view(respond(request, "Actor.ingrid", "msgIngrid"), gm, outcomes);
+    expect(shown.rows.map((row) => row.canRemind)).toEqual([false, true]);
+  });
+
+  test("is never offered to a player", () => {
+    expect(view(request, ingridsPlayer, {}).rows.map((row) => row.canRemind)).toEqual([false, false]);
+  });
+
+  test("is not offered for an NPC, which no player owns", () => {
+    const withGoblin = { ...request, participants: [...request.participants, goblin] };
+    expect(view(withGoblin, gm, {}).rows.map((row) => row.canRemind)).toEqual([true, true, false]);
+  });
+
+  test("is not offered for a Participant whose owners are all offline", () => {
+    expect(view(request, gm, {}, ["Actor.bruno"]).rows.map((row) => row.canRemind)).toEqual([true, false]);
+  });
+
+  test("is not offered once the Roll Request is Cancelled", () => {
+    expect(view(cancel(request), gm, {}).rows.map((row) => row.canRemind)).toEqual([false, false]);
+  });
+});
+
+describe("the Remind all control", () => {
+  test("is offered to a GM while a Participant can be reminded", () => {
+    expect(view(request, gm, {}, ["Actor.bruno"]).canRemindAll).toBe(true);
+  });
+
+  test("is not offered once no Pending Participant has an owner connected", () => {
+    expect(view(request, gm, {}, ["Actor.ingrid", "Actor.bruno"]).canRemindAll).toBe(false);
+  });
+
+  test("is not offered once the Roll Request is Complete", () => {
+    const complete = respond(respond(request, "Actor.ingrid", "msgIngrid"), "Actor.bruno", "msgBruno");
+    expect(view(complete, gm, outcomes).canRemindAll).toBe(false);
+  });
+
+  test("is never offered to a player", () => {
+    expect(view(request, ingridsPlayer, {}).canRemindAll).toBe(false);
+  });
+});
+
+describe("a Pending Participant whose owners are all offline", () => {
+  test("is marked on a GM's card", () => {
+    expect(view(request, gm, {}, ["Actor.bruno"]).rows.map((row) => row.offline)).toEqual([undefined, true]);
+  });
+
+  test("is no longer marked once one of its owners connects", () => {
+    expect(view(request, gm, {}, []).rows.map((row) => row.offline)).toEqual([undefined, undefined]);
+  });
+
+  test("is not marked for players", () => {
+    expect(view(request, ingridsPlayer, {}, ["Actor.bruno"]).rows[1]?.offline).toBeUndefined();
+  });
+
+  test("is not marked once Done", () => {
+    const brunoDone = respond(request, "Actor.bruno", "msgBruno");
+    expect(view(brunoDone, gm, outcomes, ["Actor.bruno"]).rows[1]?.offline).toBeUndefined();
+  });
+
+  test("is not marked when it is an NPC, which the GM rolls for", () => {
+    const withGoblin = { ...request, participants: [...request.participants, goblin] };
+    expect(view(withGoblin, gm, {}, ["Actor.goblin"]).rows[2]?.offline).toBeUndefined();
+  });
+
+  test("is not marked once the Roll Request is Cancelled", () => {
+    expect(view(cancel(request), gm, {}, ["Actor.bruno"]).rows[1]?.offline).toBeUndefined();
   });
 });
 
@@ -1296,8 +1590,6 @@ function checked(rolls: RequestedRoll[], completion: CompletionRule = "any", all
     allowUntrained,
   };
 }
-
-const brunosPlayer: Viewer = { isGM: false, owned: ["Actor.bruno"] };
 
 describe("an untrained advanced skill", () => {
   test("can't be rolled while Allow untrained is off: its Prompt is disabled, with the reason", () => {
@@ -1559,5 +1851,26 @@ describe("what a Test of an item is made with", () => {
       "trait",
       "prayer",
     ]);
+  });
+});
+
+const coolTest: Draft = { id: "draft1", request };
+const fright: Draft = { id: "draft2", request: { ...request, note: "After the fright" } };
+
+describe("saving a Draft", () => {
+  test("puts a new one after those saved before", () => {
+    expect(withDraft([coolTest], fright)).toEqual([coolTest, fright]);
+  });
+
+  test("of one opened again updates it in its place, rather than adding a copy", () => {
+    const harder: Draft = { id: "draft1", request: { ...request, note: "In the dark" } };
+    expect(withDraft([coolTest, fright], harder)).toEqual([harder, fright]);
+  });
+});
+
+describe("deleting or sending a Draft", () => {
+  test("takes it out of the Drafts, leaving the others in order", () => {
+    const ambush: Draft = { id: "draft3", request: { ...request, note: "Ambush" } };
+    expect(withoutDraft([coolTest, fright, ambush], "draft2")).toEqual([coolTest, ambush]);
   });
 });
