@@ -78,7 +78,7 @@ The module defines no colours of its own. The values below are Foundry 14.371's 
 ### Named Rules
 **The Borrowed Palette Rule.** Every colour in module CSS is a `var(--color-…)` from Foundry. A hex value, an `rgb()` value or a module-defined colour variable in `src/styles/` is a defect.
 
-**The Icon Carries Colour Rule.** A status colour goes on the `<i>` only, never on the text beside it. The text keeps its theme contrast, and the icon is a redundant cue. Level Warning Amber on the light theme falls under 3:1, which is acceptable only because the text, not the icon, carries the meaning.
+**The Icon Carries Colour Rule.** A status colour goes on the `<i>` only, never on the text beside it. The text keeps its theme contrast, and the icon is a redundant cue. Level Warning Amber and Level Success Green fall under 3:1 on the card in both themes, down to 1.7:1 and 2.1:1 against the parchment's lightest pixels, which is acceptable only because the text, not the icon, carries the meaning.
 
 ## Typography
 
@@ -162,6 +162,7 @@ A Font Awesome solid icon (`inert`) followed by localized text, in one span clas
 - **Do** keep spacing to 0.25rem, 0.5rem and 1rem.
 - **Do** lay out rows with CSS Grid and named areas, and stack the composer below a 600px container width.
 - **Do** check every change in both of Foundry's themes.
+- **Do** stop the module's window animations under `prefers-reduced-motion`, which Foundry ignores.
 
 ### Don't:
 - **Don't** add a font, a colour literal, or a module-owned colour variable. PRODUCT.md binds the module to no palette or fonts of its own.

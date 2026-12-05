@@ -1,4 +1,5 @@
 import { moduleId } from "../constants";
+import { readAloud } from "../read-aloud";
 import { currentViewer, describeRolls } from "./card";
 import { notices, type Refusal, type RollRequest } from "./rules";
 
@@ -35,7 +36,9 @@ export function notifyWaiting(): void {
     const request = message.getFlag(moduleId, "request");
     return request ? notices(request, currentViewer(request)).prompts : [];
   });
-  if (names.length) ui.notifications.info("ask-for-rolls.notify.waiting", { format: { names: listNames(names) } });
+  if (names.length) {
+    readAloud(ui.notifications.info("ask-for-rolls.notify.waiting", { format: { names: listNames(names) } }));
+  }
 }
 
 /** What the active GM tells the Responder of a roll it did not record: the Participant's name, and why. */
@@ -46,7 +49,7 @@ export interface NotRecorded {
 
 /** Sent by the active GM's client, the one that records, to the author of the roll message. */
 export function notifyNotRecorded({ name, reason }: NotRecorded, { user }: CONFIG.QueryContext): void {
-  if (user.isGM) ui.notifications.warn(`ask-for-rolls.notify.notRecorded.${reason}`, { format: { name } });
+  if (user.isGM) readAloud(ui.notifications.warn(`ask-for-rolls.notify.notRecorded.${reason}`, { format: { name } }));
 }
 
 function notify(request: RollRequest, previous?: RollRequest): void {
@@ -54,12 +57,12 @@ function notify(request: RollRequest, previous?: RollRequest): void {
   const test = describeRolls(request);
   if (prompts.length) announce("ask-for-rolls.notify.prompt", prompts, test);
   if (reminders.length) announce("ask-for-rolls.notify.reminder", reminders, test);
-  if (complete) ui.notifications.info("ask-for-rolls.notify.complete", { format: { test } });
+  if (complete) readAloud(ui.notifications.info("ask-for-rolls.notify.complete", { format: { test } }));
 }
 
 /** A Prompt waiting on the user's roll, new or reminded by a GM: a notification and, unless turned off, a sound. */
 function announce(key: string, names: string[], test: string): void {
-  ui.notifications.info(key, { format: { names: listNames(names), test } });
+  readAloud(ui.notifications.info(key, { format: { names: listNames(names), test } }));
   // The same sound and channel as Foundry's whispers (chat.mjs:1054, 1094).
   if (game.settings.get(moduleId, "promptSound")) {
     void game.audio.play(CONFIG.sounds.notification, { context: game.audio.interface });

@@ -1,5 +1,6 @@
 import { Composer, playerOwners } from "../composer/composer";
 import { moduleId } from "../constants";
+import { askModal, holdFocus } from "../focus";
 import { launch } from "./launcher";
 import { updateCard } from "./recorder";
 import { readMark, readOutcome } from "./roll-message";
@@ -50,6 +51,8 @@ export function renderCard(message: ChatMessage.Implementation, html: HTMLElemen
   if (!content || !message.getFlag(moduleId, "request")) return;
   // renderChatMessageHTML is not awaited (chat-message.mjs:449), so the template must already be compiled.
   if (!drawCard(message, content)) void loadCardTemplate().then(() => ui.chat.updateMessage(message));
+  // The log puts the redrawn card in place of the old one once this hook returns (Foundry 14.371 chat.mjs:1140-1145).
+  if (document.activeElement?.closest(`[data-message-id="${message.id}"]`)) setTimeout(holdFocus());
 }
 
 /**
@@ -61,6 +64,8 @@ export function drawCard(message: ChatMessage.Implementation, element: HTMLEleme
   const render = Handlebars.partials[template];
   if (!request || typeof render !== "function") return false;
   element.innerHTML = render(cardContext(request));
+  // Tab and Space reach and press the buttons, as in a form, not cycle tokens and pause (keyboard-manager.mjs:188-198).
+  for (const button of element.querySelectorAll("button")) button.dataset.keyboardFocus = "";
   for (const button of element.querySelectorAll<HTMLButtonElement>("button.prompt")) {
     button.addEventListener("click", () => prompt(message.id!, request, button.dataset));
   }
@@ -77,8 +82,7 @@ export function drawCard(message: ChatMessage.Implementation, element: HTMLEleme
   element
     .querySelector("button.remind-all")
     ?.addEventListener("click", () => updateCard(message.id!, { type: "rollRequestReminded", at: Date.now() }));
-  const cancelButton = element.querySelector<HTMLButtonElement>("button.cancel");
-  cancelButton?.addEventListener("click", () => void cancel(message.id!, cancelButton));
+  element.querySelector("button.cancel")?.addEventListener("click", () => void cancel(message.id!));
   // As Foundry's "Reveal to Everyone" on a chat message, it acts at once.
   element
     .querySelector("button.reveal")
@@ -144,13 +148,14 @@ function remind(card: string, { participant }: DOMStringMap): void {
 }
 
 /** Cancelling is final, so it asks first. */
-async function cancel(card: string, opener: HTMLElement): Promise<void> {
-  const confirmed = await foundry.applications.api.DialogV2.confirm({
-    window: { title: "ask-for-rolls.card.cancel", icon: "fa-solid fa-ban" },
-    content: `<p>${game.i18n.localize("ask-for-rolls.card.cancelQuestion")}</p>`,
-  });
-  // The dialog leaves the focus on the page (dialog.mjs:264-276), where Tab can't move it: give it back to Cancel.
-  opener.focus();
+async function cancel(card: string): Promise<void> {
+  const confirmed = await askModal((options) =>
+    foundry.applications.api.DialogV2.confirm({
+      ...options,
+      window: { title: "ask-for-rolls.card.cancel", icon: "fa-solid fa-ban" },
+      content: `<p>${game.i18n.localize("ask-for-rolls.card.cancelQuestion")}</p>`,
+    }),
+  );
   if (confirmed) updateCard(card, { type: "rollRequestCancelled" });
 }
 

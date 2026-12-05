@@ -30,10 +30,11 @@
   {{/if}}
 
   <div class="participant-actions">
-    <button type="button" data-action="addSelected" aria-label="{{localize 'ask-for-rolls.composer.addSelectedLabel'}}">
+    {{!-- An id keeps the focus on the button as the list is redrawn. --}}
+    <button type="button" id="{{rootId}}-add-selected" data-action="addSelected" aria-label="{{localize 'ask-for-rolls.composer.addSelectedLabel'}}">
       <i class="fa-solid fa-plus" inert></i> {{localize "ask-for-rolls.composer.addSelected"}}
     </button>
-    <button type="button" data-action="addActor" aria-label="{{localize 'ask-for-rolls.composer.addActorLabel'}}">
+    <button type="button" id="{{rootId}}-add-actor" data-action="addActor" aria-label="{{localize 'ask-for-rolls.composer.addActorLabel'}}">
       <i class="fa-solid fa-plus" inert></i> {{localize "ask-for-rolls.composer.addActor"}}
     </button>
   </div>

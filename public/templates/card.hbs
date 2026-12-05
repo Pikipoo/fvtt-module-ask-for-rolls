@@ -6,7 +6,8 @@
 
   <ul class="card-rows">
     {{#each rows}}
-    <li class="card-row">
+    {{!-- The focus comes to the row once its Participant has nothing left to roll (focus.ts). --}}
+    <li class="card-row" data-participant="{{uuid}}" tabindex="-1">
       <span class="card-name">{{name}}</span>
       <span class="status status-{{status}}"><i class="{{statusIcon}}" inert></i> {{statusLabel}}</span>
       {{#if offline}}

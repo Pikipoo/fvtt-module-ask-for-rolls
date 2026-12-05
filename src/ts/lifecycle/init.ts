@@ -2,6 +2,7 @@ import { addHudButton, Composer } from "../composer/composer";
 import { moduleId } from "../constants";
 import { registerDrafts } from "../drafts/drafts";
 import { openManager, redrawManager, refreshManager } from "../manager/manager";
+import { addLiveRegion } from "../read-aloud";
 import { loadCardTemplate, refreshCard, refreshCards, renderCard } from "../roll-request/card";
 import { lockDialog } from "../roll-request/dialog-lock";
 import { notifyCreated, notifyNotRecorded, notifyUpdated, passPreviousState } from "../roll-request/notifications";
@@ -9,6 +10,7 @@ import { excuseLost, onUpdateCardQuery, onUserConnected, recordResponse } from "
 
 export function onInit(): void {
   console.log(`${moduleId} | Initializing`);
+  addLiveRegion();
 
   game.keybindings.register(moduleId, "openComposer", {
     name: "ask-for-rolls.keybinding.openComposer",

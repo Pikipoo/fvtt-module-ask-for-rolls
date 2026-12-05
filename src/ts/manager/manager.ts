@@ -1,6 +1,8 @@
 import { Composer, actorsOf } from "../composer/composer";
 import { moduleId } from "../constants";
 import { deleteDraft, drafts, sendDraft } from "../drafts/drafts";
+import { askModal, controlSelector, loopFocus } from "../focus";
+import { readAloud } from "../read-aloud";
 import { currentViewer, describeRolls, drawCard, loadCardTemplate } from "../roll-request/card";
 import { readMark } from "../roll-request/roll-message";
 import { view, type Draft } from "../roll-request/rules";
@@ -68,6 +70,7 @@ export class Manager extends HandlebarsApplicationMixin(ApplicationV2) {
 
   override async _onFirstRender(...args: Parameters<ApplicationV2["_onFirstRender"]>): Promise<void> {
     await super._onFirstRender(...args);
+    loopFocus(this.element);
     this.element.addEventListener("focusin", (event) => {
       const control = event.target as HTMLElement;
       if (control.closest("[data-entry]")) this.#last = describeFocus(control, this.#entries());
@@ -129,7 +132,7 @@ export class Manager extends HandlebarsApplicationMixin(ApplicationV2) {
     if (!id) return;
     // A window's actions are not awaited (Foundry 14.371 application.mjs:1984), so a failed Send is told here.
     await sendDraft(id, ({ request }) => Composer.send(request)).catch((error: unknown) =>
-      ui.notifications.error(error instanceof Error ? error.message : String(error)),
+      readAloud(ui.notifications.error(error instanceof Error ? error.message : String(error))),
     );
   }
 
@@ -137,12 +140,15 @@ export class Manager extends HandlebarsApplicationMixin(ApplicationV2) {
   static async #deleteDraft(this: Manager, _event: PointerEvent, target: HTMLElement): Promise<void> {
     const id = draftId(target);
     if (!id) return;
-    const confirmed = await DialogV2.confirm({
-      window: { title: "ask-for-rolls.manager.deleteDraftTitle", icon: "fa-solid fa-trash" },
-      content: `<p>${game.i18n.localize("ask-for-rolls.manager.deleteDraftQuestion")}</p>`,
-    });
-    // As the card's Cancel: the dialog leaves the focus on the page, where Tab can't move it.
-    target.focus();
+    const confirmed = await askModal((options) =>
+      DialogV2.confirm({
+        ...options,
+        window: { title: "ask-for-rolls.manager.deleteDraftTitle", icon: "fa-solid fa-trash" },
+        content: `<p>${game.i18n.localize("ask-for-rolls.manager.deleteDraftQuestion")}</p>`,
+      }),
+    );
+    // The window may have been redrawn meanwhile, with a new Delete.
+    this.focusBack();
     if (confirmed) await deleteDraft(id);
   }
 }
@@ -211,13 +217,9 @@ async function showInChat(card: string): Promise<void> {
 /** A selector that finds the same control in the redrawn list: its entry, then its tag, classes and data. */
 function describeFocus(control: HTMLElement, entries: HTMLElement[]): Focused {
   const entry = control.closest<HTMLElement>("[data-entry]")!;
-  const classes = [...control.classList].map((name) => `.${CSS.escape(name)}`);
-  const data = [...control.attributes]
-    .filter(({ name }) => name.startsWith("data-"))
-    .map(({ name, value }) => `[${name}="${CSS.escape(value)}"]`);
   const id = entry.dataset.entry!;
   return {
-    selector: `[data-entry="${id}"] ${control.localName}${classes.join("")}${data.join("")}`,
+    selector: `[data-entry="${id}"] ${controlSelector(control)}`,
     entry: id,
     index: entries.indexOf(entry),
   };
