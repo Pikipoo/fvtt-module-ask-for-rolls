@@ -169,8 +169,9 @@ function describeRoll(roll: RequestedRoll): string {
   });
 }
 
-/** What a Requested Roll tests: the skill, or the characteristic. */
-export function rollName({ kind, characteristic, skill }: RequestedRoll): string {
+/** What a Requested Roll tests: the weapon the GM named or the kind of attack, the skill, or the characteristic. */
+export function rollName({ kind, characteristic, skill, attack, item }: RequestedRoll): string {
+  if (kind === "weapon") return item?.name ?? game.i18n.localize(`ask-for-rolls.attack.${attack}`);
   return kind === "skill" && skill ? skill : (game.wfrp4e.config.characteristics[characteristic] ?? characteristic);
 }
 

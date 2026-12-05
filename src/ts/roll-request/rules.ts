@@ -16,11 +16,15 @@ export interface Participant {
 export interface RequestedRoll {
   id: string;
   /** What the Responder rolls. Absent means a Characteristic Test. */
-  kind?: "characteristic" | "skill";
+  kind?: "characteristic" | "skill" | "weapon";
   /** The characteristic's key, such as "ws". */
   characteristic: string;
   /** For a Skill Test: the skill's name, such as "Lore (Reikland)". */
   skill?: string;
+  /** For a Weapon Test: the kind of attack. Each Responder picks one of its weapons of that kind. */
+  attack?: Attack;
+  /** For a Test of an item, such as a Weapon Test: the one item the GM named for a single Participant, which it rolls. */
+  item?: NamedItem;
   difficulty: string;
   /** The GM's other settings, named as the system's dialog names its fields. Absent means 0. */
   modifier?: number;
@@ -30,6 +34,18 @@ export interface RequestedRoll {
   advantage?: number;
   disadvantage?: number;
 }
+
+/** The kinds of attack a Weapon Test asks for. */
+export type Attack = "melee" | "ranged";
+
+/** One of an actor's items, by its id on the actor, with its name for the card. */
+export interface NamedItem {
+  id: string;
+  name: string;
+}
+
+/** The id the rules give the built-in Unarmed weapon, which every actor has under both Test Rules. */
+export const unarmed = "unarmed";
 
 /** The edition whose rules resolve Tests in the world. `wfrp4e` runs both. */
 export type TestRules = "4e" | "5e";
@@ -206,6 +222,22 @@ export function skillList({ participants, compendiums, chosen = [] }: SkillSourc
 export interface ActorSnapshot {
   /** The names of its skills. */
   skills: readonly string[];
+  /**
+   * Its weapons, by id, with the kind of attack each makes if the system gives it one. The built-in Unarmed is not one
+   * of them.
+   */
+  weapons: readonly { id: string; attack?: Attack }[];
+}
+
+/**
+ * The ids of the items a Responder may pick to make a Test of an item, such as a Weapon Test: the one the GM named, or
+ * each one of the kind asked for, such as its melee weapons. None when the actor has none.
+ */
+export function itemChoices(roll: RequestedRoll, actor: ActorSnapshot): string[] {
+  // Every actor has the built-in Unarmed, so a melee attack is always possible.
+  const weapons = [...actor.weapons, { id: unarmed, attack: "melee" }];
+  const { item, attack } = roll;
+  return weapons.filter((weapon) => (item ? weapon.id === item.id : weapon.attack === attack)).map(({ id }) => id);
 }
 
 /**
@@ -215,7 +247,7 @@ export interface ActorSnapshot {
 export type SkillLookup = Readonly<Record<string, { advanced: boolean; characteristic: string } | null>>;
 
 /** Why an actor cannot make a Requested Roll. Each kind of Test adds its own reasons. */
-export type CannotRoll = "untrained" | "unknownSkill";
+export type CannotRoll = "untrained" | "unknownSkill" | "noRangedWeapon" | "missingItem";
 
 /** How an actor stands against a Requested Roll it cannot make as asked. */
 export interface RollCheck {
@@ -241,6 +273,10 @@ function checkRoll(roll: RequestedRoll, actor: ActorSnapshot, skills: SkillLooku
   switch (roll.kind) {
     case "skill":
       return roll.skill ? checkSkill(roll.skill, actor, skills) : undefined;
+    case "weapon":
+      if (itemChoices(roll, actor).length) return undefined;
+      // Only a ranged attack, or a weapon named for another actor, can find no weapon: Unarmed is always melee.
+      return { cannot: roll.item ? "missingItem" : "noRangedWeapon" };
     default:
       return undefined;
   }

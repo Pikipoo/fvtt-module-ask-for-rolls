@@ -5,10 +5,12 @@ import {
   checkRolls,
   dialogFields,
   editable,
+  itemChoices,
   lockedFields,
   notices,
   rollMode,
   skillList,
+  unarmed,
   view,
   type ActorSnapshot,
   type CompletionRule,
@@ -991,8 +993,8 @@ const skills: SkillLookup = {
   Perception: { advanced: false, characteristic: "i" },
   "Gossip (Taverns)": null,
 };
-const wizard: ActorSnapshot = { skills: ["Lore (Magic)", "Perception"] };
-const novice: ActorSnapshot = { skills: [] };
+const wizard: ActorSnapshot = { skills: ["Lore (Magic)", "Perception"], weapons: [{ id: "sling", attack: "ranged" }] };
+const novice: ActorSnapshot = { skills: [], weapons: [] };
 
 describe("the can-roll checks", () => {
   test("mark an advanced skill the actor lacks as untrained, rolled on the skill's characteristic", () => {
@@ -1000,7 +1002,7 @@ describe("the can-roll checks", () => {
   });
 
   test("find the actor's skill whatever its case, as the system does", () => {
-    expect(checkRolls([loreMagic], { skills: ["lore (magic)"] }, skills)).toEqual({});
+    expect(checkRolls([loreMagic], { skills: ["lore (magic)"], weapons: [] }, skills)).toEqual({});
   });
 
   test("leave unmarked a basic skill the actor lacks, which anyone rolls on its characteristic", () => {
@@ -1015,11 +1017,14 @@ describe("the can-roll checks", () => {
   test("refuse a skill that the actor lacks and the system cannot find, since the Test would fail", () => {
     const gossip: RequestedRoll = { ...perception, id: "gossip", skill: "Gossip (Taverns)" };
     expect(checkRolls([gossip], novice, skills)).toEqual({ gossip: { cannot: "unknownSkill" } });
-    expect(checkRolls([gossip], { skills: ["Gossip (Taverns)"] }, skills)).toEqual({});
+    expect(checkRolls([gossip], { skills: ["Gossip (Taverns)"], weapons: [] }, skills)).toEqual({});
   });
 });
 
-/** Ingrid holds Lore (Magic) and Perception; Bruno holds neither. Each is checked against the given Requested Rolls. */
+/**
+ * Ingrid holds Lore (Magic), Perception and a ranged weapon; Bruno holds none of them. Each is checked against the given
+ * Requested Rolls.
+ */
 function checked(rolls: RequestedRoll[], completion: CompletionRule = "any", allowUntrained = false): RollRequest {
   return {
     ...request,
@@ -1126,5 +1131,69 @@ describe("an edit of the Requested Rolls", () => {
   test("can turn Allow untrained on, so that the untrained may roll", () => {
     const edited = edit(checked([loreMagic]), { allowUntrained: true });
     expect(view(edited, gm, {}).rows.map((row) => row.status)).toEqual(["pending", "pending"]);
+  });
+});
+
+const meleeAttack: RequestedRoll = { id: "strike", kind: "weapon", attack: "melee", characteristic: "", difficulty: "challenging" };
+const rangedAttack: RequestedRoll = { ...meleeAttack, id: "shoot", attack: "ranged" };
+/** A Weapon Test of one weapon, which the GM names for a single Participant. */
+function named(id: string, name: string): RequestedRoll {
+  return { id: "named", kind: "weapon", item: { id, name }, characteristic: "", difficulty: "challenging" };
+}
+// A sword and a dagger for melee, and a bow.
+const fighter: ActorSnapshot = {
+  skills: [],
+  weapons: [
+    { id: "sword", attack: "melee" },
+    { id: "bow", attack: "ranged" },
+    { id: "dagger", attack: "melee" },
+  ],
+};
+
+describe("the weapons a Responder may pick", () => {
+  test("for a melee attack are its melee weapons, Unarmed included", () => {
+    expect(itemChoices(meleeAttack, fighter)).toEqual(["sword", "dagger", unarmed]);
+  });
+
+  test("for a ranged attack are its ranged weapons, never Unarmed", () => {
+    expect(itemChoices(rangedAttack, fighter)).toEqual(["bow"]);
+  });
+
+  test("for a weapon the GM named are that weapon only", () => {
+    expect(itemChoices(named("dagger", "Dagger"), fighter)).toEqual(["dagger"]);
+  });
+});
+
+describe("the can-roll checks of a Weapon Test", () => {
+  test("refuse a ranged attack to an actor with no ranged weapon", () => {
+    expect(checkRolls([rangedAttack], novice, skills)).toEqual({ shoot: { cannot: "noRangedWeapon" } });
+    expect(checkRolls([rangedAttack], fighter, skills)).toEqual({});
+  });
+
+  test("leave a melee attack unmarked, even for an actor with no weapon, since every actor has Unarmed", () => {
+    expect(checkRolls([meleeAttack], novice, skills)).toEqual({});
+  });
+
+  test("refuse a weapon the GM named to an actor that lacks it, such as a Participant added later", () => {
+    expect(checkRolls([named("dagger", "Dagger")], novice, skills)).toEqual({ named: { cannot: "missingItem" } });
+    expect(checkRolls([named("dagger", "Dagger")], fighter, skills)).toEqual({});
+  });
+
+  test("let any actor roll Unarmed when the GM names it", () => {
+    expect(checkRolls([named(unarmed, "Unarmed")], novice, skills)).toEqual({});
+  });
+});
+
+// Bruno has no ranged weapon; Ingrid has one.
+describe("a Participant with no ranged weapon", () => {
+  test("starts Excused when asked for a ranged attack, with the reason on the roll", () => {
+    const row = view(checked([rangedAttack]), gm, {}).rows[1];
+    expect(row).toMatchObject({ status: "excused", rolls: [{ cannot: "noRangedWeapon", prompt: { enabled: false } }] });
+  });
+
+  test("stays Pending under any when it can make a melee attack instead, with only that Prompt enabled", () => {
+    const row = view(checked([rangedAttack, meleeAttack]), brunosPlayer, {}).rows[1];
+    expect(row?.status).toBe("pending");
+    expect(row?.rolls.map((entry) => entry.prompt)).toEqual([{ enabled: false }, { enabled: true }]);
   });
 });

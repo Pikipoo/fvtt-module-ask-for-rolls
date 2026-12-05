@@ -41,6 +41,8 @@ declare global {
         characteristics: Record<string, string>;
         characteristicsAbbrev: Record<string, string>;
         difficultyLabels: Record<string, string>;
+        /** Items the system rolls without an Item on the actor, such as Unarmed (wfrp4e.js:10509-10525, 14194-14210). */
+        systemItems: { unarmed: { name: string } };
       };
       utility: {
         /**

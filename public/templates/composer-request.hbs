@@ -18,6 +18,13 @@
         {{selectOptions @root.skills selected=skill}}
       </select>
     </div>
+    {{else if isWeapon}}
+    <div class="form-group stacked">
+      <label for="{{@root.rootId}}-weapon-{{id}}">{{localize "ask-for-rolls.composer.weapon"}}</label>
+      <select id="{{@root.rootId}}-weapon-{{id}}" name="rolls.{{id}}.weapon">
+        {{selectOptions weapons selected=weapon}}
+      </select>
+    </div>
     {{else}}
     <div class="form-group stacked">
       <label for="{{@root.rootId}}-characteristic-{{id}}">{{localize "ask-for-rolls.composer.characteristic"}}</label>
