@@ -16,20 +16,24 @@
   }
 
   // Status reads as icon and text; only the icon carries the colour, so text keeps its theme contrast.
-  // An Excused icon has none: the GM stopped waiting, which is neither success nor failure.
+  // An Excused icon has none: the GM stopped waiting, which is neither success nor failure. Nor is a Dice Roll's total.
   .status-done i,
   .status-complete i,
   .outcome-success i {
     color: var(--color-level-success);
   }
 
+  // An untrained roll that is allowed is a warning; a roll a Participant can't make is an error.
   .status-pending i,
-  .status-open i {
+  .status-open i,
+  .check-untrained i {
     color: var(--color-level-warning);
   }
 
   .outcome-failure i,
-  .status-cancelled i {
+  .status-cancelled i,
+  .check-cannot i,
+  .formula-error i {
     color: var(--color-level-error);
   }
 }
@@ -101,6 +105,11 @@
     color: var(--color-text-secondary);
   }
 
+  // Status lines under the owner line: what the Participant can't roll as asked, and whether it starts Excused.
+  .participant-details .check {
+    font-size: var(--font-size-12);
+  }
+
   .participant-actions {
     display: flex;
     flex-wrap: wrap;
@@ -128,6 +137,12 @@
     > [data-action="removeRoll"] {
       grid-area: 1 / 3;
     }
+  }
+
+  // Under the formula and across the Requested Roll, so that the fields of the first row stay aligned.
+  .formula-error {
+    grid-column: 1 / -1;
+    margin: 0;
   }
 
   // The difficulty and the GM's other settings, two by two under what to roll.
@@ -224,11 +239,13 @@
     overflow-wrap: anywhere;
   }
 
-  // One line per Requested Roll under the name and status: its label and Outcome, then its Prompt.
+  // One line per Requested Roll under the name and status: its label and Outcome, then its Prompt and the GM's Reset,
+  // each in a column of its own width.
   .card-roll {
     grid-column: 1 / -1;
     display: grid;
-    grid-template-columns: 1fr auto;
+    grid-template-columns: 1fr;
+    grid-auto-flow: column;
     gap: 0.5rem;
     align-items: center;
   }
@@ -267,5 +284,12 @@
     flex-wrap: wrap;
     justify-content: space-between;
     gap: 0.5rem;
+  }
+
+  // The Tests' count, then each Dice Roll's totals, one per line.
+  .card-tally {
+    display: flex;
+    flex-direction: column;
+    align-items: end;
   }
 }

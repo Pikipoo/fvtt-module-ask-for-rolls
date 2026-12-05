@@ -1,4 +1,5 @@
 import type { RollDialog } from "./roll-request/dialog-lock";
+import type { Mark } from "./roll-request/roll-message";
 import type { RollRequest } from "./roll-request/rules";
 
 declare module "fvtt-types/configuration" {
@@ -16,7 +17,8 @@ declare module "fvtt-types/configuration" {
 
   interface FlagConfig {
     ChatMessage: {
-      "ask-for-rolls": { request: RollRequest };
+      // A card holds its request; a Dice Roll's message, which has no Test context, holds its mark.
+      "ask-for-rolls": { request: RollRequest; mark: Mark };
     };
   }
 
@@ -35,11 +37,19 @@ declare global {
   };
 
   interface ReadyGame {
-    /** The `wfrp4e` system's config for the world's Test Rules, localized at i18nInit. */
     wfrp4e: {
+      /** The `wfrp4e` system's config for the world's Test Rules, localized at i18nInit. */
       config: {
         characteristics: Record<string, string>;
+        characteristicsAbbrev: Record<string, string>;
         difficultyLabels: Record<string, string>;
+      };
+      utility: {
+        /**
+         * The skill by exact name, else by the name before its specialisation, from the world's items and the
+         * compendiums. Throws when none matches (`wfrp4e` 10.2.1 wfrp4e.js:1722-1739).
+         */
+        findSkill(name: string): Promise<{ system: { advanced: { value: string }; characteristic: { value: string } } }>;
       };
     };
     /** The world's edition settings, read at init (`wfrp4e` 10.2.1 wfrp4e.js:24730). */

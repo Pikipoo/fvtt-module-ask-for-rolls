@@ -2,12 +2,13 @@ import { Composer } from "../composer/composer";
 import { moduleId } from "../constants";
 import { launch } from "./launcher";
 import { updateCard } from "./recorder";
-import { readOutcome } from "./roll-message";
+import { readMark, readOutcome } from "./roll-message";
 import {
   view,
   type Outcome,
   type Outcomes,
   type RequestedRoll,
+  type RollCheck,
   type RollRequest,
   type RowView,
   type Viewer,
@@ -60,6 +61,9 @@ export function drawCard(message: ChatMessage.Implementation, element: HTMLEleme
   for (const button of element.querySelectorAll<HTMLButtonElement>("button.prompt")) {
     button.addEventListener("click", () => prompt(message.id!, request, button.dataset));
   }
+  for (const button of element.querySelectorAll<HTMLButtonElement>("button.reset")) {
+    button.addEventListener("click", () => reset(message.id!, button.dataset));
+  }
   for (const button of element.querySelectorAll<HTMLButtonElement>("button.excuse")) {
     button.addEventListener("click", () => excuse(message.id!, button.dataset));
   }
@@ -69,10 +73,21 @@ export function drawCard(message: ChatMessage.Implementation, element: HTMLEleme
   return true;
 }
 
+/** "Add SL" and edits change a roll message in place, so the card it answers draws its Outcome again. */
+export function refreshCard(message: ChatMessage.Implementation): void {
+  const mark = readMark(message);
+  const card = mark && game.messages.get(mark.card);
+  if (card) void ui.chat.updateMessage(card);
+}
+
 function prompt(card: string, request: RollRequest, { participant, roll }: DOMStringMap): void {
   const requested = request.rolls.find((r) => r.id === roll);
   if (!participant || !requested) return;
   void launch({ card, roll: requested.id, participant }, requested, request);
+}
+
+function reset(card: string, { participant, roll }: DOMStringMap): void {
+  if (participant && roll) updateCard(card, { type: "responseReset", participant, roll });
 }
 
 function excuse(card: string, { participant }: DOMStringMap): void {
@@ -111,8 +126,12 @@ function cardContext(request: RollRequest) {
         const test = describeRoll(entry.roll);
         return {
           ...entry,
+          // A Dice Roll's total is neither a success nor a failure.
+          isTotal: entry.outcome !== undefined && "total" in entry.outcome,
           label: several ? test : "",
+          check: describeCheck(entry),
           promptLabel: game.i18n.format("ask-for-rolls.card.promptLabel", { test, name: row.name }),
+          resetLabel: game.i18n.format("ask-for-rolls.card.resetLabel", { test, name: row.name }),
         };
       }),
       excuseLabel: game.i18n.format("ask-for-rolls.card.excuseLabel", { name: row.name }),
@@ -122,7 +141,16 @@ function cardContext(request: RollRequest) {
     canEdit: shown.canEdit,
     canDuplicate: shown.canDuplicate,
     ...displayStatus(shown.status),
-    tally: shown.tally.responded ? game.i18n.format("ask-for-rolls.card.tally", shown.tally) : "",
+    // One line for the Tests, then one per Dice Roll: "Initiative (1d10): 9, 7, 4".
+    tally: [
+      ...(shown.tally.responded ? [game.i18n.format("ask-for-rolls.card.tally", shown.tally)] : []),
+      ...shown.totals.map(({ roll, outcomes }) =>
+        game.i18n.format("ask-for-rolls.card.totals", {
+          roll: describeRoll(roll),
+          totals: game.i18n.getListFormatter({ type: "unit" }).format(outcomes.map((outcome) => outcome.label)),
+        }),
+      ),
+    ],
   };
 }
 
@@ -150,10 +178,38 @@ export function describeRolls(request: RollRequest): string {
   return game.i18n.getListFormatter({ type }).format(request.rolls.map(describeRoll));
 }
 
-function describeRoll({ kind, characteristic, skill, difficulty }: RequestedRoll): string {
-  const { characteristics, difficultyLabels } = game.wfrp4e.config;
+function describeRoll(roll: RequestedRoll): string {
+  const { kind, formula = "", label } = roll;
+  // A Dice Roll has no difficulty: "Initiative (1d10)", or its formula alone.
+  if (kind === "dice") return label ? game.i18n.format("ask-for-rolls.card.dice", { label, formula }) : formula;
+  const { difficultyLabels } = game.wfrp4e.config;
   return game.i18n.format("ask-for-rolls.card.test", {
-    name: kind === "skill" && skill ? skill : (characteristics[characteristic] ?? characteristic),
-    difficulty: difficultyLabels[difficulty] ?? difficulty,
+    name: rollName(roll),
+    difficulty: difficultyLabels[roll.difficulty] ?? roll.difficulty,
   });
+}
+
+/** What a Requested Roll tests: the skill, or the characteristic. */
+export function rollName({ kind, characteristic, skill }: RequestedRoll): string {
+  return kind === "skill" && skill ? skill : (game.wfrp4e.config.characteristics[characteristic] ?? characteristic);
+}
+
+/** A status mark: an icon, coloured by its class, then text. */
+export interface CheckMark {
+  text: string;
+  icon: string;
+  cssClass: string;
+}
+
+/** The mark of a Requested Roll its Participant can't make as asked: "Untrained, rolls Int", or why it can't. */
+export function describeCheck({ untrained, cannot }: RollCheck): CheckMark | undefined {
+  if (cannot) {
+    const reason = game.i18n.localize(`ask-for-rolls.cannot.${cannot}`);
+    const text = game.i18n.format("ask-for-rolls.check.cannot", { reason });
+    return { text, icon: "fa-solid fa-ban", cssClass: "check-cannot" };
+  }
+  if (!untrained) return undefined;
+  const characteristic = game.wfrp4e.config.characteristicsAbbrev[untrained] ?? untrained;
+  const text = game.i18n.format("ask-for-rolls.check.untrained", { characteristic });
+  return { text, icon: "fa-solid fa-triangle-exclamation", cssClass: "check-untrained" };
 }
