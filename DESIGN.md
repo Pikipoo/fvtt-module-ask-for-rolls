@@ -106,7 +106,7 @@ The module defines no colours of its own. The values below are Foundry 14.371's 
 
 **Requested Roll.** A fieldset holding a two-column grid of stacked form groups (for example, characteristic and difficulty side by side) with 0.5rem gaps.
 
-**Card.** A vertical flex column with 0.5rem gaps: header, rows, summary. Each row is a two-by-two grid: the name and status on top, the outcome and Prompt button below, with gaps of 0.25rem vertically and 0.5rem horizontally. The summary is a wrapping flex row with the overall status on the left and the tally on the right.
+**Card.** A vertical flex column with 0.5rem gaps: header, rows, summary, then the GM's Cancel button aligned to the end. Each row is a two-column grid: the name and status on top, then one line per Requested Roll (its label and outcome, then its Prompt button), then, for a GM, the Excuse button aligned to the end. Gaps are 0.25rem vertically and 0.5rem horizontally. The summary is a wrapping flex row with the overall status on the left and the tally on the right.
 
 **Spacing rhythm.** Three steps only: `xs` 0.25rem inside rows, `sm` 0.5rem between siblings, `md` 1rem between composer panes. Nothing else.
 
@@ -137,7 +137,7 @@ Foundry's `form-group stacked`: the label above a native `select` or `input`. A 
 The portrait, then the name and owner line, then Remove. Owner text is Secondary Text at 0.75rem. Ticket 05 adds a status line under the owner line: can roll, untrained but allowed, cannot roll (with the reason) or "Starts Excused". It will be a Status Mark that updates live as the rolls change.
 
 ### Card Row (signature)
-Each row of the ledger holds the bold name, a status mark (hourglass for Pending, check for Done, user-slash for Excused), an outcome mark (circle-check for success, circle-xmark for failure, each with its label) and, in one actions cell, the Prompt button for the Participant's owners and the GM's Excuse. The summary repeats the overall status (hourglass for Open, circle-check for Complete, ban for Cancelled) with the tally beside it.
+Each row of the ledger holds the bold name, a status mark (hourglass for Pending, check for Done, user-slash for Excused), an outcome mark per Requested Roll (circle-check for success, circle-xmark for failure, each with its label), each Requested Roll's Prompt button for the Participant's owners, and the GM's Excuse button closing the row. The summary repeats the overall status (hourglass for Open, circle-check for Complete, ban for Cancelled) with the tally beside it.
 
 ### Status Mark
 A Font Awesome solid icon (`inert`) followed by localized text, in one span classed `status-<state>` or `outcome-<result>`. The icon takes Level Success Green, Level Warning Amber or Level Error Red, and the text stays in the theme colour. Excused alone keeps the text colour on its icon, since it is neither success nor failure.

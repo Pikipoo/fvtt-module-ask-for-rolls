@@ -22,10 +22,14 @@ export interface Response {
   message: string;
 }
 
+/** Whether each Participant makes any one of the Requested Rolls, or all of them. */
+export type CompletionRule = "any" | "all";
+
 /** The state a card stores in its flags. It never holds Outcomes (ADR-0001). */
 export interface RollRequest {
   participants: Participant[];
   rolls: RequestedRoll[];
+  completion: CompletionRule;
   note: string;
   responses: Response[];
   /** Set once a GM cancels the Roll Request: Cancelled is final. */
@@ -51,13 +55,22 @@ export interface Outcome {
 /** Outcomes read from the roll messages, by message id. */
 export type Outcomes = Readonly<Record<string, Outcome>>;
 
+/** One Requested Roll on a Participant's row. */
+export interface RollView {
+  roll: RequestedRoll;
+  outcome?: Outcome;
+  /** Present only for a Responder. */
+  prompt?: { enabled: boolean };
+}
+
 export interface RowView {
   uuid: string;
   name: string;
   status: "pending" | "done" | "excused";
-  outcome?: Outcome;
-  /** Present only for a Responder. */
-  prompt?: { roll: string; enabled: boolean };
+  /** Under *all*, while Pending: how many of the Requested Rolls it has made. */
+  progress?: { answered: number; total: number };
+  /** One per Requested Roll, in the card's order. */
+  rolls: RollView[];
   canExcuse: boolean;
 }
 
@@ -116,26 +129,39 @@ function requestStatus(state: RollRequest): RollRequestView["status"] {
 
 function rowView(state: RollRequest, participant: Participant, viewer: Viewer, outcomes: Outcomes): RowView {
   const { uuid, name } = participant;
-  const [roll] = state.rolls;
-  const response = responseOf(state, uuid);
+  const answers = answersOf(state, uuid);
   const status = participantStatus(state, participant);
   const awaited = status === "pending" && !state.cancelled;
-  const row: RowView = { uuid, name, status, canExcuse: viewer.isGM && awaited };
-  const outcome = response && outcomes[response.message];
-  if (outcome) row.outcome = outcome;
-  if (roll && (viewer.isGM || viewer.owned.includes(uuid))) {
-    row.prompt = { roll: roll.id, enabled: awaited };
+  const responder = viewer.isGM || viewer.owned.includes(uuid);
+  const rolls = answers.map(({ roll, response }) => {
+    const entry: RollView = { roll };
+    const outcome = response && outcomes[response.message];
+    if (outcome) entry.outcome = outcome;
+    if (responder) entry.prompt = { enabled: awaited && !response };
+    return entry;
+  });
+  const row: RowView = { uuid, name, status, rolls, canExcuse: viewer.isGM && awaited };
+  if (state.completion === "all" && answers.length > 1 && status === "pending") {
+    row.progress = { answered: countAnswered(answers), total: answers.length };
   }
   return row;
 }
 
 function participantStatus(state: RollRequest, participant: Participant): RowView["status"] {
   if (participant.excused) return "excused";
-  return responseOf(state, participant.uuid) ? "done" : "pending";
+  const answered = countAnswered(answersOf(state, participant.uuid));
+  const done = state.completion === "any" ? answered > 0 : answered === state.rolls.length;
+  return done ? "done" : "pending";
 }
 
-function responseOf(state: RollRequest, uuid: string): Response | undefined {
-  // shortcut: one Requested Roll per Roll Request, until ticket 04 adds any/all.
-  const [roll] = state.rolls;
-  return state.responses.find((r) => r.participant === uuid && r.roll === roll?.id);
+/** Each Requested Roll, with the Participant's Response to it if there is one. */
+function answersOf(state: RollRequest, uuid: string) {
+  return state.rolls.map((roll) => ({
+    roll,
+    response: state.responses.find((r) => r.participant === uuid && r.roll === roll.id),
+  }));
+}
+
+function countAnswered(answers: { response?: Response }[]): number {
+  return answers.filter((answer) => answer.response).length;
 }
