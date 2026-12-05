@@ -15,7 +15,7 @@ The GM asks for one or more characteristic, skill or weapon Tests or Dice Rolls,
 3. Pick a **Characteristic Test**, a **Skill Test**, a **Weapon Test** or a **Dice Roll**. For a Test, pick the characteristic, the skill or the weapon, the difficulty, and the Test dialog's other settings: **Modifier**, **SL bonus** and **Success bonus** under the 4e Test Rules, or **SL**, **Advantage** and **Disadvantage** under 5e. For a Dice Roll, type its **Formula**, such as `1d10`, and a **Label** if you like, such as Initiative. To ask for more than one roll, press **Add Requested Roll**, then choose whether each Participant rolls **One of them** or **All of them**.
 4. Tick **Players may change settings** to let the rollers change those settings, or **Skip dialog** to roll at once with yours. Tick **Allow untrained** to let a Participant roll an advanced skill it lacks.
 5. Choose the **Outcome Visibility**: who may see the Outcomes. It is Public by default.
-6. Add a note if you like, and press **Send**.
+6. Add a note if you like, and press **Send**, or **Save as Draft** to send it later.
 
 The skill list holds the Participants' skills, specialisations such as Lore (Reikland) included, and every skill in the compendiums and the world's items. You can't type a skill of your own, since the system can only roll a skill it finds. With the list focused, type a skill's first letters to jump to it.
 
@@ -69,6 +69,14 @@ As GM, you also see buttons that players never see:
 - **Cancel Roll Request**, at the bottom of the card, ends the Roll Request after you confirm. The card shows Cancelled, keeps the Outcomes already in, and disables every button. A roll made after that, such as from a Test dialog that was already open, still posts its roll card but is not recorded on the Roll Request.
 
 To see every Open Roll Request at once, press **Manage Roll Requests** in the token controls, next to **Ask for Rolls**. The **Roll Requests** window shows each one as its card, with the same buttons, followed by how many Participants are Done, such as "1 of 2 Done", and **Show in chat**, which opens the chat log at that card. The list follows each roll and change as it happens, and survives a reload since it is read from the cards. A Roll Request leaves it once Complete or Cancelled, and comes back if a Reset reopens it. You can bind a key to the window in **Configure Controls**; it has none by default. Since Tab can't reach the token controls from the canvas, the key is the way in from the keyboard: it opens the window, or puts the focus back where it was in it, such as after you save an edit.
+
+To prepare a Roll Request for later, such as before the session, press **Save as Draft** in the composer instead of **Send**. The Draft waits under **Drafts** in the **Roll Requests** window. Each GM sees only their own Drafts there, and they are kept across reloads and browsers.
+
+- **Open** fills a composer with the Draft. Change it, then press **Save as Draft** again to update it, or **Send**.
+- **Send**, in the window, sends the Draft as it is.
+- **Delete** removes it after you confirm.
+
+A sent Draft becomes a normal Roll Request and leaves the list. Opening or sending a Draft checks its Participants again: one whose actor was deleted leaves it. A Draft left without Participants can't be sent until you open it and add some. Like whispers, Drafts are hidden in Foundry's interface only: Foundry sends each GM's Drafts to every connected client.
 
 When a Roll Request asks one of your characters to roll, a notification names the character and the Tests, and a sound plays. To turn the sound off, untick **Sound on new Prompt** in **Configure Settings**, under **Ask for Rolls**. Each player sets it for their own browser. If you connect while a Roll Request still waits on one of your characters, one notification lists them, without a sound. As GM, you are notified when a Roll Request becomes Complete.
 
