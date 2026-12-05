@@ -10,6 +10,7 @@
   }
 
   // Status reads as icon and text; only the icon carries the colour, so text keeps its theme contrast.
+  // An Excused icon has none: the GM stopped waiting, which is neither success nor failure.
   .status-done i,
   .status-complete i,
   .outcome-success i {
@@ -21,7 +22,8 @@
     color: var(--color-level-warning);
   }
 
-  .outcome-failure i {
+  .outcome-failure i,
+  .status-cancelled i {
     color: var(--color-level-error);
   }
 }
@@ -113,6 +115,18 @@
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 0.5rem;
+
+    // Its Remove button, shown once there are several Requested Rolls.
+    &:has(> [data-action="removeRoll"]) {
+      grid-template-columns: 1fr 1fr auto;
+      align-items: end;
+    }
+  }
+
+  .completion-rule {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
   }
 
   @container (width < 600px) {
@@ -139,30 +153,31 @@
   .card-row {
     display: grid;
     grid-template-columns: 1fr auto;
-    grid-template-areas:
-      "name status"
-      "outcome prompt";
     gap: 0.25rem 0.5rem;
     align-items: center;
     padding-block: 0.25rem;
   }
 
   .card-name {
-    grid-area: name;
     font-weight: bold;
     overflow-wrap: anywhere;
   }
 
-  .card-row > .status {
-    grid-area: status;
+  // One line per Requested Roll under the name and status: its label and Outcome, then its Prompt.
+  .card-roll {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0.5rem;
+    align-items: center;
   }
 
-  .outcome {
-    grid-area: outcome;
+  .card-result {
+    display: flex;
+    flex-direction: column;
   }
 
-  .prompt {
-    grid-area: prompt;
+  .chat-button {
     inline-size: auto;
     margin: 0;
 
@@ -170,6 +185,16 @@
     &:disabled {
       opacity: 0.5;
     }
+  }
+
+  // Excuse acts on the whole Participant, so it closes the row; Cancel acts on the whole card.
+  .excuse {
+    grid-column: 1 / -1;
+    justify-self: end;
+  }
+
+  .cancel {
+    align-self: end;
   }
 
   .card-summary {

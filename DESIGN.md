@@ -70,7 +70,7 @@ The module defines no colours of its own. The values below are Foundry 14.371's 
 ### Tertiary (status levels)
 - **Level Success Green** (`level-success`, `--color-level-success`): the icon of a Done row, a Complete request, and a successful outcome.
 - **Level Warning Amber** (`level-warning`, `--color-level-warning`): the icon of a Pending row and an Open request.
-- **Level Error Red** (`level-error`, `--color-level-error`): the icon of a failed outcome.
+- **Level Error Red** (`level-error`, `--color-level-error`): the icon of a failed outcome and a Cancelled request.
 
 ### Neutral
 - **Secondary Text** (`text-secondary-light` in the light theme, `text-secondary-dark` in the dark one; Foundry `--color-text-secondary`): the owner line under each Participant's name. Everything else inherits Foundry's or `wfrp4e`'s primary text colour.
@@ -106,7 +106,7 @@ The module defines no colours of its own. The values below are Foundry 14.371's 
 
 **Requested Roll.** A fieldset holding a two-column grid of stacked form groups (for example, characteristic and difficulty side by side) with 0.5rem gaps.
 
-**Card.** A vertical flex column with 0.5rem gaps: header, rows, summary. Each row is a two-by-two grid: the name and status on top, the outcome and Prompt button below, with gaps of 0.25rem vertically and 0.5rem horizontally. The summary is a wrapping flex row with the overall status on the left and the tally on the right.
+**Card.** A vertical flex column with 0.5rem gaps: header, rows, summary, then the GM's Cancel button aligned to the end. Each row is a two-column grid: the name and status on top, then one line per Requested Roll (its label and outcome, then its Prompt button), then, for a GM, the Excuse button aligned to the end. Gaps are 0.25rem vertically and 0.5rem horizontally. The summary is a wrapping flex row with the overall status on the left and the tally on the right.
 
 **Spacing rhythm.** Three steps only: `xs` 0.25rem inside rows, `sm` 0.5rem between siblings, `md` 1rem between composer panes. Nothing else.
 
@@ -128,6 +128,7 @@ Native, unchanged.
 - **Add actions:** plain Foundry buttons with a plus icon, wrapping to fill the row under the Participant list.
 - **Remove:** a Foundry icon button (`fa-xmark`) whose `aria-label` names the actor and which shows a tooltip.
 - **Prompt (card):** `wfrp4e`'s `chat-button` with a d10 icon, auto width, and an `aria-label` that names the Test and the Participant. When disabled it drops to 0.5 opacity. The module adds that rule for the light theme only, because `wfrp4e` dims disabled chat buttons only outside it.
+- **Excuse and Cancel (card, GMs only):** the same `chat-button`. Excuse sits beside the Prompt on each Pending row, with a user-slash icon and an `aria-label` naming the Participant. "Cancel Roll Request" (ban icon) sits under the summary, aligned to the end, and asks for confirmation in Foundry's Yes/No dialog because Cancelled is final. Both show only while they can act, so they are never drawn disabled.
 
 ### Inputs / Fields
 Foundry's `form-group stacked`: the label above a native `select` or `input`. A Requested Roll is a `fieldset` whose `legend` numbers it. Enter in a text field never submits the composer.
@@ -136,10 +137,10 @@ Foundry's `form-group stacked`: the label above a native `select` or `input`. A 
 The portrait, then the name and owner line, then Remove. Owner text is Secondary Text at 0.75rem. Ticket 05 adds a status line under the owner line: can roll, untrained but allowed, cannot roll (with the reason) or "Starts Excused". It will be a Status Mark that updates live as the rolls change.
 
 ### Card Row (signature)
-Each row of the ledger holds the bold name, a status mark (hourglass for Pending, check for Done), an outcome mark (circle-check for success, circle-xmark for failure, each with its label) and the Prompt button for the Participant's owners. The summary repeats the overall status (hourglass for Open, circle-check for Complete) with the tally beside it.
+Each row of the ledger holds the bold name, a status mark (hourglass for Pending, check for Done, user-slash for Excused), an outcome mark per Requested Roll (circle-check for success, circle-xmark for failure, each with its label), each Requested Roll's Prompt button for the Participant's owners, and the GM's Excuse button closing the row. The summary repeats the overall status (hourglass for Open, circle-check for Complete, ban for Cancelled) with the tally beside it.
 
 ### Status Mark
-A Font Awesome solid icon (`inert`) followed by localized text, in one span classed `status-<state>` or `outcome-<result>`. The icon takes Level Success Green, Level Warning Amber or Level Error Red, and the text stays in the theme colour.
+A Font Awesome solid icon (`inert`) followed by localized text, in one span classed `status-<state>` or `outcome-<result>`. The icon takes Level Success Green, Level Warning Amber or Level Error Red, and the text stays in the theme colour. Excused alone keeps the text colour on its icon, since it is neither success nor failure.
 
 ## Do's and Don'ts
 
