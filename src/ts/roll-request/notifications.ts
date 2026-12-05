@@ -1,6 +1,6 @@
 import { moduleId } from "../constants";
 import { currentViewer, describeRolls } from "./card";
-import { notices, type RollRequest } from "./rules";
+import { notices, type Refusal, type RollRequest } from "./rules";
 
 // Every client reacts to card creation and updates, so notifications need no socket channel of their own.
 
@@ -36,6 +36,17 @@ export function notifyWaiting(): void {
     return request ? notices(request, currentViewer(request)).prompts : [];
   });
   if (names.length) ui.notifications.info("ask-for-rolls.notify.waiting", { format: { names: listNames(names) } });
+}
+
+/** What the active GM tells the Responder of a roll it did not record: the Participant's name, and why. */
+export interface NotRecorded {
+  name: string;
+  reason: Refusal;
+}
+
+/** Sent by the active GM's client, the one that records, to the author of the roll message. */
+export function notifyNotRecorded({ name, reason }: NotRecorded, { user }: CONFIG.QueryContext): void {
+  if (user.isGM) ui.notifications.warn(`ask-for-rolls.notify.notRecorded.${reason}`, { format: { name } });
 }
 
 function notify(request: RollRequest, previous?: RollRequest): void {

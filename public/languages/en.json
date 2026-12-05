@@ -60,6 +60,8 @@
   "ask-for-rolls.card.pending": "Pending",
   "ask-for-rolls.card.done": "Done",
   "ask-for-rolls.card.excused": "Excused",
+  "ask-for-rolls.card.lost.actorDeleted": "Excused, actor deleted",
+  "ask-for-rolls.card.lost.ownerLost": "Excused, no owner left",
   "ask-for-rolls.card.open": "Open",
   "ask-for-rolls.card.complete": "Complete",
   "ask-for-rolls.card.cancelled": "Cancelled",
@@ -86,5 +88,7 @@
 
   "ask-for-rolls.notify.prompt": "New Roll Request for {names}: {test}.",
   "ask-for-rolls.notify.waiting": "Waiting for your roll in the chat log: {names}.",
-  "ask-for-rolls.notify.complete": "Roll Request complete: {test}."
+  "ask-for-rolls.notify.complete": "Roll Request complete: {test}.",
+  "ask-for-rolls.notify.notRecorded.answered": "Your roll for {name} was not recorded: another roll answered first.",
+  "ask-for-rolls.notify.notRecorded.closed": "Your roll for {name} was not recorded: the Roll Request no longer waits for it."
 }

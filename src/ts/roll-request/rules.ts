@@ -9,7 +9,11 @@ export interface Participant {
   npc: boolean;
   /** Set once the GM no longer waits for this Participant. */
   excused?: boolean;
+  /** Why it was Excused, when no GM chose to: its actor is deleted, or no player owns it any more. */
+  lost?: LostReason;
 }
+
+export type LostReason = "actorDeleted" | "ownerLost";
 
 export interface RequestedRoll {
   id: string;
@@ -72,6 +76,8 @@ export interface RollRequest {
   note: string;
   visibility: OutcomeVisibility;
   responses: Response[];
+  /** Every roll message the card has taken, recorded or not, so that catching up takes each once. */
+  handled?: string[];
   /** Set once a GM cancels the Roll Request: Cancelled is final. */
   cancelled?: boolean;
   /** "Players may change settings": the Responder may change the difficulty and the GM's other settings. */
@@ -81,7 +87,7 @@ export interface RollRequest {
 }
 
 /** A GM's edit of an Open Roll Request: the Participants to add and remove, and the rest as the composer has it. */
-export type RollRequestEdit = Omit<RollRequest, "participants" | "responses" | "cancelled"> & {
+export type RollRequestEdit = Omit<RollRequest, "participants" | "responses" | "handled" | "cancelled"> & {
   added: Participant[];
   /** Uuids of the Participants to remove. */
   removed: string[];
@@ -92,9 +98,15 @@ export type RollRequestEvent =
   /** A system reroll posts a new roll message; `previous` is the one it rerolled. */
   | { type: "responseRerolled"; response: Omit<Response, "visibility">; previous: string }
   | { type: "responseReset"; participant: string; roll: string }
-  | { type: "participantExcused"; participant: string }
+  | { type: "participantExcused"; participant: string; lost?: LostReason }
   | { type: "rollRequestCancelled" }
   | { type: "rollRequestEdited"; edit: RollRequestEdit };
+
+/** An event that brings a roll message to the card. */
+export type ResponseEvent = Extract<RollRequestEvent, { response: unknown }>;
+
+/** Why a roll is not recorded: another roll answered first, or the Roll Request no longer waits for it. */
+export type Refusal = "answered" | "closed";
 
 export interface Viewer {
   isGM: boolean;
@@ -133,6 +145,8 @@ export interface RowView {
   /** One per Requested Roll, in the card's order. */
   rolls: RollView[];
   canExcuse: boolean;
+  /** Why it was Excused, when no GM chose to. */
+  lost?: LostReason;
 }
 
 export interface RollRequestView {
@@ -197,16 +211,16 @@ export function skillList({ participants, compendiums, chosen = [] }: SkillSourc
 }
 
 export function apply(state: RollRequest, event: RollRequestEvent): RollRequest {
-  if (state.cancelled) return state;
+  // A Cancelled card still takes roll messages, so that each late roll's Responder is told once.
+  if (state.cancelled && !("response" in event)) return state;
   switch (event.type) {
     case "responseRecorded":
-      return record(state, event.response);
     case "responseRerolled":
-      return reroll(state, event.response, event.previous);
+      return take(state, event);
     case "responseReset":
       return reset(state, event.participant, event.roll);
     case "participantExcused":
-      return excuse(state, event.participant);
+      return excuse(state, event.participant, event.lost);
     case "rollRequestCancelled":
       return requestStatus(state) === "open" ? { ...state, cancelled: true } : state;
     case "rollRequestEdited":
@@ -238,27 +252,50 @@ function edit(state: RollRequest, change: RollRequestEdit): RollRequest {
   };
 }
 
-function record(state: RollRequest, response: Omit<Response, "visibility">): RollRequest {
-  const recordable =
-    state.participants.some((p) => p.uuid === response.participant && !p.excused) &&
-    state.rolls.some((r) => r.id === response.roll);
-  if (!recordable) return state;
-  return { ...state, responses: [...state.responses, { ...response, visibility: state.visibility }] };
+/**
+ * Why a roll message is not recorded as a Response, or undefined when it is, or when the card took it before. The
+ * first Response wins: a Participant takes one Response per Requested Roll, and none once it is Done. A system reroll
+ * replaces the Response it rerolls.
+ */
+export function refusal(state: RollRequest, event: ResponseEvent): Refusal | undefined {
+  const { participant: uuid, roll, message } = event.response;
+  if (taken(state, message)) return undefined;
+  const participant = state.participants.find((p) => p.uuid === uuid);
+  if (state.cancelled || !participant || !state.rolls.some((r) => r.id === roll)) return "closed";
+  if (rerolledResponse(state, event)) return undefined;
+  const status = participantStatus(state, participant);
+  if (status === "excused") return "closed";
+  const answered = state.responses.some((r) => r.participant === uuid && r.roll === roll);
+  return status === "done" || answered ? "answered" : undefined;
 }
 
 /**
- * A reroll of a Response's roll message replaces that message. The system rerolls in the Test's own roll mode, so the
- * Response keeps the Outcome Visibility it was made under. A reroll of any other roll is a new roll.
+ * Takes a roll message once, and records it as a Response unless it is refused. A reroll of a Response's roll message
+ * replaces that message. The system rerolls in the Test's own roll mode, so the Response keeps the Outcome Visibility
+ * it was made under.
  */
-function reroll(state: RollRequest, response: Omit<Response, "visibility">, previous: string): RollRequest {
-  const rerolled = state.responses.find(
-    (r) => r.participant === response.participant && r.roll === response.roll && r.message === previous,
-  );
-  if (!rerolled) return record(state, response);
-  const responses = state.responses.map((r) =>
-    r === rerolled ? { ...r, message: response.message, rerolled: true } : r,
-  );
-  return { ...state, responses };
+function take(state: RollRequest, event: ResponseEvent): RollRequest {
+  const { response } = event;
+  if (taken(state, response.message)) return state;
+  const handled = [...(state.handled ?? []), response.message];
+  if (refusal(state, event)) return { ...state, handled };
+  const rerolled = rerolledResponse(state, event);
+  const responses = rerolled
+    ? state.responses.map((r) => (r === rerolled ? { ...r, message: response.message, rerolled: true } : r))
+    : [...state.responses, { ...response, visibility: state.visibility }];
+  return { ...state, handled, responses };
+}
+
+/** Whether the card has taken a roll message. Cards sent before `handled` hold only their Responses' messages. */
+function taken(state: RollRequest, message: string): boolean {
+  return !!state.handled?.includes(message) || state.responses.some((r) => r.message === message);
+}
+
+/** The Response whose roll message a system reroll replaces. A reroll of any other roll is a new roll. */
+function rerolledResponse(state: RollRequest, event: ResponseEvent): Response | undefined {
+  if (event.type !== "responseRerolled") return undefined;
+  const { participant, roll } = event.response;
+  return state.responses.find((r) => r.participant === participant && r.roll === roll && r.message === event.previous);
 }
 
 /** Clears a Participant's Response to a Requested Roll, so that it can make that roll again. */
@@ -268,10 +305,20 @@ function reset(state: RollRequest, participant: string, roll: string): RollReque
   return responses.length === state.responses.length ? state : { ...state, responses };
 }
 
-function excuse(state: RollRequest, uuid: string): RollRequest {
+/**
+ * Why a Participant is lost, if it is, given its actor, or null once the actor is deleted. An NPC, which no player
+ * owned when the GM sent the Roll Request, has no owner to lose.
+ */
+export function lostReason(participant: Participant, actor: { playerOwned: boolean } | null): LostReason | undefined {
+  if (!actor) return "actorDeleted";
+  return participant.npc || actor.playerOwned ? undefined : "ownerLost";
+}
+
+function excuse(state: RollRequest, uuid: string, lost?: LostReason): RollRequest {
   const participant = state.participants.find((p) => p.uuid === uuid);
   if (!participant || participantStatus(state, participant) !== "pending") return state;
-  return { ...state, participants: state.participants.map((p) => (p === participant ? { ...p, excused: true } : p)) };
+  const excused = { ...participant, excused: true, ...(lost && { lost }) };
+  return { ...state, participants: state.participants.map((p) => (p === participant ? excused : p)) };
 }
 
 export function view(state: RollRequest, viewer: Viewer, outcomes: Outcomes): RollRequestView {
@@ -350,6 +397,7 @@ function rowView(state: RollRequest, participant: Participant, viewer: Viewer, o
     return entry;
   });
   const row: RowView = { uuid, name, status, rolls, canExcuse: viewer.isGM && awaited };
+  if (participant.lost) row.lost = participant.lost;
   if (state.completion === "all" && answers.length > 1 && status === "pending") {
     row.progress = { answered: countAnswered(answers), total: answers.length };
   }

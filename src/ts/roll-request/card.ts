@@ -5,6 +5,7 @@ import { updateCard } from "./recorder";
 import { readMark, readOutcome } from "./roll-message";
 import {
   view,
+  type LostReason,
   type Outcome,
   type Outcomes,
   type RequestedRoll,
@@ -114,7 +115,7 @@ function cardContext(request: RollRequest) {
     note: request.note,
     rows: shown.rows.map((row) => ({
       ...row,
-      ...displayStatus(row.status, row.progress),
+      ...displayStatus(row.status, row.progress, row.lost),
       rolls: row.rolls.map((entry) => {
         const test = describeRoll(entry.roll);
         return {
@@ -135,8 +136,9 @@ function cardContext(request: RollRequest) {
   };
 }
 
-function displayStatus(status: keyof typeof statusDisplay, progress?: RowView["progress"]) {
+function displayStatus(status: keyof typeof statusDisplay, progress?: RowView["progress"], lost?: LostReason) {
   const { icon, label } = statusDisplay[status];
+  if (lost) return { statusIcon: icon, statusLabel: game.i18n.localize(`ask-for-rolls.card.lost.${lost}`) };
   const statusLabel = game.i18n.localize(label);
   if (!progress) return { statusIcon: icon, statusLabel };
   const withProgress = game.i18n.format("ask-for-rolls.card.progress", { status: statusLabel, ...progress });

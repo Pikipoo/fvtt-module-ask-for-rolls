@@ -1,4 +1,6 @@
 import type { RollDialog } from "./roll-request/dialog-lock";
+import type { NotRecorded } from "./roll-request/notifications";
+import type { CardUpdate } from "./roll-request/recorder";
 import type { RollRequest } from "./roll-request/rules";
 
 declare module "fvtt-types/configuration" {
@@ -26,6 +28,14 @@ declare module "fvtt-types/configuration" {
 }
 
 declare global {
+  namespace CONFIG {
+    /** Foundry 14.371 `User#query` (client/documents/user.mjs:289) runs these on the queried user's client. */
+    interface Queries {
+      "ask-for-rolls.updateCard": (update: CardUpdate, context: CONFIG.QueryContext) => void;
+      "ask-for-rolls.notRecorded": (notice: NotRecorded, context: CONFIG.QueryContext) => void;
+    }
+  }
+
   /** `warhammer-lib`, the base library of `wfrp4e`. */
   const warhammer: {
     utility: {
