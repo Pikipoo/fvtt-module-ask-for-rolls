@@ -240,8 +240,13 @@ export type ResponseEvent = Extract<RollRequestEvent, { response: unknown }>;
 /** Why a roll is not recorded: another roll answered first, or the Roll Request no longer waits for it. */
 export type Refusal = "answered" | "closed";
 
-/** Who views a card: a GM, who sees every Outcome, or a player with the Participants they own, by uuid. */
-export type Viewer = { isGM: true } | { isGM: false; user: string; owned: readonly string[] };
+/**
+ * Who views a card: a GM, who sees every Outcome and which Participants none of whose player owners is connected, or a
+ * player with the Participants they own, by uuid.
+ */
+export type Viewer =
+  | { isGM: true; offline?: readonly string[] }
+  | { isGM: false; user: string; owned: readonly string[] };
 
 /** What a Response came to: success or failure for a Test, a total for a Dice Roll. */
 export type Outcome = { succeeded: boolean; label: string } | DiceOutcome;
@@ -686,49 +691,63 @@ export function rollsForNpcs(state: RollRequest): { participant: string; roll: R
   return state.participants
     .filter((p) => p.npc)
     .flatMap((p) => {
-      const open = rowView(state, p, { isGM: true }, {}, []).rolls.filter((entry) => entry.prompt?.enabled);
+      const viewing: Viewing = { state, viewer: { isGM: true }, outcomes: {} };
+      const open = rowView(viewing, p).rolls.filter((entry) => entry.prompt?.enabled);
       return (state.completion === "any" ? open.slice(0, 1) : open).map(({ roll }) => ({ participant: p.uuid, roll }));
     });
 }
 
-/**
- * What a viewer sees of a card, given the Outcomes read from its roll messages and the Participants none of whose
- * player owners is connected.
- */
-export function view(
-  state: RollRequest,
-  viewer: Viewer,
-  outcomes: Outcomes,
-  offline: readonly string[] = [],
-): RollRequestView {
-  const rows = state.participants
-    .filter((p) => seesRow(viewer, p))
-    .map((p) => rowView(state, p, viewer, outcomes, offline));
+/** What a viewer sees of a card, given the Outcomes read from its roll messages. */
+export function view(state: RollRequest, viewer: Viewer, outcomes: Outcomes): RollRequestView {
+  const viewing = { state, viewer, outcomes };
+  const rows = state.participants.filter((p) => seesRow(viewer, p)).map((p) => rowView(viewing, p));
   const shown = rows.map((row) => row.uuid);
   const seen = state.responses.filter((r) => shown.includes(r.participant) && seesOutcome(state, viewer, r));
-  // A Dice Roll comes to a total, with no success or failure, so the tally counts the Tests alone.
-  const tests = seen.filter((r) => !isDiceRoll(state, r.roll)).map((r) => outcomes[r.message]);
-  // Counts every Participant, including those whose row the viewer does not see.
-  const status = requestStatus(state);
-  // A card without NPCs would never have a roll for it to make.
-  const forNpcs = viewer.isGM && state.participants.some((p) => p.npc);
   return {
     rows,
-    tally: {
-      succeeded: tests.filter((o) => o && "succeeded" in o && o.succeeded).length,
-      responded: tests.length,
-    },
+    tally: tallyOf(state, seen, outcomes),
     totals: state.rolls
       .map((roll) => ({ roll, outcomes: totalsOf(roll, seen, outcomes) }))
       .filter((entry) => entry.outcomes.length),
     progress: { done: rows.filter((row) => row.status === "done").length, total: rows.length },
+    ...controls(state, viewer, rows),
+  };
+}
+
+/** A viewer looking at a card, with the Outcomes read from its roll messages. */
+interface Viewing {
+  state: RollRequest;
+  viewer: Viewer;
+  outcomes: Outcomes;
+}
+
+/** How the Tests went, among the Responses seen. A Dice Roll comes to a total, with no success or failure. */
+function tallyOf(state: RollRequest, seen: readonly Response[], outcomes: Outcomes): RollRequestView["tally"] {
+  const tests = seen.filter((r) => !isDiceRoll(state, r.roll)).map((r) => outcomes[r.message]);
+  return { succeeded: tests.filter((o) => o && "succeeded" in o && o.succeeded).length, responded: tests.length };
+}
+
+/**
+ * The card's status, which counts every Participant, including those whose row the viewer does not see, and the GM's
+ * controls.
+ */
+function controls(
+  state: RollRequest,
+  viewer: Viewer,
+  rows: readonly RowView[],
+): Omit<RollRequestView, "rows" | "tally" | "totals" | "progress"> {
+  const status = requestStatus(state);
+  const open = viewer.isGM && status === "open";
+  // A card without NPCs would never have a roll for it to make.
+  const forNpcs = viewer.isGM && state.participants.some((p) => p.npc);
+  return {
     status,
-    canCancel: viewer.isGM && status === "open",
-    canEdit: viewer.isGM && status === "open",
+    canCancel: open,
+    canEdit: open,
     // Duplicate re-asks in a new Roll Request, so it suits a finished one too.
     canDuplicate: viewer.isGM,
     canRemindAll: rows.some((row) => row.canRemind),
-    canReveal: viewer.isGM && status === "open" && hidesSealed(state),
+    canReveal: open && hidesSealed(state),
     ...(forNpcs && { rollForNpcs: { enabled: rollsForNpcs(state).length > 0 } }),
   };
 }
@@ -775,45 +794,56 @@ function requestStatus(state: RollRequest): RollRequestView["status"] {
   return state.participants.every((p) => participantStatus(state, p) !== "pending") ? "complete" : "open";
 }
 
-function rowView(
-  state: RollRequest,
-  participant: Participant,
-  viewer: Viewer,
-  outcomes: Outcomes,
-  offline: readonly string[],
-): RowView {
-  const { uuid, name } = participant;
-  const answers = answersOf(state, uuid);
+function rowView(viewing: Viewing, participant: Participant): RowView {
+  const { state, viewer } = viewing;
   const status = participantStatus(state, participant);
-  const awaited = status === "pending" && !state.cancelled;
-  // A Reset reopens a Complete Roll Request, but an Excused Participant is no longer awaited.
-  const resettable = viewer.isGM && status !== "excused" && !state.cancelled;
-  const responder = viewer.isGM || viewer.owned.includes(uuid);
-  const rolls = answers.map(({ roll, response }) => {
-    const entry: RollView = { roll, ...rollCheck(state, participant, roll) };
-    const seen = response && seesOutcome(state, viewer, response);
-    const outcome = response && outcomes[response.message];
-    if (outcome && seen) entry.outcome = outcome;
-    if (response?.rerolled && seen) entry.rerolled = true;
-    // A Sealed Outcome is shown later, so everyone learns now that it was rolled.
-    if (response && !seen && (responder || response.visibility === "sealed")) entry.rolled = true;
-    if (responder) entry.prompt = { enabled: awaited && !response && !entry.cannot };
-    if (response && resettable) entry.canReset = true;
-    return entry;
-  });
-  // A Cancelled Roll Request no longer waits for anyone, so its record shows who it stopped waiting for.
-  const shownStatus = status === "pending" && state.cancelled ? "cancelled" : status;
-  const row: RowView = { uuid, name, status: shownStatus, rolls, canExcuse: viewer.isGM && awaited, canRemind: false };
-  // A GM waits on the owners of a Pending player Participant, and can remind them while one of them is connected.
-  if (viewer.isGM && remindable(state, participant)) {
-    if (offline.includes(uuid)) row.offline = true;
-    else row.canRemind = true;
-  }
+  const answers = answersOf(state, participant.uuid);
+  const row: RowView = {
+    uuid: participant.uuid,
+    name: participant.name,
+    // A Cancelled Roll Request no longer waits for anyone, so its record shows who it stopped waiting for.
+    status: status === "pending" && state.cancelled ? "cancelled" : status,
+    rolls: answers.map((answer) => rollView(viewing, participant, answer)),
+    canExcuse: viewer.isGM && isAwaited(state, participant),
+    ...reminding(viewing, participant),
+  };
   if (participant.lost) row.lost = participant.lost;
-  if (state.completion === "all" && answers.length > 1 && awaited) {
+  if (state.completion === "all" && answers.length > 1 && isAwaited(state, participant)) {
     row.progress = { answered: countAnswered(answers), total: answers.length };
   }
   return row;
+}
+
+/** One Requested Roll on a Participant's row, as the viewer sees it. */
+function rollView(
+  { state, viewer, outcomes }: Viewing,
+  participant: Participant,
+  { roll, response }: Answer,
+): RollView {
+  const entry: RollView = { roll, ...rollCheck(state, participant, roll) };
+  const responder = viewer.isGM || viewer.owned.includes(participant.uuid);
+  if (responder) entry.prompt = { enabled: isAwaited(state, participant) && !response && !entry.cannot };
+  if (!response) return entry;
+  const seen = seesOutcome(state, viewer, response);
+  const outcome = outcomes[response.message];
+  if (outcome && seen) entry.outcome = outcome;
+  if (response.rerolled && seen) entry.rerolled = true;
+  // A Sealed Outcome is shown later, so everyone learns now that it was rolled.
+  if (!seen && (responder || response.visibility === "sealed")) entry.rolled = true;
+  // A Reset reopens a Complete Roll Request, but an Excused Participant is no longer awaited.
+  if (viewer.isGM && participantStatus(state, participant) !== "excused" && !state.cancelled) entry.canReset = true;
+  return entry;
+}
+
+/** Whether a Participant is still awaited: Pending, on a Roll Request not Cancelled. */
+function isAwaited(state: RollRequest, participant: Participant): boolean {
+  return participantStatus(state, participant) === "pending" && !state.cancelled;
+}
+
+/** A GM waits on the owners of a Pending player Participant, and can remind them while one of them is connected. */
+function reminding({ state, viewer }: Viewing, participant: Participant): Pick<RowView, "canRemind" | "offline"> {
+  if (!viewer.isGM || !remindable(state, participant)) return { canRemind: false };
+  return viewer.offline?.includes(participant.uuid) ? { canRemind: false, offline: true } : { canRemind: true };
 }
 
 /**
@@ -868,13 +898,19 @@ function totalsOf(roll: RequestedRoll, responses: readonly Response[], outcomes:
 }
 
 /** Each Requested Roll, with the Participant's Response to it if there is one. */
-function answersOf(state: RollRequest, uuid: string) {
+/** A Requested Roll, with a Participant's Response to it if there is one. */
+interface Answer {
+  roll: RequestedRoll;
+  response?: Response;
+}
+
+function answersOf(state: RollRequest, uuid: string): Answer[] {
   return state.rolls.map((roll) => ({
     roll,
     response: state.responses.find((r) => r.participant === uuid && r.roll === roll.id),
   }));
 }
 
-function countAnswered(answers: { response?: Response }[]): number {
+function countAnswered(answers: readonly Answer[]): number {
   return answers.filter((answer) => answer.response).length;
 }

@@ -1,0 +1,30 @@
+<div class="card-actions">
+  {{#if rollForNpcs}}
+  <button type="button" class="chat-button roll-npcs" {{#unless rollForNpcs.enabled}}disabled{{/unless}}>
+    <i class="fa-solid fa-dice-d10" inert></i> {{localize "ask-for-rolls.card.rollForNpcs"}}
+  </button>
+  {{/if}}
+  {{#if canRemindAll}}
+  <button type="button" class="chat-button remind-all" aria-label="{{localize 'ask-for-rolls.card.remindAllLabel'}}">
+    <i class="fa-solid fa-bell" inert></i> {{localize "ask-for-rolls.card.remindAll"}}
+  </button>
+  {{/if}}
+  {{#if canEdit}}
+  <button type="button" class="chat-button edit" aria-label="{{localize 'ask-for-rolls.card.editLabel'}}">
+    <i class="fa-solid fa-pen-to-square" inert></i> {{localize "ask-for-rolls.card.edit"}}
+  </button>
+  {{/if}}
+  <button type="button" class="chat-button duplicate" aria-label="{{localize 'ask-for-rolls.card.duplicateLabel'}}">
+    <i class="fa-solid fa-copy" inert></i> {{localize "ask-for-rolls.card.duplicate"}}
+  </button>
+  {{#if canReveal}}
+  <button type="button" class="chat-button reveal">
+    <i class="fa-solid fa-eye" inert></i> {{localize "ask-for-rolls.card.reveal"}}
+  </button>
+  {{/if}}
+  {{#if canCancel}}
+  <button type="button" class="chat-button cancel">
+    <i class="fa-solid fa-ban" inert></i> {{localize "ask-for-rolls.card.cancel"}}
+  </button>
+  {{/if}}
+</div>

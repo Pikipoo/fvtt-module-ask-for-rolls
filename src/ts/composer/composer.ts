@@ -5,7 +5,7 @@ import { askSelect } from "../dialogs";
 import { holdFocus, loopFocus } from "../focus";
 import { notify } from "../read-aloud";
 import { cardRequest, postCard } from "../roll-request/card-message";
-import { describeCheck, rollName, type CheckMark } from "../roll-request/describe";
+import { describeCheck, rollName, type StatusMark } from "../roll-request/describe";
 import { heldItems, snapshot, worldTestRules } from "../roll-request/launcher";
 import { updateCard } from "../roll-request/recorder";
 import {
@@ -155,7 +155,11 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
 
   static override PARTS = {
     // Every change redraws the Participants' marks, so the list keeps its scroll position.
-    participants: { template: `${templates}/composer-participants.hbs`, scrollable: [".participant-list"] },
+    participants: {
+      template: `${templates}/composer-participants.hbs`,
+      templates: [`${templates}/partials/_participant.hbs`, `${templates}/partials/_status-mark.hbs`],
+      scrollable: [".participant-list"],
+    },
     request: {
       template: `${templates}/composer-request.hbs`,
       templates: [`${templates}/partials/_dice-fields.hbs`, `${templates}/partials/_test-fields.hbs`],
@@ -663,13 +667,19 @@ function participantRow(actor: ActorDocument, row?: RowView) {
     img: actor.img,
     owners: owners.join(", ") || game.i18n.localize("ask-for-rolls.composer.noOwner"),
     removeLabel: game.i18n.format("ask-for-rolls.composer.remove", { name: actor.name }),
-    checks: row?.rolls.flatMap((entry) => checkMark(entry) ?? []) ?? [],
-    startsExcused: row?.status === "excused",
+    marks: [...(row?.rolls.flatMap((entry) => checkMark(entry) ?? []) ?? []), ...startsExcused(row)],
   };
 }
 
+/** A Participant that can't make what the Completion Rule asks of it starts Excused. */
+function startsExcused(row?: RowView): StatusMark[] {
+  if (row?.status !== "excused") return [];
+  const text = game.i18n.localize("ask-for-rolls.composer.startsExcused");
+  return [{ text, icon: "fa-solid fa-user-slash", cssClass: "check status-excused" }];
+}
+
 /** The card's mark, named after its Requested Roll: "Lore (Magic): Untrained, rolls Int". */
-function checkMark(entry: RollView): CheckMark | undefined {
+function checkMark(entry: RollView): StatusMark | undefined {
   const mark = describeCheck(entry);
   if (!mark) return undefined;
   return { ...mark, text: game.i18n.format("ask-for-rolls.composer.check", { test: rollName(entry.roll), check: mark.text }) };

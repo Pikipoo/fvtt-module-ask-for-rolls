@@ -1,4 +1,11 @@
-import { isItemTest, type ItemTest, type RequestedRoll, type RollCheck, type RollRequest } from "./rules";
+import {
+  isItemTest,
+  type ItemTest,
+  type RequestedRoll,
+  type RollCheck,
+  type RollRequest,
+  type RollView,
+} from "./rules";
 
 /** Names the Requested Rolls: "A or B" under *any*, "A and B" under *all*. */
 export function describeRolls(request: RollRequest): string {
@@ -37,22 +44,40 @@ function itemTestName({ kind, attack, item }: ItemTest): string {
   return game.i18n.localize(kind === "weapon" ? `ask-for-rolls.attack.${attack}` : `ask-for-rolls.test.${kind}`);
 }
 
-/** A status mark: an icon, coloured by its class, then text. */
-export interface CheckMark {
+/** A status mark: an icon, coloured by its classes, then text. */
+export interface StatusMark {
   text: string;
   icon: string;
   cssClass: string;
 }
 
 /** The mark of a Requested Roll its Participant can't make as asked: "Untrained, rolls Int", or why it can't. */
-export function describeCheck({ untrained, cannot }: RollCheck): CheckMark | undefined {
+export function describeCheck({ untrained, cannot }: RollCheck): StatusMark | undefined {
   if (cannot) {
     const reason = game.i18n.localize(`ask-for-rolls.cannot.${cannot}`);
     const text = game.i18n.format("ask-for-rolls.check.cannot", { reason });
-    return { text, icon: "fa-solid fa-ban", cssClass: "check-cannot" };
+    return { text, icon: "fa-solid fa-ban", cssClass: "check check-cannot" };
   }
   if (!untrained) return undefined;
   const characteristic = game.wfrp4e.config.characteristicsAbbrev[untrained] ?? untrained;
   const text = game.i18n.format("ask-for-rolls.check.untrained", { characteristic });
-  return { text, icon: "fa-solid fa-triangle-exclamation", cssClass: "check-untrained" };
+  return { text, icon: "fa-solid fa-triangle-exclamation", cssClass: "check check-untrained" };
+}
+
+/**
+ * The mark of an Outcome: a Dice Roll's total, which is neither a success nor a failure, a success or a failure; or
+ * "rolled" where the viewer may not see it.
+ */
+export function describeOutcome({ outcome, rolled }: RollView): StatusMark | undefined {
+  if (outcome && "total" in outcome) {
+    const text = game.i18n.format("ask-for-rolls.card.total", { total: outcome.label });
+    return { text, icon: "fa-solid fa-dice-d6", cssClass: "outcome outcome-total" };
+  }
+  if (outcome?.succeeded) {
+    return { text: outcome.label, icon: "fa-solid fa-circle-check", cssClass: "outcome outcome-success" };
+  }
+  if (outcome) return { text: outcome.label, icon: "fa-solid fa-circle-xmark", cssClass: "outcome outcome-failure" };
+  if (!rolled) return undefined;
+  const text = game.i18n.localize("ask-for-rolls.card.rolled");
+  return { text, icon: "fa-solid fa-eye-slash", cssClass: "outcome outcome-hidden" };
 }

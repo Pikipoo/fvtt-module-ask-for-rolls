@@ -6,102 +6,16 @@
 
   <ul class="card-rows">
     {{#each rows}}
-    {{!-- The focus comes to the row once its Participant has nothing left to roll (focus.ts). --}}
-    <li class="card-row" data-participant="{{uuid}}" tabindex="-1">
-      <span class="card-name">{{name}}</span>
-      <span class="status status-{{status}}"><i class="{{statusIcon}}" inert></i> {{statusLabel}}</span>
-      {{#if offline}}
-      <span class="offline">
-        <i class="fa-solid fa-plug-circle-xmark" inert></i> {{localize "ask-for-rolls.card.offline"}}
-      </span>
-      {{/if}}
-      {{#each rolls}}
-      <div class="card-roll">
-        <div class="card-result">
-          {{#if label}}<span class="roll-label">{{label}}</span>{{/if}}
-          {{#if check}}<span class="check {{check.cssClass}}"><i class="{{check.icon}}" inert></i> {{check.text}}</span>{{/if}}
-          {{#if outcome}}
-          {{#if isTotal}}
-          <span class="outcome outcome-total">
-            <i class="fa-solid fa-dice-d6" inert></i> {{localize "ask-for-rolls.card.total" total=outcome.label}}
-          </span>
-          {{else if outcome.succeeded}}
-          <span class="outcome outcome-success"><i class="fa-solid fa-circle-check" inert></i> {{outcome.label}}</span>
-          {{else}}
-          <span class="outcome outcome-failure"><i class="fa-solid fa-circle-xmark" inert></i> {{outcome.label}}</span>
-          {{/if}}
-          {{else if rolled}}
-          <span class="outcome outcome-hidden"><i class="fa-solid fa-eye-slash" inert></i> {{localize "ask-for-rolls.card.rolled"}}</span>
-          {{/if}}
-          {{#if rerolled}}
-          <span class="rerolled"><i class="fa-solid fa-dice" inert></i> {{localize "ask-for-rolls.card.rerolled"}}</span>
-          {{/if}}
-        </div>
-        {{#if prompt}}
-        <button type="button" class="chat-button prompt" data-participant="{{../uuid}}" data-roll="{{roll.id}}"
-                aria-label="{{promptLabel}}" {{#unless prompt.enabled}}disabled{{/unless}}>
-          <i class="fa-solid fa-dice-d10" inert></i> {{localize "ask-for-rolls.card.prompt"}}
-        </button>
-        {{/if}}
-        {{#if canReset}}
-        <button type="button" class="chat-button reset" data-participant="{{../uuid}}" data-roll="{{roll.id}}"
-                aria-label="{{resetLabel}}">
-          <i class="fa-solid fa-rotate-left" inert></i> {{localize "ask-for-rolls.card.reset"}}
-        </button>
-        {{/if}}
-      </div>
-      {{/each}}
-      {{#if canExcuse}}
-      <div class="row-actions">
-        {{#if canRemind}}
-        <button type="button" class="chat-button remind" data-participant="{{uuid}}" aria-label="{{remindLabel}}">
-          <i class="fa-solid fa-bell" inert></i> {{localize "ask-for-rolls.card.remind"}}
-        </button>
-        {{/if}}
-        <button type="button" class="chat-button excuse" data-participant="{{uuid}}" aria-label="{{excuseLabel}}">
-          <i class="fa-solid fa-user-slash" inert></i> {{localize "ask-for-rolls.card.excuse"}}
-        </button>
-      </div>
-      {{/if}}
-    </li>
+    {{> "modules/ask-for-rolls/templates/partials/_card-row.hbs" this}}
     {{/each}}
   </ul>
 
   <footer class="card-summary">
-    <span class="status status-{{status}}"><i class="{{statusIcon}}" inert></i> {{statusLabel}}</span>
+    {{> "modules/ask-for-rolls/templates/partials/_status-mark.hbs" status}}
     {{#if tally.length}}<span class="card-tally">{{#each tally}}<span>{{this}}</span>{{/each}}</span>{{/if}}
   </footer>
 
   {{#if canDuplicate}}
-  <div class="card-actions">
-    {{#if rollForNpcs}}
-    <button type="button" class="chat-button roll-npcs" {{#unless rollForNpcs.enabled}}disabled{{/unless}}>
-      <i class="fa-solid fa-dice-d10" inert></i> {{localize "ask-for-rolls.card.rollForNpcs"}}
-    </button>
-    {{/if}}
-    {{#if canRemindAll}}
-    <button type="button" class="chat-button remind-all" aria-label="{{localize 'ask-for-rolls.card.remindAllLabel'}}">
-      <i class="fa-solid fa-bell" inert></i> {{localize "ask-for-rolls.card.remindAll"}}
-    </button>
-    {{/if}}
-    {{#if canEdit}}
-    <button type="button" class="chat-button edit" aria-label="{{localize 'ask-for-rolls.card.editLabel'}}">
-      <i class="fa-solid fa-pen-to-square" inert></i> {{localize "ask-for-rolls.card.edit"}}
-    </button>
-    {{/if}}
-    <button type="button" class="chat-button duplicate" aria-label="{{localize 'ask-for-rolls.card.duplicateLabel'}}">
-      <i class="fa-solid fa-copy" inert></i> {{localize "ask-for-rolls.card.duplicate"}}
-    </button>
-    {{#if canReveal}}
-    <button type="button" class="chat-button reveal">
-      <i class="fa-solid fa-eye" inert></i> {{localize "ask-for-rolls.card.reveal"}}
-    </button>
-    {{/if}}
-    {{#if canCancel}}
-    <button type="button" class="chat-button cancel">
-      <i class="fa-solid fa-ban" inert></i> {{localize "ask-for-rolls.card.cancel"}}
-    </button>
-    {{/if}}
-  </div>
+  {{> "modules/ask-for-rolls/templates/partials/_card-actions.hbs" this}}
   {{/if}}
 </section>
