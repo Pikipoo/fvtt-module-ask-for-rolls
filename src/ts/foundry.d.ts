@@ -1,6 +1,6 @@
 import type { RollDialog } from "./roll-request/dialog-lock";
 import type { Mark } from "./roll-request/roll-message";
-import type { RollRequest } from "./roll-request/rules";
+import type { Draft, RollRequest } from "./roll-request/rules";
 
 declare module "fvtt-types/configuration" {
   namespace Hooks {
@@ -24,6 +24,7 @@ declare module "fvtt-types/configuration" {
 
   interface SettingConfig {
     "ask-for-rolls.promptSound": boolean;
+    "ask-for-rolls.drafts": Draft[];
   }
 }
 

@@ -69,7 +69,9 @@ export function drawCard(message: ChatMessage.Implementation, element: HTMLEleme
   }
   const cancelButton = element.querySelector<HTMLButtonElement>("button.cancel");
   cancelButton?.addEventListener("click", () => void cancel(message.id!, cancelButton));
-  element.querySelector("button.edit")?.addEventListener("click", () => Composer.openWith(request, message.id!));
+  element
+    .querySelector("button.edit")
+    ?.addEventListener("click", () => Composer.openWith(request, { card: message.id! }));
   element.querySelector("button.duplicate")?.addEventListener("click", () => Composer.openWith(request));
   return true;
 }

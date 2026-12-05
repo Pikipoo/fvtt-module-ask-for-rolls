@@ -1,4 +1,5 @@
 import { moduleId } from "../constants";
+import { deleteDraft, saveDraft } from "../drafts/drafts";
 import { describeCheck, postCard, rollName, type CheckMark } from "../roll-request/card";
 import { worldTestRules } from "../roll-request/launcher";
 import { updateCard } from "../roll-request/recorder";
@@ -119,33 +120,42 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
   #card?: string;
   /** The uuids of the Participants the edit started with. */
   #onCard: string[] = [];
+  /** The id of the Draft opened: Save as Draft updates it, and Send removes it. */
+  #draft?: string;
 
-  /** Opens a composer filled with a Roll Request: to edit it on its card, or to send it again as a new one. */
-  static openWith(request: RollRequest, card?: string): void {
-    // One composer per card being edited, and a new one for each duplicate.
-    const id = card ? `${composerId}-${card}` : `${composerId}-{id}`;
+  /**
+   * Opens a composer filled with a Roll Request: to edit it on its card, to send or keep a Draft, or to send it again
+   * as a new one.
+   */
+  static openWith(request: RollRequest, { card, draft }: { card?: string; draft?: string } = {}): void {
+    // One composer per card or Draft, and a new one for each duplicate.
+    const id = card ? `${composerId}-${card}` : draft ? `${composerId}-draft-${draft}` : `${composerId}-{id}`;
     const open = foundry.applications.instances.get(id);
     if (open) {
       open.bringToFront();
       return;
     }
-    const composer = new Composer({
-      id,
-      window: { title: card ? "ask-for-rolls.composer.editTitle" : "ask-for-rolls.composer.title" },
-    });
+    const title = card ? "editTitle" : draft ? "draftTitle" : "title";
+    const composer = new Composer({ id, window: { title: `ask-for-rolls.composer.${title}` } });
     composer.#fill(request, card);
+    composer.#draft = draft;
     void composer.render({ force: true });
+  }
+
+  /** Sends a Roll Request as a composer filled with it would, checking its Participants' actors as they are now. */
+  static async send(request: RollRequest): Promise<void> {
+    const composer = new Composer();
+    composer.#fill(request);
+    if (!composer.#participants.length) throw new Error(game.i18n.localize("ask-for-rolls.manager.cannotSend"));
+    await postCard(await composer.#request(), composer.#whisper());
   }
 
   #fill(
     { participants, rolls, completion, playersMayChange, skipDialog, allowUntrained, visibility, note }: RollRequest,
     card?: string,
   ): void {
-    // An actor deleted since cannot be shown. An edit leaves its Participant on the card.
-    this.#participants = participants.flatMap(({ uuid }) => {
-      const actor = fromUuidSync(uuid);
-      return actor instanceof Actor ? [actor] : [];
-    });
+    // An edit leaves a Participant whose actor was deleted on the card.
+    this.#participants = actorsOf(participants);
     this.#rolls = rolls;
     this.#completion = completion;
     this.#options = { playersMayChange, skipDialog, allowUntrained };
@@ -203,6 +213,14 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
       visibilities,
       visibility: this.#visibility,
       buttons: [
+        {
+          type: "submit",
+          name: "draft",
+          icon: "fa-solid fa-file-pen",
+          label: "ask-for-rolls.composer.saveDraft",
+          // An edit is saved to its card, so only a Roll Request not yet sent can be kept as a Draft.
+          hidden: !!this.#card,
+        },
         {
           type: "submit",
           cssClass: "bright",
@@ -361,11 +379,13 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
 
   static async #send(
     this: Composer,
-    _event: Event | SubmitEvent,
+    event: Event | SubmitEvent,
     _form: HTMLFormElement,
     formData: FormDataExtended,
   ): Promise<void> {
-    if (!this.#participants.length) return;
+    const toDraft = event instanceof SubmitEvent && event.submitter?.getAttribute("name") === "draft";
+    // A Draft may wait for its Participants to be chosen.
+    if (!toDraft && !this.#participants.length) return;
     // Disabled fields are not submitted, so the form holds Requested Rolls only if it let the GM change them.
     const rollsOffered = this.#readForm(formData).rolls !== undefined;
     // A thrown error keeps the composer open and shows as a notification (application.mjs:2159-2175).
@@ -373,11 +393,19 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
     if (invalid !== -1) {
       throw new Error(game.i18n.format("ask-for-rolls.composer.formulaRefused", { number: invalid + 1 }));
     }
+    if (toDraft) {
+      // Once saved, the composer holds that Draft, so a second click updates it rather than saving a copy.
+      this.#draft ??= foundry.utils.randomID();
+      await saveDraft({ id: this.#draft, request: await this.#request() });
+      ui.notifications.info("ask-for-rolls.composer.draftSaved", { localize: true });
+      return;
+    }
     if (this.#card) {
       await this.#save(this.#card, rollsOffered);
       return;
     }
     await postCard(await this.#request(), this.#whisper());
+    if (this.#draft) await deleteDraft(this.#draft);
   }
 
   /** Writes the edit to its card. The rules apply only what may still change, so the GM is told what was not saved. */
@@ -478,6 +506,14 @@ function checkMark(entry: RollView): CheckMark | undefined {
   const mark = describeCheck(entry);
   if (!mark) return undefined;
   return { ...mark, text: game.i18n.format("ask-for-rolls.composer.check", { test: rollName(entry.roll), check: mark.text }) };
+}
+
+/** The actors of the Participants that a composer can show and send to: an actor deleted since is left out. */
+export function actorsOf(participants: readonly Participant[]): ActorDocument[] {
+  return participants.flatMap(({ uuid }) => {
+    const actor = fromUuidSync(uuid);
+    return actor instanceof Actor ? [actor] : [];
+  });
 }
 
 function toParticipant(actor: ActorDocument, checks: RollChecks): Participant {

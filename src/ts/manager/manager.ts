@@ -1,28 +1,33 @@
+import { Composer, actorsOf } from "../composer/composer";
 import { moduleId } from "../constants";
-import { currentViewer, drawCard, loadCardTemplate } from "../roll-request/card";
+import { deleteDraft, drafts, sendDraft } from "../drafts/drafts";
+import { currentViewer, describeRolls, drawCard, loadCardTemplate } from "../roll-request/card";
 import { readMark } from "../roll-request/roll-message";
-import { view } from "../roll-request/rules";
+import { view, type Draft } from "../roll-request/rules";
 import ApplicationV2 = foundry.applications.api.ApplicationV2;
 
-const { HandlebarsApplicationMixin } = foundry.applications.api;
+const { HandlebarsApplicationMixin, DialogV2 } = foundry.applications.api;
 
 const managerId = `${moduleId}-manager`;
 
 interface ManagerContext {
   /** The Open Roll Requests, in chat order. */
   requests: { id: string; progress: string }[];
+  /** The current GM's Drafts, in the order they were first saved. */
+  drafts: ReturnType<typeof draftEntry>[];
 }
 
-/** A control that had the focus, and the position of its entry in the list. */
+/** A control that had the focus, and the position of its entry, a card's or a Draft's, in the window. */
 interface Focused {
   selector: string;
-  card: string;
+  entry: string;
   index: number;
 }
 
 /**
- * The GM's window of Open Roll Requests. Each entry is the card as the GM sees it, so its buttons are the card's own,
- * followed by the progress and a way to the card in the chat log.
+ * The GM's window of Open Roll Requests and Drafts. Each Open Roll Request is the card as the GM sees it, so its
+ * buttons are the card's own, followed by the progress and a way to the card in the chat log. Each Draft can be opened
+ * in the composer, sent or deleted.
  */
 export class Manager extends HandlebarsApplicationMixin(ApplicationV2) {
   static override DEFAULT_OPTIONS = {
@@ -32,11 +37,17 @@ export class Manager extends HandlebarsApplicationMixin(ApplicationV2) {
     classes: [moduleId, "manager"],
     window: { title: "ask-for-rolls.manager.title", icon: "fa-solid fa-list-check", resizable: true },
     position: { width: 400 },
-    actions: { showInChat: Manager.#showInChat },
+    actions: {
+      showInChat: Manager.#showInChat,
+      openDraft: Manager.#openDraft,
+      sendDraft: Manager.#sendDraft,
+      deleteDraft: Manager.#deleteDraft,
+    },
   };
 
   static override PARTS = {
     requests: { template: `modules/${moduleId}/templates/manager.hbs` },
+    drafts: { template: `modules/${moduleId}/templates/manager-drafts.hbs` },
   };
 
   /** The control in the list that last had focus. */
@@ -52,27 +63,27 @@ export class Manager extends HandlebarsApplicationMixin(ApplicationV2) {
       if (shown?.status !== "open") return [];
       return [{ id: message.id!, progress: game.i18n.format("ask-for-rolls.manager.progress", shown.progress) }];
     });
-    return { requests };
+    return { requests, drafts: drafts().map(draftEntry) };
   }
 
   override async _onFirstRender(...args: Parameters<ApplicationV2["_onFirstRender"]>): Promise<void> {
     await super._onFirstRender(...args);
     this.element.addEventListener("focusin", (event) => {
       const control = event.target as HTMLElement;
-      if (control.closest("[data-card]")) this.#last = describeFocus(control, this.#entries());
+      if (control.closest("[data-entry]")) this.#last = describeFocus(control, this.#entries());
     });
   }
 
   override async _preRender(...args: Parameters<ApplicationV2["_preRender"]>): Promise<void> {
     await super._preRender(...args);
-    this.#hadFocus = !!this.element?.querySelector("[data-card] :focus");
+    this.#hadFocus = !!this.element?.querySelector("[data-entry] :focus");
     this.#scrollTop = this.#content()?.scrollTop ?? 0;
   }
 
   /** Draws each card into its entry. A redraw replaces every control, so the focus goes back to its place. */
   override async _onRender(...args: Parameters<ApplicationV2["_onRender"]>): Promise<void> {
     await super._onRender(...args);
-    for (const entry of this.#entries()) {
+    for (const entry of this.element.querySelectorAll<HTMLElement>("[data-card]")) {
       const card = game.messages.get(entry.dataset.card!);
       const element = entry.querySelector<HTMLElement>(".manager-card");
       if (card && element) drawCard(card, element);
@@ -88,15 +99,15 @@ export class Manager extends HandlebarsApplicationMixin(ApplicationV2) {
    */
   focusBack(): void {
     const entries = this.#entries();
-    const { card, index = 0, selector } = this.#last ?? {};
-    const entry = entries.find((e) => e.dataset.card === card) ?? entries[Math.min(index, entries.length - 1)];
+    const { entry: id, index = 0, selector } = this.#last ?? {};
+    const entry = entries.find((e) => e.dataset.entry === id) ?? entries[Math.min(index, entries.length - 1)];
     // A Prompt is disabled once its Participant is Done, and a disabled button can't take the focus.
     const same = selector && this.element.querySelector<HTMLElement>(`${selector}:not(:disabled)`);
     (same || firstControl(entry))?.focus();
   }
 
   #entries(): HTMLElement[] {
-    return [...(this.element?.querySelectorAll<HTMLElement>("[data-card]") ?? [])];
+    return [...(this.element?.querySelectorAll<HTMLElement>("[data-entry]") ?? [])];
   }
 
   #content(): HTMLElement | null | undefined {
@@ -106,6 +117,33 @@ export class Manager extends HandlebarsApplicationMixin(ApplicationV2) {
   static async #showInChat(this: Manager, _event: PointerEvent, target: HTMLElement): Promise<void> {
     const card = target.closest<HTMLElement>("[data-card]")?.dataset.card;
     if (card) await showInChat(card);
+  }
+
+  static #openDraft(this: Manager, _event: PointerEvent, target: HTMLElement): void {
+    const draft = drafts().find(({ id }) => id === draftId(target));
+    if (draft) Composer.openWith(draft.request, { draft: draft.id });
+  }
+
+  static async #sendDraft(this: Manager, _event: PointerEvent, target: HTMLElement): Promise<void> {
+    const id = draftId(target);
+    if (!id) return;
+    // A window's actions are not awaited (Foundry 14.371 application.mjs:1984), so a failed Send is told here.
+    await sendDraft(id, ({ request }) => Composer.send(request)).catch((error: unknown) =>
+      ui.notifications.error(error instanceof Error ? error.message : String(error)),
+    );
+  }
+
+  /** Deleting a Draft can't be undone, so it asks first. */
+  static async #deleteDraft(this: Manager, _event: PointerEvent, target: HTMLElement): Promise<void> {
+    const id = draftId(target);
+    if (!id) return;
+    const confirmed = await DialogV2.confirm({
+      window: { title: "ask-for-rolls.manager.deleteDraftTitle", icon: "fa-solid fa-trash" },
+      content: `<p>${game.i18n.localize("ask-for-rolls.manager.deleteDraftQuestion")}</p>`,
+    });
+    // As the card's Cancel: the dialog leaves the focus on the page, where Tab can't move it.
+    target.focus();
+    if (confirmed) await deleteDraft(id);
   }
 }
 
@@ -123,6 +161,34 @@ const redraw = foundry.utils.debounce(() => void foundry.applications.instances.
 /** Keeps the open window live: a change to a card, or to a roll message that answers one, redraws it. */
 export function refreshManager(message: ChatMessage.Implementation): void {
   if (message.getFlag(moduleId, "request") || readMark(message)) redraw();
+}
+
+/** Keeps the open window's Drafts live. */
+export function refreshDrafts(): void {
+  redraw();
+}
+
+/** A Draft as the window lists it: what it asks for, of whom, and buttons that name it. */
+function draftEntry({ id, request }: Draft) {
+  const draft = describeRolls(request);
+  // Its Participants as the composer would send them.
+  const names = actorsOf(request.participants).map((actor) => actor.name);
+  return {
+    id,
+    rolls: draft,
+    note: request.note,
+    participants: names.length
+      ? game.i18n.getListFormatter({ type: "unit" }).format(names)
+      : game.i18n.localize("ask-for-rolls.manager.noParticipants"),
+    canSend: names.length > 0,
+    openLabel: game.i18n.format("ask-for-rolls.manager.openDraftLabel", { draft }),
+    sendLabel: game.i18n.format("ask-for-rolls.manager.sendDraftLabel", { draft }),
+    deleteLabel: game.i18n.format("ask-for-rolls.manager.deleteDraftLabel", { draft }),
+  };
+}
+
+function draftId(target: HTMLElement): string | undefined {
+  return target.closest<HTMLElement>("[data-draft]")?.dataset.draft;
 }
 
 /**
@@ -144,15 +210,15 @@ async function showInChat(card: string): Promise<void> {
 
 /** A selector that finds the same control in the redrawn list: its entry, then its tag, classes and data. */
 function describeFocus(control: HTMLElement, entries: HTMLElement[]): Focused {
-  const entry = control.closest<HTMLElement>("[data-card]")!;
+  const entry = control.closest<HTMLElement>("[data-entry]")!;
   const classes = [...control.classList].map((name) => `.${CSS.escape(name)}`);
   const data = [...control.attributes]
     .filter(({ name }) => name.startsWith("data-"))
     .map(({ name, value }) => `[${name}="${CSS.escape(value)}"]`);
-  const card = entry.dataset.card!;
+  const id = entry.dataset.entry!;
   return {
-    selector: `[data-card="${card}"] ${control.localName}${classes.join("")}${data.join("")}`,
-    card,
+    selector: `[data-entry="${id}"] ${control.localName}${classes.join("")}${data.join("")}`,
+    entry: id,
     index: entries.indexOf(entry),
   };
 }

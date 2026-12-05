@@ -1,6 +1,7 @@
 import { openComposer } from "../composer/composer";
 import { moduleId } from "../constants";
-import { openManager, refreshManager } from "../manager/manager";
+import { registerDrafts } from "../drafts/drafts";
+import { openManager, refreshDrafts, refreshManager } from "../manager/manager";
 import { loadCardTemplate, refreshCard, renderCard } from "../roll-request/card";
 import { lockDialog } from "../roll-request/dialog-lock";
 import { notifyCreated, notifyUpdated, passPreviousState } from "../roll-request/notifications";
@@ -61,6 +62,7 @@ export function onInit(): void {
     type: Boolean,
     default: true,
   });
+  registerDrafts(refreshDrafts);
 
   Hooks.on("renderChatMessageHTML", renderCard);
   Hooks.on("createChatMessage", recordResponse);
