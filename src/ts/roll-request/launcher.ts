@@ -68,8 +68,14 @@ export function worldTestRules(): TestRules {
  * Under "Skip dialog" the system computes the dialog without showing it, talents and effects included, and rolls
  * at once (warhammer-lib.js:6043-6045, 14926-14939).
  * Closing the dialog never resolves the setup (warhammer-lib.js:14949-14957), so nothing is posted.
+ * `noDialog`, for "Roll for NPCs", skips the system's dialog and asks for no item either.
  */
-export async function launch(mark: Mark, roll: RequestedRoll, request: RollRequest): Promise<void> {
+export async function launch(
+  mark: Mark,
+  roll: RequestedRoll,
+  request: RollRequest,
+  { noDialog = false } = {},
+): Promise<void> {
   const actor = fromUuidSync(mark.participant) as (Actor.Stored & TestActor) | null;
   if (!actor) {
     ui.notifications.warn("ask-for-rolls.card.actorMissing", { localize: true });
@@ -83,15 +89,20 @@ export async function launch(mark: Mark, roll: RequestedRoll, request: RollReque
   // `fields.rollMode` pre-selects the dialog's roll mode, as the system does for extended Tests (wfrp4e.js:22043).
   const context = {
     fields: { ...dialogFields(roll, worldTestRules()), rollMode: rollMode(visibility) },
-    skipDialog: request.skipDialog,
+    skipDialog: noDialog || request.skipDialog,
     flags: { [moduleId]: mark },
   };
-  const test = await setUp(actor, roll, context);
+  const test = await setUp(actor, roll, context, !noDialog);
   await test?.roll();
 }
 
 /** Calls the system's setup method for the Requested Roll's kind of Test, as the actor sheet does (wfrp4e.js:4009-4057). */
-async function setUp(actor: ActorDocument & TestActor, roll: RequestedRoll, context: object): Promise<Test | undefined> {
+async function setUp(
+  actor: ActorDocument & TestActor,
+  roll: RequestedRoll,
+  context: object,
+  ask: boolean,
+): Promise<Test | undefined> {
   switch (roll.kind) {
     case "skill":
       return roll.skill ? actor.setupSkill(roll.skill, context) : actor.setupCharacteristic(roll.characteristic, context);
@@ -100,7 +111,7 @@ async function setUp(actor: ActorDocument & TestActor, roll: RequestedRoll, cont
     case "cast":
     case "channelling":
     case "prayer": {
-      const id = await pickItem(actor, roll, roll.kind);
+      const id = await pickItem(actor, roll, roll.kind, ask);
       return id === undefined ? undefined : setUpItem(actor, roll.kind, id, context);
     }
     default:
@@ -111,12 +122,17 @@ async function setUp(actor: ActorDocument & TestActor, roll: RequestedRoll, cont
 /**
  * The id of what a Test of an item rolls: the item the GM named, the only one of the kind asked for, or the one the
  * Responder picks. Undefined when the actor has none any more, or the Responder backs out. "Skip dialog" skips only the
- * system's dialog, so the Responder still picks.
+ * system's dialog, so the Responder still picks; "Roll for NPCs" asks no one, so it takes the first.
  */
-async function pickItem(actor: ActorDocument, roll: RequestedRoll, kind: ItemKind): Promise<string | undefined> {
+async function pickItem(
+  actor: ActorDocument,
+  roll: RequestedRoll,
+  kind: ItemKind,
+  ask: boolean,
+): Promise<string | undefined> {
   const choices = itemChoices(roll, snapshot(actor));
   const items = heldItems(actor, kind).filter(({ id }) => choices.includes(id));
-  if (items.length > 1) return chooseItem(actor, items, `ask-for-rolls.item.${itemNoun(kind, worldTestRules())}`);
+  if (items.length > 1 && ask) return chooseItem(actor, items, `ask-for-rolls.item.${itemNoun(kind, worldTestRules())}`);
   if (!items.length) ui.notifications.warn("ask-for-rolls.pick.none", { format: { name: actor.name } });
   return items[0]?.id;
 }
