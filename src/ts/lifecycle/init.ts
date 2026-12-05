@@ -1,6 +1,7 @@
 import { openComposer } from "../composer/composer";
 import { moduleId } from "../constants";
 import { loadCardTemplate, renderCard } from "../roll-request/card";
+import { lockDialog } from "../roll-request/dialog-lock";
 import { recordResponse } from "../roll-request/recorder";
 
 export function onInit(): void {
@@ -32,5 +33,6 @@ export function onInit(): void {
 
   Hooks.on("renderChatMessageHTML", renderCard);
   Hooks.on("createChatMessage", recordResponse);
+  Hooks.on("wfrp4e:createRollDialog", lockDialog);
   void loadCardTemplate();
 }

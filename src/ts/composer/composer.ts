@@ -1,6 +1,7 @@
 import { moduleId } from "../constants";
 import { postCard } from "../roll-request/card";
-import type { CompletionRule, RequestedRoll } from "../roll-request/rules";
+import { worldTestRules } from "../roll-request/launcher";
+import { settingFields, type CompletionRule, type RequestedRoll, type RollRequest } from "../roll-request/rules";
 import ApplicationV2 = foundry.applications.api.ApplicationV2;
 import FormDataExtended = foundry.applications.ux.FormDataExtended;
 
@@ -12,21 +13,31 @@ const composerId = `${moduleId}-composer`;
 
 type ActorDocument = Actor.Implementation;
 
+type RequestOptions = Pick<RollRequest, "playersMayChange" | "skipDialog">;
+
 interface ComposerContext {
   participants: ReturnType<typeof participantRow>[];
-  rolls: (RequestedRoll & { number: number; removeLabel: string })[];
+  rolls: (RequestedRoll & { number: number; removeLabel: string; settings: SettingInput[] })[];
   several: boolean;
   completion: CompletionRule;
   completionChoices: Record<CompletionRule, string>;
+  options: RequestOptions;
   note: string;
   characteristics: Record<string, string>;
   difficulties: Record<string, string>;
   buttons: object[];
 }
 
+/** A number field for one of the GM's settings, such as the modifier. */
+interface SettingInput {
+  field: string;
+  label: string;
+  value: number;
+}
+
 /** The composer's form, once its `rolls.<id>.<field>` names are expanded. */
-interface ComposerForm {
-  rolls?: Record<string, Pick<RequestedRoll, "characteristic" | "difficulty">>;
+interface ComposerForm extends RequestOptions {
+  rolls?: Record<string, Partial<RequestedRoll>>;
   completion?: CompletionRule;
   note?: string;
 }
@@ -58,21 +69,30 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
   #participants = uniqueByUuid(initialParticipants());
   #rolls = [newRoll()];
   #completion: CompletionRule = "any";
+  #options: RequestOptions = {};
   #note = "";
 
   override async _prepareContext(): Promise<ApplicationV2.RenderContext & ComposerContext> {
     const count = this.#participants.length;
     const { characteristics, difficultyLabels } = game.wfrp4e.config;
+    // The settings follow the world's Test Rules, as the system's dialog does.
+    const fields = settingFields[worldTestRules()];
     return {
       participants: this.#participants.map(participantRow),
       rolls: this.#rolls.map((roll, index) => ({
         ...roll,
         number: index + 1,
         removeLabel: game.i18n.format("ask-for-rolls.composer.removeRoll", { number: index + 1 }),
+        settings: fields.map((field) => ({
+          field,
+          label: game.i18n.localize(`ask-for-rolls.composer.${field}`),
+          value: roll[field] ?? 0,
+        })),
       })),
       several: this.#rolls.length > 1,
       completion: this.#completion,
       completionChoices: { any: "ask-for-rolls.composer.any", all: "ask-for-rolls.composer.all" },
+      options: this.#options,
       note: this.#note,
       characteristics,
       difficulties: difficultyLabels,
@@ -174,9 +194,12 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
 
   /** Keeps what the GM has entered, since rendering the request part redraws its fields. */
   #readForm(formData = new FormDataExtended(this.element as HTMLFormElement)): void {
-    const { rolls, completion, note } = foundry.utils.expandObject(formData.object) as ComposerForm;
+    const { rolls, completion, playersMayChange, skipDialog, note } = foundry.utils.expandObject(
+      formData.object,
+    ) as ComposerForm;
     this.#rolls = this.#rolls.map((roll) => ({ ...roll, ...rolls?.[roll.id] }));
     if (completion) this.#completion = completion;
+    this.#options = { playersMayChange, skipDialog };
     this.#note = note ?? "";
   }
 
@@ -193,6 +216,7 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
       participants: this.#participants.map(({ uuid, name }) => ({ uuid: uuid!, name })),
       rolls: this.#rolls,
       completion: this.#completion,
+      ...this.#options,
       note: this.#note.trim(),
       responses: [],
     });

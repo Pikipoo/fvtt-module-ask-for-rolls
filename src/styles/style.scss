@@ -116,14 +116,27 @@
     grid-template-columns: 1fr 1fr;
     gap: 0.5rem;
 
-    // Its Remove button, shown once there are several Requested Rolls.
+    // Its Remove button, shown once there are several Requested Rolls, ends the first row.
     &:has(> [data-action="removeRoll"]) {
       grid-template-columns: 1fr 1fr auto;
       align-items: end;
     }
+
+    > [data-action="removeRoll"] {
+      grid-area: 1 / 3;
+    }
   }
 
-  .completion-rule {
+  // The difficulty and the GM's other settings, two by two under what to roll.
+  .roll-settings {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+
+  .completion-rule,
+  .request-options {
     display: flex;
     flex-wrap: wrap;
     gap: 0.5rem;
@@ -138,6 +151,11 @@
         "footer";
     }
   }
+}
+
+// The GM's advantage and disadvantage in the system's 5e dialog, once the lock has made them read-only.
+.warhammer.application.roll-dialog-v2 .state-fields .state-field[aria-disabled="true"]:hover {
+  cursor: default;
 }
 
 .ask-for-rolls.card {

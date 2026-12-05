@@ -52,7 +52,7 @@ export function renderCard(message: ChatMessage.Implementation, html: HTMLElemen
 function prompt(card: string, request: RollRequest, { participant, roll }: DOMStringMap): void {
   const requested = request.rolls.find((r) => r.id === roll);
   if (!participant || !requested) return;
-  void launch({ card, roll: requested.id, participant }, requested);
+  void launch({ card, roll: requested.id, participant }, requested, request);
 }
 
 function excuse(card: string, { participant }: DOMStringMap): void {
