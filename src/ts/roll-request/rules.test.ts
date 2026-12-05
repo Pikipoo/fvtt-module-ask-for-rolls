@@ -89,7 +89,7 @@ function respond(
 }
 
 /** What the Responder of a roll is told when it is not recorded. */
-function why(state: RollRequest, participant: string, message: string, roll = "roll1") {
+function why(state: RollRequest | undefined, participant: string, message: string, roll = "roll1") {
   return refusal(state, {
     type: "responseRecorded",
     response: { participant, roll, message, responder: responderFor(participant) },
@@ -226,6 +226,10 @@ describe("the Responder of a roll that is not recorded", () => {
 
   test("is told that the Roll Request no longer waits for it once an edit took its Requested Roll away", () => {
     expect(why(edit(request, { rolls: twoRolls("any").rolls }), "Actor.ingrid", "msgLate")).toBe("closed");
+  });
+
+  test("is told that the Roll Request no longer waits for it once a GM deleted its card", () => {
+    expect(why(undefined, "Actor.ingrid", "msgLate")).toBe("closed");
   });
 
   test("is told nothing when the roll is recorded", () => {

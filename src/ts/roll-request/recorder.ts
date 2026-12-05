@@ -36,11 +36,15 @@ export function recordResponse(message: ChatMessage.Implementation): void {
 
 /**
  * Takes over on the client that has become the active GM: the rolls made while no GM recorded them, and the
- * Participants lost meanwhile. The rules take each roll message once, so rolls already taken change nothing.
+ * Participants lost meanwhile. The rules take each roll message once, so rolls already taken change nothing. A roll
+ * whose card is gone is left alone, so that its Responder is not told again, long after, that it was not recorded.
  */
 export function catchUp(): void {
   if (!game.users.activeGM?.isSelf) return;
-  for (const message of game.messages) recordResponse(message);
+  for (const message of game.messages) {
+    const mark = readMark(message);
+    if (mark && game.messages.has(mark.card)) recordResponse(message);
+  }
   excuseLost();
 }
 
@@ -87,7 +91,11 @@ function enqueue({ cardId, event, whisper }: CardUpdate): void {
 async function write(cardId: string, event: RollRequestEvent, whisper?: string[]): Promise<void> {
   const card = game.messages.get(cardId);
   const request = card?.getFlag(moduleId, "request");
-  if (!card || !request) return;
+  if (!card || !request) {
+    // A GM deleted the card while the Responder's dialog was open.
+    if ("response" in event) tellRefused(undefined, event);
+    return;
+  }
   const next = apply(request, event);
   if (next === request) return;
   await card.update({ flags: { [moduleId]: { request: next } }, ...(whisper && { whisper }) });
@@ -104,13 +112,13 @@ async function reveal(request: RollRequest): Promise<void> {
   if (updates.length) await ChatMessage.implementation.updateDocuments(updates);
 }
 
-/** Tells the Responder of a roll the card did not record that it was not, and why. */
-function tellRefused(request: RollRequest, event: ResponseEvent): void {
+/** Tells the Responder of a roll the card did not record, or whose card is deleted, that it was not, and why. */
+function tellRefused(request: RollRequest | undefined, event: ResponseEvent): void {
   const reason = refusal(request, event);
   const message = game.messages.get(event.response.message);
   if (!reason || !message?.author?.active) return;
-  // A Participant removed from the card is named as its roll message names its speaker.
-  const name = request.participants.find((p) => p.uuid === event.response.participant)?.name ?? message.alias;
+  // A Participant removed from the card, or on a deleted card, is named as its roll message names its speaker.
+  const name = request?.participants.find((p) => p.uuid === event.response.participant)?.name ?? message.alias;
   message.author.query(`${moduleId}.notRecorded`, { name, reason }).catch(logError);
 }
 

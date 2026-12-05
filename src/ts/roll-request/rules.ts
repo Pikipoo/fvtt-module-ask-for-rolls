@@ -536,10 +536,11 @@ function edit(state: RollRequest, change: RollRequestEdit): RollRequest {
 /**
  * Why a roll message is not recorded as a Response, or undefined when it is, or when the card took it before. The
  * first Response wins: a Participant takes one Response per Requested Roll, and none once it is Done. A system reroll
- * replaces the Response it rerolls.
+ * replaces the Response it rerolls. A deleted card, whose state is gone, waits for no roll.
  */
-export function refusal(state: RollRequest, event: ResponseEvent): Refusal | undefined {
+export function refusal(state: RollRequest | undefined, event: ResponseEvent): Refusal | undefined {
   const { participant: uuid, roll, message } = event.response;
+  if (!state) return "closed";
   if (taken(state, message)) return undefined;
   const participant = state.participants.find((p) => p.uuid === uuid);
   if (state.cancelled || !participant || !state.rolls.some((r) => r.id === roll)) return "closed";
