@@ -9,6 +9,8 @@ export interface Participant {
   npc: boolean;
   /** Set once the GM no longer waits for this Participant. */
   excused?: boolean;
+  /** The Requested Rolls its actor could not make as asked when the GM sent them (`checkRolls`). */
+  checks?: RollChecks;
 }
 
 export interface RequestedRoll {
@@ -78,6 +80,8 @@ export interface RollRequest {
   playersMayChange?: boolean;
   /** "Skip dialog": the roll is made at once with the GM's settings. */
   skipDialog?: boolean;
+  /** "Allow untrained": a Participant may roll an advanced skill it lacks, on the skill's characteristic. */
+  allowUntrained?: boolean;
 }
 
 /** A GM's edit of an Open Roll Request: the Participants to add and remove, and the rest as the composer has it. */
@@ -85,6 +89,8 @@ export type RollRequestEdit = Omit<RollRequest, "participants" | "responses" | "
   added: Participant[];
   /** Uuids of the Participants to remove. */
   removed: string[];
+  /** The Participants' checks against the edited Requested Rolls, by uuid. */
+  checks: Readonly<Record<string, RollChecks>>;
 };
 
 export type RollRequestEvent =
@@ -110,8 +116,8 @@ export interface Outcome {
 /** Outcomes read from the roll messages, by message id. */
 export type Outcomes = Readonly<Record<string, Outcome>>;
 
-/** One Requested Roll on a Participant's row. */
-export interface RollView {
+/** One Requested Roll on a Participant's row, with how the Participant stands against it if it can't make it as asked. */
+export interface RollView extends RollCheck {
   roll: RequestedRoll;
   outcome?: Outcome;
   /** Present when a system reroll made the Outcome, for viewers who may see the Outcome. */
@@ -196,6 +202,59 @@ export function skillList({ participants, compendiums, chosen = [] }: SkillSourc
   return [...new Set(named)].sort((a, b) => a.localeCompare(b));
 }
 
+/** What an actor holds, as far as the can-roll checks need it. */
+export interface ActorSnapshot {
+  /** The names of its skills. */
+  skills: readonly string[];
+}
+
+/**
+ * The skills the Requested Rolls ask for, by name, as the system finds them for an actor that lacks one: whether the
+ * skill is advanced, and the characteristic it rolls. Null when the system finds no such skill.
+ */
+export type SkillLookup = Readonly<Record<string, { advanced: boolean; characteristic: string } | null>>;
+
+/** Why an actor cannot make a Requested Roll. Each kind of Test adds its own reasons. */
+export type CannotRoll = "untrained" | "unknownSkill";
+
+/** How an actor stands against a Requested Roll it cannot make as asked. */
+export interface RollCheck {
+  /** It lacks this advanced skill, so it rolls this characteristic instead. */
+  untrained?: string;
+  cannot?: CannotRoll;
+}
+
+/** The checks of the Requested Rolls an actor cannot make as asked, by Requested Roll id. */
+export type RollChecks = Readonly<Record<string, RollCheck>>;
+
+export function checkRolls(rolls: readonly RequestedRoll[], actor: ActorSnapshot, skills: SkillLookup): RollChecks {
+  const checks: Record<string, RollCheck> = {};
+  for (const roll of rolls) {
+    const check = checkRoll(roll, actor, skills);
+    if (check) checks[roll.id] = check;
+  }
+  return checks;
+}
+
+/** Each kind of Test checks what the actor needs for it. Every actor can make a Characteristic Test. */
+function checkRoll(roll: RequestedRoll, actor: ActorSnapshot, skills: SkillLookup): RollCheck | undefined {
+  switch (roll.kind) {
+    case "skill":
+      return roll.skill ? checkSkill(roll.skill, actor, skills) : undefined;
+    default:
+      return undefined;
+  }
+}
+
+function checkSkill(name: string, actor: ActorSnapshot, skills: SkillLookup): RollCheck | undefined {
+  // The system finds an actor's skill by its name, whatever the case (`setupSkill`, wfrp4e.js:21887-21890).
+  if (actor.skills.some((skill) => skill.toLowerCase() === name.toLowerCase())) return undefined;
+  const found = skills[name];
+  // The skill dialogs read its characteristic from the compendiums, and 4e's Test then fails without one (:18420-18433).
+  if (!found) return { cannot: "unknownSkill" };
+  return found.advanced ? { untrained: found.characteristic } : undefined;
+}
+
 export function apply(state: RollRequest, event: RollRequestEvent): RollRequest {
   if (state.cancelled) return state;
   switch (event.type) {
@@ -225,8 +284,11 @@ export function editable(state: RollRequest): { request: boolean; rolls: boolean
 function edit(state: RollRequest, change: RollRequestEdit): RollRequest {
   const allowed = editable(state);
   if (!allowed.request) return state;
-  const { added, removed, note, visibility, ...settings } = change;
-  const kept = state.participants.filter((p) => !removed.includes(p.uuid));
+  const { added, removed, checks, note, visibility, ...settings } = change;
+  // The checks hold for the Requested Rolls they were taken against, so they change with them.
+  const kept = state.participants
+    .filter((p) => !removed.includes(p.uuid))
+    .map((p) => (allowed.rolls && checks[p.uuid] ? { ...p, checks: checks[p.uuid] } : p));
   const joined = added.filter((p) => !kept.some((q) => q.uuid === p.uuid));
   return {
     ...state,
@@ -240,7 +302,7 @@ function edit(state: RollRequest, change: RollRequestEdit): RollRequest {
 
 function record(state: RollRequest, response: Omit<Response, "visibility">): RollRequest {
   const recordable =
-    state.participants.some((p) => p.uuid === response.participant && !p.excused) &&
+    state.participants.some((p) => p.uuid === response.participant && participantStatus(state, p) !== "excused") &&
     state.rolls.some((r) => r.id === response.roll);
   if (!recordable) return state;
   return { ...state, responses: [...state.responses, { ...response, visibility: state.visibility }] };
@@ -339,13 +401,13 @@ function rowView(state: RollRequest, participant: Participant, viewer: Viewer, o
   const resettable = viewer.isGM && status !== "excused" && !state.cancelled;
   const responder = viewer.isGM || viewer.owned.includes(uuid);
   const rolls = answers.map(({ roll, response }) => {
-    const entry: RollView = { roll };
+    const entry: RollView = { roll, ...rollCheck(state, participant, roll) };
     const seen = response && seesOutcome(viewer, response);
     const outcome = response && outcomes[response.message];
     if (outcome && seen) entry.outcome = outcome;
     if (response?.rerolled && seen) entry.rerolled = true;
     if (response && !seen && responder) entry.rolled = true;
-    if (responder) entry.prompt = { enabled: awaited && !response };
+    if (responder) entry.prompt = { enabled: awaited && !response && !entry.cannot };
     if (response && resettable) entry.canReset = true;
     return entry;
   });
@@ -354,6 +416,21 @@ function rowView(state: RollRequest, participant: Participant, viewer: Viewer, o
     row.progress = { answered: countAnswered(answers), total: answers.length };
   }
   return row;
+}
+
+/**
+ * Whether a Participant can make what the Completion Rule asks of it: one of the Requested Rolls under *any*, every
+ * one under *all*. One that can't starts Excused.
+ */
+function canAnswer(state: RollRequest, participant: Participant): boolean {
+  const possible = (roll: RequestedRoll) => !rollCheck(state, participant, roll).cannot;
+  return state.completion === "any" ? state.rolls.some(possible) : state.rolls.every(possible);
+}
+
+/** A Participant's stored check of a Requested Roll, under the request's "Allow untrained". */
+function rollCheck(state: RollRequest, participant: Participant, roll: RequestedRoll): RollCheck {
+  const check = participant.checks?.[roll.id] ?? {};
+  return check.untrained && !state.allowUntrained ? { cannot: "untrained" } : check;
 }
 
 /** Whether the viewer sees a Participant's row: players never see an NPC's. */
@@ -368,7 +445,7 @@ function seesOutcome(viewer: Viewer, { visibility, participant }: Response): boo
 }
 
 function participantStatus(state: RollRequest, participant: Participant): RowView["status"] {
-  if (participant.excused) return "excused";
+  if (participant.excused || !canAnswer(state, participant)) return "excused";
   const answered = countAnswered(answersOf(state, participant.uuid));
   const done = state.completion === "any" ? answered > 0 : answered === state.rolls.length;
   return done ? "done" : "pending";

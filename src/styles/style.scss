@@ -17,13 +17,16 @@
     color: var(--color-level-success);
   }
 
+  // An untrained roll that is allowed is a warning; a roll a Participant can't make is an error.
   .status-pending i,
-  .status-open i {
+  .status-open i,
+  .check-untrained i {
     color: var(--color-level-warning);
   }
 
   .outcome-failure i,
-  .status-cancelled i {
+  .status-cancelled i,
+  .check-cannot i {
     color: var(--color-level-error);
   }
 }
@@ -98,6 +101,11 @@
   .participant-owners {
     font-size: var(--font-size-12);
     color: var(--color-text-secondary);
+  }
+
+  // Status lines under the owner line: what the Participant can't roll as asked, and whether it starts Excused.
+  .participant-details .check {
+    font-size: var(--font-size-12);
   }
 
   .participant-actions {

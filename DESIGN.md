@@ -69,8 +69,8 @@ The module defines no colours of its own. The values below are Foundry 14.371's 
 
 ### Tertiary (status levels)
 - **Level Success Green** (`level-success`, `--color-level-success`): the icon of a Done row, a Complete request, and a successful outcome.
-- **Level Warning Amber** (`level-warning`, `--color-level-warning`): the icon of a Pending row and an Open request.
-- **Level Error Red** (`level-error`, `--color-level-error`): the icon of a failed outcome and a Cancelled request.
+- **Level Warning Amber** (`level-warning`, `--color-level-warning`): the icon of a Pending row, an Open request, and an untrained roll that "Allow untrained" lets through.
+- **Level Error Red** (`level-error`, `--color-level-error`): the icon of a failed outcome, a Cancelled request, and a Requested Roll a Participant can't make.
 
 ### Neutral
 - **Secondary Text** (`text-secondary-light` in the light theme, `text-secondary-dark` in the dark one; Foundry `--color-text-secondary`): the owner line under each Participant's name. Everything else inherits Foundry's or `wfrp4e`'s primary text colour.
@@ -139,13 +139,13 @@ Foundry's `form-group stacked`: the label above a native `select` or `input`. A 
 In the system's roll dialog, the fields a Roll Request locks are disabled and drop to 0.5 opacity, as `wfrp4e` dims its disabled buttons, because the system draws a disabled field like an enabled one. Under 5e the locked advantage and disadvantage are `aria-disabled` and keep the default cursor.
 
 ### Participant Row (signature)
-The portrait, then the name and owner line, then Remove. Owner text is Secondary Text at 0.75rem. Ticket 05 adds a status line under the owner line: can roll, untrained but allowed, cannot roll (with the reason) or "Starts Excused". It will be a Status Mark that updates live as the rolls change.
+The portrait, then the name and owner line, then Remove. Owner text is Secondary Text at 0.75rem. Under the owner line, at the same size, a Status Mark for each Requested Roll the Participant can't make as asked, named after the roll: "Lore (Magic): Untrained, rolls Int" (triangle-exclamation, Level Warning Amber) while "Allow untrained" lets it roll, or "Lore (Magic): Can't roll, untrained in this advanced skill" (ban, Level Error Red) with the reason. A Participant that can't answer the Roll Request then reads "Starts Excused" (user-slash). A Participant that can make every roll shows no mark. The marks are the card's own and update live as the Requested Rolls and options change.
 
 ### Card Row (signature)
-Each row of the ledger holds the bold name, a status mark (hourglass for Pending, check for Done, user-slash for Excused), an outcome mark per Requested Roll (circle-check for success, circle-xmark for failure, each with its label) with a Rerolled mark (dice) under one that a system reroll made, each Requested Roll's Prompt button for the Participant's owners and Reset button for the GM, and the GM's Excuse button closing the row. The summary repeats the overall status (hourglass for Open, circle-check for Complete, ban for Cancelled) with the tally beside it.
+Each row of the ledger holds the bold name, a status mark (hourglass for Pending, check for Done, user-slash for Excused), an outcome mark per Requested Roll (circle-check for success, circle-xmark for failure, each with its label) with a Rerolled mark (dice) under one that a system reroll made, each Requested Roll's Prompt button for the Participant's owners and Reset button for the GM, and the GM's Excuse button closing the row. A Requested Roll the Participant can't make as asked carries the composer's mark under its label, without the roll's name. The summary repeats the overall status (hourglass for Open, circle-check for Complete, ban for Cancelled) with the tally beside it.
 
 ### Status Mark
-A Font Awesome solid icon (`inert`) followed by localized text, in one span classed `status-<state>` or `outcome-<result>`. The icon takes Level Success Green, Level Warning Amber or Level Error Red, and the text stays in the theme colour. Excused and Rerolled keep the text colour on their icon, since neither is a success or a failure.
+A Font Awesome solid icon (`inert`) followed by localized text, in one span classed `status-<state>`, `outcome-<result>` or `check-<untrained|cannot>`. The icon takes Level Success Green, Level Warning Amber or Level Error Red, and the text stays in the theme colour. Excused and Rerolled keep the text colour on their icon, since neither is a success or a failure.
 
 ## Do's and Don'ts
 

@@ -13,6 +13,7 @@
       <div class="card-roll">
         <div class="card-result">
           {{#if label}}<span class="roll-label">{{label}}</span>{{/if}}
+          {{#if check}}<span class="check {{check.cssClass}}"><i class="{{check.icon}}" inert></i> {{check.text}}</span>{{/if}}
           {{#if outcome}}
           {{#if outcome.succeeded}}
           <span class="outcome outcome-success"><i class="fa-solid fa-circle-check" inert></i> {{outcome.label}}</span>

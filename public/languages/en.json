@@ -38,8 +38,11 @@
   "ask-for-rolls.composer.disadvantage": "Disadvantage",
   "ask-for-rolls.composer.playersMayChange": "Players may change settings",
   "ask-for-rolls.composer.skipDialog": "Skip dialog",
+  "ask-for-rolls.composer.allowUntrained": "Allow untrained",
   "ask-for-rolls.composer.visibility": "Outcome Visibility",
   "ask-for-rolls.composer.note": "Note",
+  "ask-for-rolls.composer.check": "{test}: {check}",
+  "ask-for-rolls.composer.startsExcused": "Starts Excused",
   "ask-for-rolls.composer.send.one": "Send to {count} Participant",
   "ask-for-rolls.composer.send.other": "Send to {count} Participants",
   "ask-for-rolls.composer.editTitle": "Edit Roll Request",
@@ -48,6 +51,11 @@
   "ask-for-rolls.composer.visibilityKept": "The Responses already in keep the Outcome Visibility they were made under.",
   "ask-for-rolls.composer.rollsKept": "A Response came in while you were editing, so the Requested Rolls and their options did not change. Your other changes were saved.",
   "ask-for-rolls.composer.notOpen": "This Roll Request is no longer Open, so your changes were not saved.",
+
+  "ask-for-rolls.check.untrained": "Untrained, rolls {characteristic}",
+  "ask-for-rolls.check.cannot": "Can't roll, {reason}",
+  "ask-for-rolls.cannot.untrained": "untrained in this advanced skill",
+  "ask-for-rolls.cannot.unknownSkill": "skill unknown to the system",
 
   "ask-for-rolls.visibility.public": "Public",
   "ask-for-rolls.visibility.private": "Private",
