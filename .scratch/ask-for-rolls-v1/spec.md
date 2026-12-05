@@ -49,7 +49,7 @@ Everything works under 4e and 5e Test Rules, looks native to Foundry and `wfrp4e
 
 18. As a GM, I want to set, per Requested Roll, the fields the system's dialog offers under the world's Test Rules, so that the Test is set up as I would set it at the table. Under 4e these are difficulty, modifier, SL bonus and success bonus. Under 5e they are difficulty, SL, advantage and disadvantage.
 19. As a GM, I want those settings to be the same for every Participant, so that the request is fair and easy to read.
-20. As a GM, I want Responders unable to change the difficulty or my other settings by default, so that the roll is the one I asked for.
+20. As a GM, I want Responders unable to change the difficulty, nor my other settings by default, so that the roll is the one I asked for.
 21. As a GM, I want the option "Players may change settings", so that I can let Responders apply their own modifiers when that suits the scene.
 22. As a GM, I want the option "Skip dialog", so that a quick roll happens in one click.
 23. As a GM, I want the option "Allow untrained", off by default, so that I decide whether advanced skills a character lacks can be rolled.

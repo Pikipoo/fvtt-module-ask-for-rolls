@@ -137,7 +137,7 @@ export interface RollRequest {
   cancelled?: boolean;
   /** Set once the Reveal shows the Sealed Outcomes to everyone, those still to come included. It stays set. */
   revealed?: boolean;
-  /** "Players may change settings": the Responder may change the difficulty and the GM's other settings. */
+  /** "Players may change settings": the Responder may change the GM's settings but the difficulty, and the characteristic. */
   playersMayChange?: boolean;
   /** "Skip dialog": the roll is made at once with the GM's settings. */
   skipDialog?: boolean;
@@ -277,11 +277,13 @@ export function dialogFields(roll: RequestedRoll, rules: TestRules): Record<stri
 }
 
 /**
- * The fields of the system's dialog that the Responder cannot change. The characteristic decides which Test is
- * rolled, and on a skill it is the alternative characteristic. The roll mode keeps the Outcome Visibility.
+ * The fields of the system's dialog that the Responder cannot change: the difficulty, which "Players may change
+ * settings" never frees, the GM's other settings and the characteristic unless it does, and the roll mode, which keeps
+ * the Outcome Visibility. The characteristic decides which Test is rolled, and on a skill it is the alternative
+ * characteristic.
  */
 export function lockedFields(request: RollRequest, rules: TestRules): string[] {
-  if (request.playersMayChange) return ["rollMode"];
+  if (request.playersMayChange) return ["difficulty", "rollMode"];
   return ["characteristic", "difficulty", ...settingFields[rules], "rollMode"];
 }
 

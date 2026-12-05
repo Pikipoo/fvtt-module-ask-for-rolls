@@ -1039,10 +1039,10 @@ describe("the dialog lock", () => {
     ]);
   });
 
-  test("holds only the roll mode when players may change settings, so the Outcome Visibility still holds", () => {
+  test("holds the difficulty and the roll mode when players may change settings, so the Test and its Outcome Visibility still hold", () => {
     const unlocked = { ...request, playersMayChange: true };
-    expect(lockedFields(unlocked, "4e")).toEqual(["rollMode"]);
-    expect(lockedFields(unlocked, "5e")).toEqual(["rollMode"]);
+    expect(lockedFields(unlocked, "4e")).toEqual(["difficulty", "rollMode"]);
+    expect(lockedFields(unlocked, "5e")).toEqual(["difficulty", "rollMode"]);
   });
 });
 
