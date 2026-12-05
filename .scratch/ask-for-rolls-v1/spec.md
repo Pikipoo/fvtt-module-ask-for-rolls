@@ -205,7 +205,7 @@ Everything works under 4e and 5e Test Rules, looks native to Foundry and `wfrp4e
 
 ### Settings and look
 
-- Settings: a key binding for the composer, unbound by default, and the client setting "Sound on new Prompt". There are no world settings.
+- Settings: a key binding for the composer and one for the Manager window, both unbound by default, and the client setting "Sound on new Prompt". There are no world settings.
 - Windows use Foundry's standard window and form styles. The card uses the `wfrp4e` chat-card and chat-button look. Both follow Foundry's light and dark themes. Module CSS covers only layout and status markers, with no fonts or palette of its own. Status colours come from Foundry's level-success, level-warning and level-error variables.
 - Build the UI with the `impeccable` skill.
 - WCAG 2.2 AA for everything the module draws. Every string is localized; English only.
