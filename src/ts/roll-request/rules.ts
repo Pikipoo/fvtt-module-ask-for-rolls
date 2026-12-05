@@ -19,30 +19,59 @@ export interface Participant {
 
 export type LostReason = "actorDeleted" | "ownerLost";
 
-export interface RequestedRoll {
-  id: string;
-  /** What the Responder rolls. Absent means a Characteristic Test. */
-  kind?: "characteristic" | "skill" | ItemKind | "dice";
-  /** The characteristic's key, such as "ws". */
-  characteristic: string;
-  /** For a Skill Test: the skill's name, such as "Lore (Reikland)". */
-  skill?: string;
-  /** For a Weapon Test: the kind of attack. Each Responder picks one of its weapons of that kind. */
-  attack?: Attack;
-  /** For a Test of an item: the one item the GM named for a single Participant, which it rolls. */
-  item?: NamedItem;
-  /** For a Dice Roll: the formula Foundry rolls, such as "1d10". */
-  formula?: string;
-  /** For a Dice Roll: what the GM calls it, such as "Initiative". */
-  label?: string;
+/** What a Responder rolls, by its kind: a Test, which the system's dialog rolls, or a Dice Roll. */
+export type RequestedRoll = CharacteristicTest | SkillTest | ItemTest | DiceRoll;
+
+export type RequestedTest = Exclude<RequestedRoll, DiceRoll>;
+
+/** A Test's settings: the difficulty, and the GM's other settings, named as the system's dialog names its fields. */
+export interface TestSettings {
   difficulty: string;
-  /** The GM's other settings, named as the system's dialog names its fields. Absent means 0. */
+  /** Absent means 0. */
   modifier?: number;
   slBonus?: number;
   successBonus?: number;
   SL?: number;
   advantage?: number;
   disadvantage?: number;
+}
+
+export interface CharacteristicTest extends TestSettings {
+  id: string;
+  /** Absent on a Requested Roll stored before Requested Rolls had kinds. */
+  kind?: "characteristic";
+  /** The characteristic's key, such as "ws". */
+  characteristic: string;
+}
+
+export interface SkillTest extends TestSettings {
+  id: string;
+  kind: "skill";
+  /** The skill's name, such as "Lore (Reikland)". */
+  skill: string;
+}
+
+/** A Test of an item: each Responder picks one of its items of the kind, unless the GM named one. */
+export interface ItemTest extends TestSettings {
+  id: string;
+  kind: ItemKind;
+  /** For a Weapon Test: the kind of attack, which decides the weapons to pick from. */
+  attack?: Attack;
+  /** The one item the GM named for a single Participant, which it rolls. */
+  item?: NamedItem;
+}
+
+export interface DiceRoll {
+  id: string;
+  kind: "dice";
+  /** The formula Foundry rolls, such as "1d10". */
+  formula: string;
+  /** What the GM calls it, such as "Initiative". */
+  label?: string;
+}
+
+export function isItemTest(roll: RequestedRoll): roll is ItemTest {
+  return isItemKind(roll.kind);
 }
 
 /**
@@ -88,7 +117,7 @@ export type TestRules = "4e" | "5e";
 export const settingFields = {
   "4e": ["modifier", "slBonus", "successBonus"],
   "5e": ["SL", "advantage", "disadvantage"],
-} as const satisfies Record<TestRules, readonly (keyof RequestedRoll)[]>;
+} as const satisfies Record<TestRules, readonly (keyof TestSettings)[]>;
 
 /** The GM's settings under the Test Rules, by the name of their field in the system's dialog. */
 type Settings<Rules extends TestRules> = Record<(typeof settingFields)[Rules][number], number>;
@@ -146,7 +175,10 @@ export interface RollRequest {
   cancelled?: boolean;
   /** Set once the Reveal shows the Sealed Outcomes to everyone, those still to come included. It stays set. */
   revealed?: boolean;
-  /** "Players may change settings": the Responder may change the GM's settings but the difficulty, and the characteristic. */
+  /**
+   * "Players may change settings": the Responder may change the GM's settings but the difficulty, and the
+   * characteristic.
+   */
   playersMayChange?: boolean;
   /** "Skip dialog": the roll is made at once with the GM's settings. */
   skipDialog?: boolean;
@@ -280,7 +312,7 @@ export interface RollRequestView {
 }
 
 /** The system dialog's initial fields for a Requested Roll: the GM's settings under the world's Test Rules. */
-export function dialogFields(roll: RequestedRoll, rules: TestRules): Record<string, string | number> {
+export function dialogFields(roll: RequestedTest, rules: TestRules): Record<string, string | number> {
   return { difficulty: roll.difficulty, ...settingsUnder(roll, rules) };
 }
 
@@ -299,7 +331,7 @@ export function underRules(roll: RequestedRoll, rules: TestRules): RequestedRoll
  * into SL at ±10 per SL, rounded toward 0, and adds a 4e SL bonus to the SL, so a card, a Draft or the remembered
  * choices set under 4e keep them (`wfrp4e` 10.2.1 wfrp4e.js:19052-19079). A 4e success bonus has no 5e field.
  */
-function settingsUnder(roll: RequestedRoll, rules: TestRules): Settings<"4e"> | Settings<"5e"> {
+function settingsUnder(roll: Partial<TestSettings>, rules: TestRules): Settings<"4e"> | Settings<"5e"> {
   // An emptied number field reads as null, so it counts as 0 too.
   const set = (field: keyof Settings<TestRules>) => roll[field] ?? 0;
   if (rules === "4e") return { modifier: set("modifier"), slBonus: set("slBonus"), successBonus: set("successBonus") };
@@ -409,12 +441,8 @@ export function holdsWeapon(actorType: string, equipped: boolean): boolean {
  * The ids of the items a Responder may pick to make a Test of an item: the one the GM named, or each one of the kind
  * asked for, such as its melee weapons or its spells. None when the actor has none.
  */
-export function itemChoices(roll: RequestedRoll, actor: ActorSnapshot): string[] {
-  const { kind, item, attack } = roll;
-  if (kind !== "weapon") {
-    const held = isItemKind(kind) ? actor.items[kind] : [];
-    return held.filter((id) => !item || id === item.id);
-  }
+export function itemChoices({ kind, item, attack }: ItemTest, actor: ActorSnapshot): string[] {
+  if (kind !== "weapon") return actor.items[kind].filter((id) => !item || id === item.id);
   // Every actor has the built-in Unarmed, so a melee attack is always possible.
   const weapons = [...actor.weapons, { id: unarmed, attack: "melee" }];
   return weapons.filter((weapon) => (item ? weapon.id === item.id : weapon.attack === attack)).map(({ id }) => id);
@@ -469,15 +497,15 @@ export function checkRolls(rolls: readonly RequestedRoll[], actor: ActorSnapshot
 
 /** Each kind of Test checks what the actor needs for it. Every actor can make a Characteristic Test. */
 function checkRoll(roll: RequestedRoll, actor: ActorSnapshot, skills: SkillLookup): RollCheck | undefined {
-  if (isItemKind(roll.kind)) return checkItem(roll, roll.kind, actor);
+  if (isItemTest(roll)) return checkItem(roll, actor);
   return roll.kind === "skill" && roll.skill ? checkSkill(roll.skill, actor, skills) : undefined;
 }
 
 /** A Test of an item needs one of the kind asked for, or the item the GM named, which a later Participant may lack. */
-function checkItem(roll: RequestedRoll, kind: ItemKind, actor: ActorSnapshot): RollCheck | undefined {
+function checkItem(roll: ItemTest, actor: ActorSnapshot): RollCheck | undefined {
   if (itemChoices(roll, actor).length) return undefined;
-  if (roll.item) return { cannot: kind === "weapon" ? "missingWeapon" : "missingItem" };
-  return { cannot: noneHeld[kind] };
+  if (roll.item) return { cannot: roll.kind === "weapon" ? "missingWeapon" : "missingItem" };
+  return { cannot: noneHeld[roll.kind] };
 }
 
 function checkSkill(name: string, actor: ActorSnapshot, skills: SkillLookup): RollCheck | undefined {

@@ -26,7 +26,7 @@ export function lockDialog(dialog: RollDialog): void {
   const rules = worldTestRules();
   const roll = request.rolls.find(({ id }) => id === mark.roll);
   // A trait's setup puts the trait's own difficulty over the GM's (`wfrp4e` 10.2.1 wfrp4e.js:21979-21985).
-  if (roll) Object.assign(dialog.initialFields, dialogFields(roll, rules));
+  if (roll && roll.kind !== "dice") Object.assign(dialog.initialFields, dialogFields(roll, rules));
   const locked = lockedFields(request, rules);
   // Every render redraws the fields from the dialog's state, so the lock goes back on after each one.
   dialog.addEventListener("render", () => lock(dialog.element, locked));

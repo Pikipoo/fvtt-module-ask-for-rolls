@@ -100,9 +100,7 @@ export function refreshCard(message: ChatMessage.Implementation): void {
 }
 
 function prompt(card: string, request: RollRequest, { participant, roll }: DOMStringMap): void {
-  const requested = request.rolls.find((r) => r.id === roll);
-  if (!participant || !requested) return;
-  void launch({ card, roll: requested.id, participant }, requested, request);
+  if (participant && roll) void launch({ card, roll, participant }, request);
 }
 
 /** The cards whose NPCs are being rolled for. Each recorded roll redraws the card, with the button enabled again. */
@@ -117,7 +115,7 @@ async function rollForNpcs(card: string, request: RollRequest): Promise<void> {
   rollingForNpcs.add(card);
   for (const { participant, roll } of rollsForNpcs(request)) {
     // One NPC that can't roll, such as one whose weapon is out of ammunition, doesn't stop the others.
-    await launch({ card, roll: roll.id, participant }, roll, request, { noDialog: true }).catch((error: unknown) =>
+    await launch({ card, roll: roll.id, participant }, request, { noDialog: true }).catch((error: unknown) =>
       console.error(`${moduleId} | Could not roll for an NPC`, error),
     );
   }

@@ -13,7 +13,7 @@ import {
   checkRolls,
   editable,
   isAttack,
-  isItemKind,
+  isItemTest,
   itemNoun,
   settingFields,
   underRules,
@@ -21,16 +21,19 @@ import {
   type Choices,
   type CompletionRule,
   type ItemKind,
+  type ItemTest,
   type NamedItem,
   type OutcomeVisibility,
   type Participant,
   type RequestedRoll,
+  type RequestedTest,
   type RollChecks,
   type RollRequest,
   type RollRequestEdit,
   type RollView,
   type RowView,
 } from "../roll-request/rules";
+import { requestedRoll, rollFields, type RollFields, type RollKind } from "./roll-fields";
 import { lookUpSkills, skillOptions } from "./skills";
 import ApplicationV2 = foundry.applications.api.ApplicationV2;
 import FormDataExtended = foundry.applications.ux.FormDataExtended;
@@ -51,21 +54,27 @@ const visibilities = {
   gmOnly: "ask-for-rolls.visibility.gmOnly",
 } satisfies Record<OutcomeVisibility, string>;
 
+const kinds = {
+  characteristic: "ask-for-rolls.composer.characteristicTest",
+  skill: "ask-for-rolls.composer.skillTest",
+  weapon: "ask-for-rolls.composer.weaponTest",
+  trait: "ask-for-rolls.composer.traitTest",
+  cast: "ask-for-rolls.composer.castTest",
+  channelling: "ask-for-rolls.composer.channellingTest",
+  prayer: "ask-for-rolls.composer.prayerTest",
+  dice: "ask-for-rolls.composer.diceRoll",
+} satisfies Record<RollKind, string>;
+
+const completionChoices = {
+  any: "ask-for-rolls.composer.any",
+  all: "ask-for-rolls.composer.all",
+} satisfies Record<CompletionRule, string>;
+
 interface ComposerContext {
   /** Prefixes the element ids, since several composers can be open at once. */
   rootId: string;
   participants: ReturnType<typeof participantRow>[];
-  rolls: (RequestedRoll & {
-    number: number;
-    removeLabel: string;
-    autofocus: boolean;
-    isSkill: boolean;
-    /** For a Test of an item. */
-    itemSelect?: ItemSelect;
-    isDice: boolean;
-    formulaInvalid: boolean;
-    settings: SettingInput[];
-  })[];
+  rolls: RollContext[];
   /** Set when the card being edited has a Response: its Requested Rolls can no longer change. */
   rollsLocked: boolean;
   several: boolean;
@@ -73,13 +82,22 @@ interface ComposerContext {
   completionChoices: Record<CompletionRule, string>;
   options: RequestOptions;
   note: string;
-  kinds: Record<NonNullable<RequestedRoll["kind"]>, string>;
-  characteristics: Record<string, string>;
-  skills: Record<string, string>;
+  kinds: Record<RollKind, string>;
   difficulties: Record<string, string>;
   visibilities: Record<OutcomeVisibility, string>;
   visibility: OutcomeVisibility;
   buttons: object[];
+}
+
+/** A Requested Roll's fieldset: its kind, then the fields of a Dice Roll or of a Test. */
+interface RollContext {
+  id: string;
+  kind: RollKind;
+  number: number;
+  removeLabel: string;
+  autofocus: boolean;
+  dice?: { formula: string; label: string; invalid: boolean };
+  test?: { choice: ChoiceSelect; difficulty: string; settings: SettingInput[] };
 }
 
 /** A number field for one of the GM's settings, such as the modifier. */
@@ -97,10 +115,10 @@ interface SelectOption {
 }
 
 /**
- * The select of a Test of an item. Its value is "any" item of the kind, the kind of attack for a Weapon Test, or the
- * id of the item the GM names.
+ * The select of what a Test rolls: its characteristic, its skill, or its item. An item's is "any" item of the kind, the
+ * kind of attack for a Weapon Test, or the id of the item the GM names.
  */
-interface ItemSelect {
+interface ChoiceSelect {
   label: string;
   value: string;
   options: SelectOption[];
@@ -114,8 +132,8 @@ interface ComposerForm extends RequestOptions {
   note?: string;
 }
 
-/** A Requested Roll's fields in the form, with the value of its item select (`ItemSelect`). */
-type RollForm = Partial<RequestedRoll> & { choice?: string };
+/** A Requested Roll's fields in the form, with the value of its select of what a Test rolls (`ChoiceSelect`). */
+type RollForm = Partial<RollFields> & { choice?: string };
 
 /** The GM's window for composing a Roll Request: Participants on the left, the request on the right. */
 export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
@@ -138,7 +156,10 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
   static override PARTS = {
     // Every change redraws the Participants' marks, so the list keeps its scroll position.
     participants: { template: `${templates}/composer-participants.hbs`, scrollable: [".participant-list"] },
-    request: { template: `${templates}/composer-request.hbs` },
+    request: {
+      template: `${templates}/composer-request.hbs`,
+      templates: [`${templates}/partials/_dice-fields.hbs`, `${templates}/partials/_test-fields.hbs`],
+    },
     footer: { template: "templates/generic/form-footer.hbs" },
   };
 
@@ -228,9 +249,9 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
     this.#onCard = this.#participants.map((actor) => actor.uuid!);
   }
 
-  /** Everything but the Participants, as `#body` gives them back. The settings follow the world's Test Rules. */
+  /** Everything but the Participants, as `#choices` gives them back. The settings follow the world's Test Rules. */
   #choose({ rolls, completion, playersMayChange, skipDialog, allowUntrained, visibility, note }: Choices): void {
-    this.#rolls = rolls.map((roll) => underRules(roll, worldTestRules()));
+    this.#rolls = rolls.map((roll) => rollFields(underRules(roll, worldTestRules())));
     this.#completion = completion;
     this.#options = { playersMayChange, skipDialog, allowUntrained };
     this.#visibility = visibility;
@@ -238,85 +259,60 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   override async _prepareContext(): Promise<ApplicationV2.RenderContext & ComposerContext> {
-    const count = this.#participants.length;
-    const { characteristics, difficultyLabels } = game.wfrp4e.config;
     const edited = this.#card ? cardRequest(this.#card) : undefined;
     const rollsLocked = edited ? !editable(edited).rolls : false;
-    // The settings follow the world's Test Rules, as the system's dialog does.
-    const fields = settingFields[worldTestRules()];
     const skills = await this.#skills();
-    // A Skill Test shows the list's first skill, and a Weapon Test a melee attack, until the GM picks another; the form
-    // then submits it.
-    this.#rolls = this.#rolls.map((roll) => {
-      if (roll.kind === "skill" && !roll.skill) return { ...roll, skill: skills[0] };
-      if (roll.kind === "weapon" && !roll.attack && !roll.item) return { ...roll, attack: "melee" };
-      return roll;
-    });
+    // A Skill Test shows the list's first skill until the GM picks another; the form then submits it.
+    const request = await this.#request(this.#rolls.map((roll) => withSkill(roll, skills[0])));
     // Each Participant's marks are those of its row on the card a GM would see once it is sent.
-    const { rows } = view(await this.#request(), { isGM: true }, {});
+    const { rows } = view(request, { isGM: true }, {});
     return {
       rootId: this.id,
-      participants: this.#participants.map((actor) => participantRow(actor, rows.find((row) => row.uuid === actor.uuid))),
-      rolls: this.#rolls.map((roll, index) => ({
-        ...roll,
-        number: index + 1,
-        removeLabel: game.i18n.format("ask-for-rolls.composer.removeRoll", { number: index + 1 }),
-        // Focus starts on the first control the GM can change: a disabled field cannot take it.
-        autofocus: index === 0 && !rollsLocked,
-        isSkill: roll.kind === "skill",
-        itemSelect: isItemKind(roll.kind) ? this.#itemSelect(roll, roll.kind) : undefined,
-        isDice: roll.kind === "dice",
-        formula: roll.formula ?? defaultFormula,
-        formulaInvalid: !validFormula(roll),
-        settings: fields.map((field) => ({
-          field,
-          label: game.i18n.localize(`ask-for-rolls.composer.${field}`),
-          value: roll[field] ?? 0,
-        })),
-      })),
+      participants: this.#participants.map((actor) =>
+        participantRow(actor, rows.find((row) => row.uuid === actor.uuid)),
+      ),
+      // Focus starts on the first control the GM can change: a disabled field cannot take it.
+      rolls: request.rolls.map((roll, index) =>
+        this.#rollContext(roll, index + 1, { autofocus: !rollsLocked, skills }),
+      ),
       rollsLocked,
-      several: this.#rolls.length > 1,
+      several: request.rolls.length > 1,
       completion: this.#completion,
-      completionChoices: { any: "ask-for-rolls.composer.any", all: "ask-for-rolls.composer.all" },
+      completionChoices,
       options: this.#options,
       note: this.#note,
-      kinds: {
-        characteristic: "ask-for-rolls.composer.characteristicTest",
-        skill: "ask-for-rolls.composer.skillTest",
-        weapon: "ask-for-rolls.composer.weaponTest",
-        trait: "ask-for-rolls.composer.traitTest",
-        cast: "ask-for-rolls.composer.castTest",
-        channelling: "ask-for-rolls.composer.channellingTest",
-        prayer: "ask-for-rolls.composer.prayerTest",
-        dice: "ask-for-rolls.composer.diceRoll",
-      },
-      characteristics,
-      skills: Object.fromEntries(skills.map((name) => [name, name])),
-      difficulties: difficultyLabels,
+      kinds,
+      difficulties: game.wfrp4e.config.difficultyLabels,
       visibilities,
       visibility: this.#visibility,
-      buttons: [
-        {
-          type: "submit",
-          name: "draft",
-          icon: "fa-solid fa-file-pen",
-          label: "ask-for-rolls.composer.saveDraft",
-          // An edit is saved to its card, so only a Roll Request not yet sent can be kept as a Draft.
-          hidden: !!this.#card,
-        },
-        {
-          type: "submit",
-          cssClass: "bright",
-          ...(this.#card
-            ? { icon: "fa-solid fa-floppy-disk", label: "ask-for-rolls.composer.save" }
-            : {
-                icon: "fa-solid fa-paper-plane",
-                label: game.i18n.format(`ask-for-rolls.composer.send.${pluralCategory(count)}`, { count }),
-              }),
-          disabled: count === 0,
-        },
-      ],
+      buttons: footerButtons(this.#participants.length, !!this.#card),
     };
+  }
+
+  /** A Requested Roll's fieldset. Only the first one's kind may take the focus. */
+  #rollContext(
+    roll: RequestedRoll,
+    number: number,
+    { autofocus, skills }: { autofocus: boolean; skills: string[] },
+  ): RollContext {
+    const shared: RollContext = {
+      id: roll.id,
+      kind: roll.kind ?? "characteristic",
+      number,
+      removeLabel: game.i18n.format("ask-for-rolls.composer.removeRoll", { number }),
+      autofocus: autofocus && number === 1,
+    };
+    if (roll.kind === "dice") {
+      const { formula, label = "" } = roll;
+      return { ...shared, dice: { formula, label, invalid: !validFormula(roll) } };
+    }
+    // The settings follow the world's Test Rules, as the system's dialog does.
+    const settings = settingFields[worldTestRules()].map((field) => ({
+      field,
+      label: game.i18n.localize(`ask-for-rolls.composer.${field}`),
+      value: roll[field] ?? 0,
+    }));
+    return { ...shared, test: { choice: this.#choiceSelect(roll, skills), difficulty: roll.difficulty, settings } };
   }
 
   /**
@@ -332,12 +328,24 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
     void this.render({ parts: kind ? ["participants", "request"] : ["participants"] });
   }
 
+  /** The select of what a Test rolls: the characteristics, the skills, or the items of its kind. */
+  #choiceSelect(roll: RequestedTest, skills: string[]): ChoiceSelect {
+    if (isItemTest(roll)) return this.#itemSelect(roll);
+    if (roll.kind === "skill") {
+      const options = skills.map((name) => ({ value: name, label: name }));
+      return { label: "ask-for-rolls.composer.skill", value: roll.skill, options };
+    }
+    const options = Object.entries(game.wfrp4e.config.characteristics).map(([value, label]) => ({ value, label }));
+    return { label: "ask-for-rolls.composer.characteristic", value: roll.characteristic, options };
+  }
+
   #skills(): Promise<string[]> {
     return skillOptions(this.#participants, this.#rolls.flatMap((roll) => (roll.skill ? [roll.skill] : [])));
   }
 
   /** The item select: any item of the kind, or an attack of either kind, then the items the GM may name. */
-  #itemSelect(roll: RequestedRoll, kind: ItemKind): ItemSelect {
+  #itemSelect(roll: ItemTest): ChoiceSelect {
+    const { kind } = roll;
     const noun = itemNoun(kind, worldTestRules());
     const any =
       kind === "weapon"
@@ -358,15 +366,16 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
    * The items the GM may name: those a single Participant has of the kind (`heldItems`). An item already named stays on
    * offer, so that adding a Participant never changes the Requested Roll: the others are marked if they don't have it.
    */
-  #namedItems({ item }: RequestedRoll, kind: ItemKind): NamedItem[] {
+  #namedItems({ item }: { item?: NamedItem }, kind: ItemKind): NamedItem[] {
     const [only, ...others] = this.#participants;
     const offered = only && !others.length ? heldItems(only, kind) : [];
     return item && !offered.some(({ id }) => id === item.id) ? [...offered, item] : offered;
   }
 
   /** The Roll Request as the composer would send it. */
-  async #request(): Promise<RollRequest> {
-    return { participants: await this.#checkedParticipants(this.#rolls), ...this.#body(), responses: [] };
+  async #request(rolls = this.#rolls): Promise<RollRequest> {
+    const choices = this.#choices(rolls);
+    return { participants: await this.#checkedParticipants(choices.rolls), ...choices, responses: [] };
   }
 
   /** The Participants, each checked against the Requested Rolls. */
@@ -441,10 +450,7 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
     const index = this.#participants.findIndex((p) => p.uuid === target.dataset.uuid);
     this.#participants = this.#participants.filter((p) => p.uuid !== target.dataset.uuid);
     await this.#renderParticipants();
-    // The focused button is gone: keep keyboard users in the list rather than dropping focus to the page.
-    const removeButtons = this.element.querySelectorAll<HTMLElement>("[data-action=remove]");
-    const next = removeButtons[Math.min(index, removeButtons.length - 1)];
-    (next ?? this.element.querySelector<HTMLElement>("[data-action=addSelected]"))?.focus();
+    this.#focusAfterRemove("remove", index, "addSelected");
   }
 
   static async #addRoll(this: Composer): Promise<void> {
@@ -460,10 +466,17 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
     const index = this.#rolls.findIndex((roll) => roll.id === target.dataset.id);
     this.#rolls = this.#rolls.filter((roll) => roll.id !== target.dataset.id);
     await this.render({ parts: ["participants", "request"] });
-    // As for Participants: keep keyboard users on a Remove button, or else on the Add button.
-    const removeButtons = this.element.querySelectorAll<HTMLElement>("[data-action=removeRoll]");
+    this.#focusAfterRemove("removeRoll", index, "addRoll");
+  }
+
+  /**
+   * The focused Remove button is gone: keep keyboard users on the one that took its place, or else on the last, or else
+   * on the Add button, rather than dropping the focus to the page.
+   */
+  #focusAfterRemove(action: string, index: number, add: string): void {
+    const removeButtons = this.element.querySelectorAll<HTMLElement>(`[data-action=${action}]`);
     const next = removeButtons[Math.min(index, removeButtons.length - 1)];
-    (next ?? this.element.querySelector<HTMLElement>("[data-action=addRoll]"))?.focus();
+    (next ?? this.element.querySelector<HTMLElement>(`[data-action=${add}]`))?.focus();
   }
 
   /** Keeps what the GM has entered, since rendering the request part redraws its fields. */
@@ -484,17 +497,19 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   /**
-   * A Requested Roll as the form has it. A named item replaces the attack or "any", and they replace the named item. A
-   * new kind starts on its first choice: the item select still holds the last kind's.
+   * A Requested Roll as the form has it. The select of a Test names its characteristic, its skill or its item: a named
+   * item replaces the attack or "any", and they replace the named item. A new kind starts on its first choice: the
+   * select still holds the last kind's.
    */
-  #readRoll(roll: RequestedRoll, { choice, ...fields }: RollForm = {}): RequestedRoll {
+  #readRoll(roll: RollFields, { choice, ...fields }: RollForm = {}): RollFields {
     const read = { ...roll, ...fields };
-    if (choice === undefined) return read;
+    if (choice === undefined || read.kind !== roll.kind || read.kind === "dice") return read;
+    if (read.kind === "characteristic") return { ...read, characteristic: choice };
+    if (read.kind === "skill") return { ...read, skill: choice };
     const { attack, item, ...rest } = read;
-    if (rest.kind !== roll.kind || !isItemKind(rest.kind)) return rest;
-    const named = this.#namedItems(roll, rest.kind).find(({ id }) => id === choice);
+    const named = this.#namedItems(roll, read.kind).find(({ id }) => id === choice);
     if (named) return { ...rest, item: named };
-    return rest.kind === "weapon" && isAttack(choice) ? { ...rest, attack: choice } : rest;
+    return read.kind === "weapon" && isAttack(choice) ? { ...rest, attack: choice } : rest;
   }
 
   static async #send(
@@ -508,27 +523,36 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
     if (!toDraft && !this.#participants.length) return;
     // Disabled fields are not submitted, so the form holds Requested Rolls only if it let the GM change them.
     const rollsOffered = this.#readForm(formData).rolls !== undefined;
-    // A thrown error keeps the composer open and shows as a notification (application.mjs:2159-2175).
-    const invalid = this.#rolls.findIndex((roll) => !validFormula(roll));
-    if (invalid !== -1) {
-      // Keyboard and screen reader users are taken to the formula, whose error describes it (aria-describedby).
-      this.element.querySelector<HTMLElement>(`[name="rolls.${this.#rolls[invalid]!.id}.formula"]`)?.focus();
-      throw new Error(game.i18n.format("ask-for-rolls.composer.formulaRefused", { number: invalid + 1 }));
-    }
-    if (toDraft) {
-      // Once saved, the composer holds that Draft, so a second click updates it rather than saving a copy.
-      this.#draft ??= foundry.utils.randomID();
-      await saveDraft({ id: this.#draft, request: await this.#request() });
-      notify("info", "ask-for-rolls.composer.draftSaved", { localize: true });
-      return;
-    }
-    if (this.#card) {
-      await this.#save(this.#card, rollsOffered);
-      return;
-    }
+    this.#refuseInvalidFormula();
+    if (toDraft) return this.#saveDraft();
+    if (this.#card) return this.#save(this.#card, rollsOffered);
+    await this.#post();
+  }
+
+  /**
+   * Refuses a Dice Roll whose formula Foundry can't roll. The error keeps the composer open and shows as a notification
+   * (application.mjs:2159-2175).
+   */
+  #refuseInvalidFormula(): void {
+    const invalid = this.#choices().rolls.findIndex((roll) => !validFormula(roll));
+    if (invalid === -1) return;
+    // Keyboard and screen reader users are taken to the formula, whose error describes it (aria-describedby).
+    this.element.querySelector<HTMLElement>(`[name="rolls.${this.#rolls[invalid]!.id}.formula"]`)?.focus();
+    throw new Error(game.i18n.format("ask-for-rolls.composer.formulaRefused", { number: invalid + 1 }));
+  }
+
+  async #saveDraft(): Promise<void> {
+    // Once saved, the composer holds that Draft, so a second click updates it rather than saving a copy.
+    this.#draft ??= foundry.utils.randomID();
+    await saveDraft({ id: this.#draft, request: await this.#request() });
+    notify("info", "ask-for-rolls.composer.draftSaved", { localize: true });
+  }
+
+  /** Posts the card, remembers the choices for the next Roll Request, and removes the Draft it was. */
+  async #post(): Promise<void> {
     await postCard(await this.#request(), this.#whisper());
     // Not awaited: the card is out, and a failure here must not keep the composer open to send it twice.
-    void game.settings.set(moduleId, "choices", this.#body());
+    void game.settings.set(moduleId, "choices", this.#choices());
     if (this.#draft) await deleteDraft(this.#draft);
   }
 
@@ -543,10 +567,11 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
     if (rollsOffered && !allowed.rolls) {
       notify("warn", "ask-for-rolls.composer.rollsKept", { localize: true });
     }
+    const choices = this.#choices();
     // Checked against the Requested Rolls the card keeps, which are not the composer's once a Response exists.
-    const participants = await this.#checkedParticipants(allowed.rolls ? this.#rolls : request.rolls);
+    const participants = await this.#checkedParticipants(allowed.rolls ? choices.rolls : request.rolls);
     const edit: RollRequestEdit = {
-      ...this.#body(),
+      ...choices,
       added: participants.filter((p) => !this.#onCard.includes(p.uuid)),
       removed: this.#onCard.filter((uuid) => !participants.some((p) => p.uuid === uuid)),
       checks: Object.fromEntries(participants.map((p) => [p.uuid, p.checks ?? {}])),
@@ -554,10 +579,10 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
     updateCard(card, { type: "rollRequestEdited", edit }, this.#whisper());
   }
 
-  /** What a new Roll Request and an edit share. */
-  #body(): Choices {
+  /** What a new Roll Request and an edit share: everything but the Participants. */
+  #choices(rolls = this.#rolls): Choices {
     return {
-      rolls: this.#rolls,
+      rolls: rolls.map(requestedRoll),
       completion: this.#completion,
       ...this.#options,
       note: this.#note.trim(),
@@ -573,17 +598,39 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 }
 
-/** An empty characteristic or skill shows the list's first option, and the form then supplies it. */
-function newRoll(): RequestedRoll {
-  return { id: foundry.utils.randomID(), kind: "characteristic", characteristic: "", difficulty: "challenging" };
+/** An empty characteristic shows the list's first option, and the form then supplies it. */
+function newRoll(): RollFields {
+  return { id: foundry.utils.randomID(), kind: "characteristic", difficulty: "challenging" };
 }
 
-/** A Dice Roll starts on this formula, so that choosing it never shows an error. */
-const defaultFormula = "1d10";
+function withSkill(roll: RollFields, skill: string | undefined): RollFields {
+  return roll.kind === "skill" && !roll.skill ? { ...roll, skill } : roll;
+}
 
 /** A Dice Roll's formula must be one Foundry can roll. A Test has none. */
-function validFormula({ kind, formula = defaultFormula }: RequestedRoll): boolean {
-  return kind !== "dice" || Roll.validate(formula);
+function validFormula(roll: RequestedRoll): boolean {
+  return roll.kind !== "dice" || Roll.validate(roll.formula);
+}
+
+/** Save as Draft, which only a Roll Request not yet sent has, and Send, or Save for an edit. */
+function footerButtons(count: number, editing: boolean): object[] {
+  const send = editing
+    ? { icon: "fa-solid fa-floppy-disk", label: "ask-for-rolls.composer.save" }
+    : {
+        icon: "fa-solid fa-paper-plane",
+        label: game.i18n.format(`ask-for-rolls.composer.send.${pluralCategory(count)}`, { count }),
+      };
+  return [
+    // An edit is saved to its card, so it can't be kept as a Draft.
+    {
+      type: "submit",
+      name: "draft",
+      icon: "fa-solid fa-file-pen",
+      label: "ask-for-rolls.composer.saveDraft",
+      hidden: editing,
+    },
+    { type: "submit", cssClass: "bright", ...send, disabled: count === 0 },
+  ];
 }
 
 /**

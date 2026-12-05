@@ -28,11 +28,14 @@ import {
   type CompletionRule,
   type Draft,
   type ItemKind,
+  type ItemTest,
   type Outcomes,
   type RequestedRoll,
+  type RequestedTest,
   type RollRequest,
   type RollRequestEdit,
   type SkillLookup,
+  type SkillTest,
   type Viewer,
 } from "./rules";
 
@@ -833,14 +836,7 @@ describe("the tally", () => {
 });
 
 describe("a Dice Roll", () => {
-  const initiative: RequestedRoll = {
-    id: "initiative",
-    kind: "dice",
-    formula: "1d10",
-    label: "Initiative",
-    characteristic: "",
-    difficulty: "",
-  };
+  const initiative: RequestedRoll = { id: "initiative", kind: "dice", formula: "1d10", label: "Initiative" };
   const climb: RequestedRoll = { id: "climb", characteristic: "s", difficulty: "challenging" };
   const initiativeOnly: RollRequest = { ...request, rolls: [initiative] };
   const rolled: Outcomes = {
@@ -1065,7 +1061,7 @@ describe("the GM's settings", () => {
   });
 
   test("round a modifier toward 0 as they turn into SL, as the 5e dialog does", () => {
-    const roll = (modifier: number): RequestedRoll => ({ id: "roll1", characteristic: "ag", difficulty: "hard", modifier });
+    const roll = (modifier: number): RequestedTest => ({ id: "roll1", characteristic: "ag", difficulty: "hard", modifier });
     expect([-15, -5, 5, 19].map((modifier) => dialogFields(roll(modifier), "5e").SL)).toEqual([-1, 0, 0, 1]);
   });
 
@@ -1100,7 +1096,7 @@ describe("a Requested Roll opened in the composer", () => {
   });
 
   test("keeps a Dice Roll as it is", () => {
-    const initiative: RequestedRoll = { id: "roll1", kind: "dice", formula: "1d10", characteristic: "", difficulty: "" };
+    const initiative: RequestedRoll = { id: "roll1", kind: "dice", formula: "1d10" };
     expect(underRules(initiative, "5e")).toEqual(initiative);
   });
 });
@@ -1659,14 +1655,8 @@ describe("the skill list", () => {
 });
 
 // Lore (Magic) is advanced and rolls Int; Perception is basic. No compendium holds Gossip.
-const loreMagic: RequestedRoll = {
-  id: "lore",
-  kind: "skill",
-  skill: "Lore (Magic)",
-  characteristic: "",
-  difficulty: "challenging",
-};
-const perception: RequestedRoll = { id: "look", kind: "skill", skill: "Perception", characteristic: "", difficulty: "easy" };
+const loreMagic: SkillTest = { id: "lore", kind: "skill", skill: "Lore (Magic)", difficulty: "challenging" };
+const perception: SkillTest = { id: "look", kind: "skill", skill: "Perception", difficulty: "easy" };
 const skills: SkillLookup = {
   "Lore (Magic)": { advanced: true, characteristic: "int" },
   Perception: { advanced: false, characteristic: "i" },
@@ -1692,13 +1682,13 @@ describe("the can-roll checks", () => {
     expect(checkRolls([perception], novice, skills)).toEqual({});
   });
 
-  test("leave unmarked a Characteristic Test, even one that kept a skill from the composer's form", () => {
-    const fellowship: RequestedRoll = { ...loreMagic, kind: "characteristic", characteristic: "fel" };
+  test("leave unmarked a Characteristic Test, even one stored with a skill the composer's form kept", () => {
+    const fellowship = { ...loreMagic, kind: "characteristic" as const, characteristic: "fel" };
     expect(checkRolls([fellowship], novice, skills)).toEqual({});
   });
 
-  test("leave unmarked a Dice Roll, which any actor can make, even one that kept a skill from the composer's form", () => {
-    const initiative: RequestedRoll = { ...loreMagic, kind: "dice", formula: "1d10" };
+  test("leave unmarked a Dice Roll, which any actor can make, even one stored with a skill the form kept", () => {
+    const initiative = { ...loreMagic, kind: "dice" as const, formula: "1d10" };
     expect(checkRolls([initiative], novice, skills)).toEqual({});
   });
 
@@ -1820,11 +1810,11 @@ describe("an edit of the Requested Rolls", () => {
   });
 });
 
-const meleeAttack: RequestedRoll = { id: "strike", kind: "weapon", attack: "melee", characteristic: "", difficulty: "challenging" };
-const rangedAttack: RequestedRoll = { ...meleeAttack, id: "shoot", attack: "ranged" };
+const meleeAttack: ItemTest = { id: "strike", kind: "weapon", attack: "melee", difficulty: "challenging" };
+const rangedAttack: ItemTest = { ...meleeAttack, id: "shoot", attack: "ranged" };
 /** A Weapon Test of one weapon, which the GM names for a single Participant. */
-function named(id: string, name: string): RequestedRoll {
-  return { id: "named", kind: "weapon", item: { id, name }, characteristic: "", difficulty: "challenging" };
+function named(id: string, name: string): ItemTest {
+  return { id: "named", kind: "weapon", item: { id, name }, difficulty: "challenging" };
 }
 // Equipped: a sword and a dagger for melee, and a bow.
 const fighter: ActorSnapshot = {
@@ -1901,8 +1891,8 @@ describe("a Participant with no ranged weapon", () => {
 });
 
 /** A Test of a trait, a spell or a prayer, of an item of the kind that each Responder picks. */
-function anyOf(kind: "trait" | "cast" | "channelling" | "prayer"): RequestedRoll {
-  return { id: kind, kind, characteristic: "", difficulty: "challenging" };
+function anyOf(kind: "trait" | "cast" | "channelling" | "prayer"): ItemTest {
+  return { id: kind, kind, difficulty: "challenging" };
 }
 // A creature that casts and prays: Bite is its rollable trait in use, Dart a petty spell, Fireball a spell of Fire.
 const shaman: ActorSnapshot = {
@@ -1922,7 +1912,7 @@ describe("the items a Responder may pick", () => {
   });
 
   test("for a spell the GM named are that spell only", () => {
-    const fireball: RequestedRoll = { ...anyOf("cast"), item: { id: "fireball", name: "Fireball" } };
+    const fireball: ItemTest = { ...anyOf("cast"), item: { id: "fireball", name: "Fireball" } };
     expect(itemChoices(fireball, shaman)).toEqual(["fireball"]);
   });
 });
@@ -1950,7 +1940,7 @@ describe("the can-roll checks of a Test of a trait, a spell or a prayer", () => 
   });
 
   test("refuse an item the GM named to an actor without it, such as a Participant added later", () => {
-    const blessing: RequestedRoll = { ...anyOf("prayer"), item: { id: "blessing", name: "Blessing of Battle" } };
+    const blessing: ItemTest = { ...anyOf("prayer"), item: { id: "blessing", name: "Blessing of Battle" } };
     expect(checkRolls([blessing], wizard, skills)).toEqual({ prayer: { cannot: "missingItem" } });
     expect(checkRolls([blessing], shaman, skills)).toEqual({});
   });

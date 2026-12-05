@@ -14,7 +14,8 @@ interface SelectQuestion {
 }
 
 /** Asks for one of the options, in a modal select. Undefined when the dialog is closed instead. */
-export async function askSelect({ title, label, options, ok, sort = false }: SelectQuestion): Promise<string | undefined> {
+export async function askSelect(question: SelectQuestion): Promise<string | undefined> {
+  const { title, label, options, ok, sort = false } = question;
   const input = createSelectInput({ name: "choice", options, sort, autofocus: true });
   // Several can be open at once, so each needs its own ids.
   const group = createFormGroup({ label, localize: true, input, rootId: `${moduleId}-${foundry.utils.randomID()}` });
