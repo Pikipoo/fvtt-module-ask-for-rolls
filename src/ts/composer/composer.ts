@@ -1,6 +1,13 @@
 import { moduleId } from "../constants";
 import { postCard } from "../roll-request/card";
-import type { CompletionRule, RequestedRoll } from "../roll-request/rules";
+import {
+  cardWhisper,
+  type CompletionRule,
+  type OutcomeVisibility,
+  type Participant,
+  type RequestedRoll,
+  type RollRequest,
+} from "../roll-request/rules";
 import ApplicationV2 = foundry.applications.api.ApplicationV2;
 import FormDataExtended = foundry.applications.ux.FormDataExtended;
 
@@ -12,6 +19,12 @@ const composerId = `${moduleId}-composer`;
 
 type ActorDocument = Actor.Implementation;
 
+const visibilities = {
+  public: "ask-for-rolls.visibility.public",
+  private: "ask-for-rolls.visibility.private",
+  gmOnly: "ask-for-rolls.visibility.gmOnly",
+} satisfies Record<OutcomeVisibility, string>;
+
 interface ComposerContext {
   participants: ReturnType<typeof participantRow>[];
   rolls: (RequestedRoll & { number: number; removeLabel: string })[];
@@ -21,6 +34,8 @@ interface ComposerContext {
   note: string;
   characteristics: Record<string, string>;
   difficulties: Record<string, string>;
+  visibilities: Record<OutcomeVisibility, string>;
+  visibility: OutcomeVisibility;
   buttons: object[];
 }
 
@@ -28,6 +43,7 @@ interface ComposerContext {
 interface ComposerForm {
   rolls?: Record<string, Pick<RequestedRoll, "characteristic" | "difficulty">>;
   completion?: CompletionRule;
+  visibility?: OutcomeVisibility;
   note?: string;
 }
 
@@ -58,6 +74,7 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
   #participants = uniqueByUuid(initialParticipants());
   #rolls = [newRoll()];
   #completion: CompletionRule = "any";
+  #visibility: OutcomeVisibility = "public";
   #note = "";
 
   override async _prepareContext(): Promise<ApplicationV2.RenderContext & ComposerContext> {
@@ -76,6 +93,8 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
       note: this.#note,
       characteristics,
       difficulties: difficultyLabels,
+      visibilities,
+      visibility: this.#visibility,
       buttons: [
         {
           type: "submit",
@@ -174,9 +193,10 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
 
   /** Keeps what the GM has entered, since rendering the request part redraws its fields. */
   #readForm(formData = new FormDataExtended(this.element as HTMLFormElement)): void {
-    const { rolls, completion, note } = foundry.utils.expandObject(formData.object) as ComposerForm;
+    const { rolls, completion, visibility, note } = foundry.utils.expandObject(formData.object) as ComposerForm;
     this.#rolls = this.#rolls.map((roll) => ({ ...roll, ...rolls?.[roll.id] }));
     if (completion) this.#completion = completion;
+    if (visibility) this.#visibility = visibility;
     this.#note = note ?? "";
   }
 
@@ -188,14 +208,17 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
   ): Promise<void> {
     if (!this.#participants.length) return;
     this.#readForm(formData);
-    await postCard({
-      // World and token actors always have a uuid; only unsaved documents lack one.
-      participants: this.#participants.map(({ uuid, name }) => ({ uuid: uuid!, name })),
+    const request: RollRequest = {
+      participants: this.#participants.map(toParticipant),
       rolls: this.#rolls,
       completion: this.#completion,
       note: this.#note.trim(),
+      visibility: this.#visibility,
       responses: [],
-    });
+    };
+    const gms = game.users.filter((user) => user.isGM).map((user) => user.id!);
+    const owners = this.#participants.flatMap((actor) => playerOwners(actor).map((user) => user.id!));
+    await postCard(request, cardWhisper(request.visibility, gms, owners));
   }
 }
 
@@ -215,9 +238,7 @@ function pluralCategory(count: number): Intl.LDMLPluralRule {
 }
 
 function participantRow(actor: ActorDocument) {
-  const owners = game.users
-    .filter((user) => !user.isGM && actor.testUserPermission(user, "OWNER"))
-    .map((user) => user.name);
+  const owners = playerOwners(actor).map((user) => user.name);
   return {
     uuid: actor.uuid,
     name: actor.name,
@@ -225,6 +246,16 @@ function participantRow(actor: ActorDocument) {
     owners: owners.join(", ") || game.i18n.localize("ask-for-rolls.composer.noOwner"),
     removeLabel: game.i18n.format("ask-for-rolls.composer.remove", { name: actor.name }),
   };
+}
+
+function toParticipant(actor: ActorDocument): Participant {
+  // World and token actors always have a uuid; only unsaved documents lack one.
+  return { uuid: actor.uuid!, name: actor.name, npc: !playerOwners(actor).length };
+}
+
+/** The players who own an actor. An actor with none is an NPC. */
+function playerOwners(actor: ActorDocument): User.Implementation[] {
+  return game.users.filter((user) => !user.isGM && actor.testUserPermission(user, "OWNER"));
 }
 
 /** The selected tokens' actors, or else every player's assigned character. */

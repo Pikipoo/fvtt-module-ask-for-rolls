@@ -19,11 +19,13 @@ export function loadCardTemplate(): Promise<unknown> {
   return foundry.applications.handlebars.getTemplate(template);
 }
 
-export async function postCard(request: RollRequest): Promise<void> {
+/** Posts the card, whispered to `whisper` (from `cardWhisper`), or to everyone when it is empty. */
+export async function postCard(request: RollRequest, whisper: string[]): Promise<void> {
   await ChatMessage.implementation.create({
     // Shown only where the module is not active: the card draws itself on render.
     content: `<p>${describeRolls(request)}</p>`,
     speaker: { alias: game.user.name },
+    whisper,
     flags: { [moduleId]: { request } },
   });
 }
@@ -52,7 +54,7 @@ export function renderCard(message: ChatMessage.Implementation, html: HTMLElemen
 function prompt(card: string, request: RollRequest, { participant, roll }: DOMStringMap): void {
   const requested = request.rolls.find((r) => r.id === roll);
   if (!participant || !requested) return;
-  void launch({ card, roll: requested.id, participant }, requested);
+  void launch({ card, roll: requested.id, participant }, requested, request.visibility);
 }
 
 function excuse(card: string, { participant }: DOMStringMap): void {
@@ -72,6 +74,7 @@ function cardContext(request: RollRequest) {
   const owned = request.participants
     .map((p) => p.uuid)
     .filter((uuid) => (fromUuidSync(uuid) as Actor.Implementation | null)?.isOwner);
+  // The roll messages reach every client (the server does not filter whispers): `view` decides what shows.
   const shown = view(request, { isGM: game.user.isGM, owned }, readOutcomes(request));
   const several = request.rolls.length > 1;
   return {
