@@ -86,6 +86,9 @@ export const settingFields = {
   "5e": ["SL", "advantage", "disadvantage"],
 } as const satisfies Record<TestRules, readonly (keyof RequestedRoll)[]>;
 
+/** The GM's settings under the Test Rules, by the name of their field in the system's dialog. */
+type Settings<Rules extends TestRules> = Record<(typeof settingFields)[Rules][number], number>;
+
 /** Who may see an Outcome. */
 export type OutcomeVisibility = "public" | "sealed" | "private" | "gmOnly";
 
@@ -269,11 +272,30 @@ export interface RollRequestView {
 
 /** The system dialog's initial fields for a Requested Roll: the GM's settings under the world's Test Rules. */
 export function dialogFields(roll: RequestedRoll, rules: TestRules): Record<string, string | number> {
+  return { difficulty: roll.difficulty, ...settingsUnder(roll, rules) };
+}
+
+/**
+ * A Requested Roll that the composer opens, with the GM's settings under the world's Test Rules in place of any others,
+ * so that it shows and sends what the system's dialog will roll.
+ */
+export function underRules(roll: RequestedRoll, rules: TestRules): RequestedRoll {
+  if (roll.kind === "dice") return roll;
+  const { modifier, slBonus, successBonus, SL, advantage, disadvantage, ...test } = roll;
+  return { ...test, ...settingsUnder(roll, rules) };
+}
+
+/**
+ * The GM's settings under the Test Rules, 0 where the GM set none. Under 5e the system's dialog turns a 4e modifier
+ * into SL at ±10 per SL, rounded toward 0, and adds a 4e SL bonus to the SL, so a card, a Draft or the remembered
+ * choices set under 4e keep them (`wfrp4e` 10.2.1 wfrp4e.js:19052-19079). A 4e success bonus has no 5e field.
+ */
+function settingsUnder(roll: RequestedRoll, rules: TestRules): Settings<"4e"> | Settings<"5e"> {
   // An emptied number field reads as null, so it counts as 0 too.
-  return Object.fromEntries([
-    ["difficulty", roll.difficulty],
-    ...settingFields[rules].map((field) => [field, roll[field] ?? 0]),
-  ]);
+  const set = (field: keyof Settings<TestRules>) => roll[field] ?? 0;
+  if (rules === "4e") return { modifier: set("modifier"), slBonus: set("slBonus"), successBonus: set("successBonus") };
+  const SL = set("SL") + Math.trunc(set("modifier") / 10) + set("slBonus");
+  return { SL, advantage: set("advantage"), disadvantage: set("disadvantage") };
 }
 
 /**

@@ -14,6 +14,7 @@ import {
   itemNoun,
   settingFields,
   skillList,
+  underRules,
   view,
   type Attack,
   type Choices,
@@ -227,9 +228,9 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
     this.#onCard = this.#participants.map((actor) => actor.uuid!);
   }
 
-  /** Everything but the Participants, as `#body` gives them back. */
+  /** Everything but the Participants, as `#body` gives them back. The settings follow the world's Test Rules. */
   #choose({ rolls, completion, playersMayChange, skipDialog, allowUntrained, visibility, note }: Choices): void {
-    this.#rolls = rolls;
+    this.#rolls = rolls.map((roll) => underRules(roll, worldTestRules()));
     this.#completion = completion;
     this.#options = { playersMayChange, skipDialog, allowUntrained };
     this.#visibility = visibility;

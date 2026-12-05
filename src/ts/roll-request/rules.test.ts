@@ -20,6 +20,7 @@ import {
   rollsForNpcs,
   skillList,
   unarmed,
+  underRules,
   view,
   withDraft,
   withoutDraft,
@@ -1013,6 +1014,51 @@ describe("the GM's settings", () => {
   test("count a setting the GM left out as 0", () => {
     const plain: RequestedRoll = { id: "roll1", characteristic: "ag", difficulty: "average" };
     expect(dialogFields(plain, "5e")).toEqual({ difficulty: "average", SL: 0, advantage: 0, disadvantage: 0 });
+  });
+
+  // A card or a Draft set under 4e and rolled after the world switched to 5e.
+  test("set under 4e turn into SL under 5e, a modifier at ±10 per SL and an SL bonus as it is, as the 5e dialog does", () => {
+    expect(dialogFields(agility, "5e")).toEqual({ difficulty: "hard", SL: 3, advantage: 0, disadvantage: 0 });
+  });
+
+  test("round a modifier toward 0 as they turn into SL, as the 5e dialog does", () => {
+    const roll = (modifier: number): RequestedRoll => ({ id: "roll1", characteristic: "ag", difficulty: "hard", modifier });
+    expect([-15, -5, 5, 19].map((modifier) => dialogFields(roll(modifier), "5e").SL)).toEqual([-1, 0, 0, 1]);
+  });
+
+  test("set under 4e add to the SL the GM set under 5e", () => {
+    expect(dialogFields({ ...agility, SL: 1 }, "5e")).toMatchObject({ SL: 4 });
+  });
+});
+
+describe("a Requested Roll opened in the composer", () => {
+  test("keeps only the settings of the world's Test Rules, a 4e modifier and SL bonus turned into 5e SL", () => {
+    const set: RequestedRoll = { id: "roll1", characteristic: "ag", difficulty: "hard", modifier: 20, slBonus: 1, successBonus: 2 };
+    expect(underRules(set, "5e")).toEqual({
+      id: "roll1",
+      characteristic: "ag",
+      difficulty: "hard",
+      SL: 3,
+      advantage: 0,
+      disadvantage: 0,
+    });
+  });
+
+  test("leaves a 5e SL out under 4e, which has no field for it", () => {
+    const set: RequestedRoll = { id: "roll1", characteristic: "ag", difficulty: "hard", SL: 2, advantage: 1 };
+    expect(underRules(set, "4e")).toEqual({
+      id: "roll1",
+      characteristic: "ag",
+      difficulty: "hard",
+      modifier: 0,
+      slBonus: 0,
+      successBonus: 0,
+    });
+  });
+
+  test("keeps a Dice Roll as it is", () => {
+    const initiative: RequestedRoll = { id: "roll1", kind: "dice", formula: "1d10", characteristic: "", difficulty: "" };
+    expect(underRules(initiative, "5e")).toEqual(initiative);
   });
 });
 
