@@ -14,7 +14,11 @@
         <div class="card-result">
           {{#if label}}<span class="roll-label">{{label}}</span>{{/if}}
           {{#if outcome}}
-          {{#if outcome.succeeded}}
+          {{#if isTotal}}
+          <span class="outcome outcome-total">
+            <i class="fa-solid fa-dice-d6" inert></i> {{localize "ask-for-rolls.card.total" total=outcome.label}}
+          </span>
+          {{else if outcome.succeeded}}
           <span class="outcome outcome-success"><i class="fa-solid fa-circle-check" inert></i> {{outcome.label}}</span>
           {{else}}
           <span class="outcome outcome-failure"><i class="fa-solid fa-circle-xmark" inert></i> {{outcome.label}}</span>
@@ -42,7 +46,7 @@
 
   <footer class="card-summary">
     <span class="status status-{{status}}"><i class="{{statusIcon}}" inert></i> {{statusLabel}}</span>
-    {{#if tally}}<span class="card-tally">{{tally}}</span>{{/if}}
+    {{#if tally.length}}<span class="card-tally">{{#each tally}}<span>{{this}}</span>{{/each}}</span>{{/if}}
   </footer>
 
   {{#if canCancel}}

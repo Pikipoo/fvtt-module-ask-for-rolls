@@ -4,6 +4,7 @@ import {
   cardWhisper,
   dialogFields,
   lockedFields,
+  messageMode,
   notices,
   rollMode,
   skillList,
@@ -237,6 +238,80 @@ describe("the tally", () => {
   test("does not count as a success a Response whose roll message is gone", () => {
     const answered = respond(request, "Actor.ingrid", "msgDeleted");
     expect(view(answered, gm, outcomes).tally).toEqual({ succeeded: 0, responded: 1 });
+  });
+});
+
+describe("a Dice Roll", () => {
+  const initiative: RequestedRoll = {
+    id: "initiative",
+    kind: "dice",
+    formula: "1d10",
+    label: "Initiative",
+    characteristic: "",
+    difficulty: "",
+  };
+  const climb: RequestedRoll = { id: "climb", characteristic: "s", difficulty: "challenging" };
+  const initiativeOnly: RollRequest = { ...request, rolls: [initiative] };
+  const rolled: Outcomes = {
+    ...outcomes,
+    msgIngridInitiative: { total: 4, label: "4" },
+    msgBrunoInitiative: { total: 9, label: "9" },
+  };
+
+  /** Initiative beside a Strength Test, under the given Completion Rule. */
+  function withClimb(completion: CompletionRule): RollRequest {
+    return { ...request, rolls: [climb, initiative], completion };
+  }
+
+  test("counts in the tally neither as a success nor as a failure", () => {
+    const climbed = respond(withClimb("all"), "Actor.ingrid", "msgIngrid", "climb");
+    const answered = respond(climbed, "Actor.ingrid", "msgIngridInitiative", "initiative");
+    expect(view(answered, gm, rolled).tally).toEqual({ succeeded: 1, responded: 1 });
+  });
+
+  test("lists its totals in the Summary, highest first", () => {
+    const ingridRolled = respond(initiativeOnly, "Actor.ingrid", "msgIngridInitiative", "initiative");
+    const answered = respond(ingridRolled, "Actor.bruno", "msgBrunoInitiative", "initiative");
+    expect(view(answered, gm, rolled).totals).toEqual([
+      { roll: initiative, outcomes: [rolled.msgBrunoInitiative, rolled.msgIngridInitiative] },
+    ]);
+  });
+
+  test("lists no totals until it is rolled, nor for a Test", () => {
+    const climbed = respond(withClimb("all"), "Actor.ingrid", "msgIngrid", "climb");
+    expect(view(climbed, gm, rolled).totals).toEqual([]);
+  });
+
+  test("lists only the totals a player may see", () => {
+    const privately: RollRequest = { ...initiativeOnly, visibility: "private" };
+    const ingridRolled = respond(privately, "Actor.ingrid", "msgIngridInitiative", "initiative");
+    const answered = respond(ingridRolled, "Actor.bruno", "msgBrunoInitiative", "initiative");
+    expect(view(answered, ingridsPlayer, rolled).totals).toEqual([
+      { roll: initiative, outcomes: [rolled.msgIngridInitiative] },
+    ]);
+  });
+
+  test("shows its total as the Outcome on its Participant's row", () => {
+    const answered = respond(withClimb("any"), "Actor.ingrid", "msgIngridInitiative", "initiative");
+    expect(view(answered, ingridsPlayer, rolled).rows[0]?.rolls.map((entry) => entry.outcome)).toEqual([
+      undefined,
+      { total: 4, label: "4" },
+    ]);
+  });
+
+  test.each(["climb", "initiative"])("beside a Test under any, makes a Participant Done once it rolls %s", (roll) => {
+    const answered = respond(withClimb("any"), "Actor.ingrid", "msgFirst", roll);
+    expect(view(answered, gm, rolled).rows.map((row) => row.status)).toEqual(["done", "pending"]);
+  });
+
+  test.each([
+    ["climb", "initiative"],
+    ["initiative", "climb"],
+  ])("beside a Test under all, makes a Participant Done only after both, %s then %s", (first, second) => {
+    const once = respond(withClimb("all"), "Actor.ingrid", "msgFirst", first);
+    expect(view(once, gm, rolled).rows[0]).toMatchObject({ status: "pending", progress: { answered: 1, total: 2 } });
+    const answered = respond(once, "Actor.ingrid", "msgSecond", second);
+    expect(view(answered, gm, rolled).rows[0]?.status).toBe("done");
   });
 });
 
@@ -510,6 +585,14 @@ describe("the Outcome Visibility", () => {
     ["gmOnly", "blindroll"],
   ] as const)("%s makes the Responses' rolls in the %s mode", (visibility, mode) => {
     expect(rollMode(visibility)).toBe(mode);
+  });
+
+  test.each([
+    ["public", "public"],
+    ["private", "gm"],
+    ["gmOnly", "blind"],
+  ] as const)("%s posts a Dice Roll's message in the %s mode", (visibility, mode) => {
+    expect(messageMode(visibility)).toBe(mode);
   });
 
   test("public whispers the card to no one, so that everyone sees it", () => {

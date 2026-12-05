@@ -10,7 +10,22 @@
         {{selectOptions @root.kinds selected=kind localize=true}}
       </select>
     </div>
-    {{#if isSkill}}
+    {{#if isDice}}
+    <div class="form-group stacked">
+      <label for="ask-for-rolls-formula-{{id}}">{{localize "ask-for-rolls.composer.formula"}}</label>
+      <input id="ask-for-rolls-formula-{{id}}" type="text" name="rolls.{{id}}.formula" value="{{formula}}"
+             {{#if formulaInvalid}}aria-invalid="true" aria-describedby="ask-for-rolls-formula-error-{{id}}"{{/if}}>
+    </div>
+    {{#if formulaInvalid}}
+    <p id="ask-for-rolls-formula-error-{{id}}" class="formula-error">
+      <i class="fa-solid fa-circle-exclamation" inert></i> {{localize "ask-for-rolls.composer.formulaInvalid"}}
+    </p>
+    {{/if}}
+    <div class="form-group stacked">
+      <label for="ask-for-rolls-label-{{id}}">{{localize "ask-for-rolls.composer.label"}}</label>
+      <input id="ask-for-rolls-label-{{id}}" type="text" name="rolls.{{id}}.label" value="{{label}}">
+    </div>
+    {{else if isSkill}}
     <div class="form-group stacked">
       <label for="ask-for-rolls-skill-{{id}}">{{localize "ask-for-rolls.composer.skill"}}</label>
       <select id="ask-for-rolls-skill-{{id}}" name="rolls.{{id}}.skill">
@@ -25,6 +40,7 @@
       </select>
     </div>
     {{/if}}
+    {{#unless isDice}}
     <div class="roll-settings">
       <div class="form-group stacked">
         <label for="ask-for-rolls-difficulty-{{id}}">{{localize "ask-for-rolls.composer.difficulty"}}</label>
@@ -39,6 +55,7 @@
       </div>
       {{/each}}
     </div>
+    {{/unless}}
     {{#if @root.several}}
     <button type="button" class="icon fa-solid fa-xmark" data-action="removeRoll" data-id="{{id}}"
             aria-label="{{removeLabel}}" data-tooltip></button>

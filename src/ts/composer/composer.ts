@@ -32,7 +32,14 @@ const visibilities = {
 
 interface ComposerContext {
   participants: ReturnType<typeof participantRow>[];
-  rolls: (RequestedRoll & { number: number; removeLabel: string; isSkill: boolean; settings: SettingInput[] })[];
+  rolls: (RequestedRoll & {
+    number: number;
+    removeLabel: string;
+    isSkill: boolean;
+    isDice: boolean;
+    formulaInvalid: boolean;
+    settings: SettingInput[];
+  })[];
   several: boolean;
   completion: CompletionRule;
   completionChoices: Record<CompletionRule, string>;
@@ -105,6 +112,9 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
         number: index + 1,
         removeLabel: game.i18n.format("ask-for-rolls.composer.removeRoll", { number: index + 1 }),
         isSkill: roll.kind === "skill",
+        isDice: roll.kind === "dice",
+        formula: roll.formula ?? defaultFormula,
+        formulaInvalid: !validFormula(roll),
         settings: fields.map((field) => ({
           field,
           label: game.i18n.localize(`ask-for-rolls.composer.${field}`),
@@ -116,7 +126,11 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
       completionChoices: { any: "ask-for-rolls.composer.any", all: "ask-for-rolls.composer.all" },
       options: this.#options,
       note: this.#note,
-      kinds: { characteristic: "ask-for-rolls.composer.characteristicTest", skill: "ask-for-rolls.composer.skillTest" },
+      kinds: {
+        characteristic: "ask-for-rolls.composer.characteristicTest",
+        skill: "ask-for-rolls.composer.skillTest",
+        dice: "ask-for-rolls.composer.diceRoll",
+      },
       characteristics,
       skills: Object.fromEntries((await this.#skills()).map((name) => [name, name])),
       difficulties: difficultyLabels,
@@ -134,10 +148,15 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
     };
   }
 
-  /** The kind decides a Requested Roll's next field, so changing it redraws the request. */
+  /** The kind decides a Requested Roll's next fields, and a Dice Roll's formula whether it shows an error. */
   override _onChangeForm(formConfig: ApplicationV2.FormConfiguration, event: Event): void {
     super._onChangeForm(formConfig, event);
-    if (!(event.target instanceof HTMLSelectElement) || !event.target.name.endsWith(".kind")) return;
+    const { target } = event;
+    if (!(target instanceof HTMLSelectElement || target instanceof HTMLInputElement)) return;
+    // Redrawn only when its error comes or goes: a redraw can swallow a click made just after typing the formula.
+    const errorChanged =
+      target.name.endsWith(".formula") && target.hasAttribute("aria-invalid") === Roll.validate(target.value);
+    if (!target.name.endsWith(".kind") && !errorChanged) return;
     this.#readForm();
     void this.render({ parts: ["request"] });
   }
@@ -265,6 +284,11 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
   ): Promise<void> {
     if (!this.#participants.length) return;
     this.#readForm(formData);
+    // A thrown error keeps the composer open and shows as a notification (application.mjs:2159-2174).
+    const invalid = this.#rolls.findIndex((roll) => !validFormula(roll));
+    if (invalid !== -1) {
+      throw new Error(game.i18n.format("ask-for-rolls.composer.formulaRefused", { number: invalid + 1 }));
+    }
     const request: RollRequest = {
       participants: this.#participants.map(toParticipant),
       rolls: this.#rolls,
@@ -283,6 +307,14 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
 /** An empty characteristic or skill shows the list's first option, and the form then supplies it. */
 function newRoll(): RequestedRoll {
   return { id: foundry.utils.randomID(), kind: "characteristic", characteristic: "", difficulty: "challenging" };
+}
+
+/** A Dice Roll starts on this formula, so that choosing it never shows an error. */
+const defaultFormula = "1d10";
+
+/** A Dice Roll's formula must be one Foundry can roll. A Test has none. */
+function validFormula({ kind, formula = defaultFormula }: RequestedRoll): boolean {
+  return kind !== "dice" || Roll.validate(formula);
 }
 
 export function openComposer(): void {

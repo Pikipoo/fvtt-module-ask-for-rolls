@@ -70,7 +70,7 @@ The module defines no colours of its own. The values below are Foundry 14.371's 
 ### Tertiary (status levels)
 - **Level Success Green** (`level-success`, `--color-level-success`): the icon of a Done row, a Complete request, and a successful outcome.
 - **Level Warning Amber** (`level-warning`, `--color-level-warning`): the icon of a Pending row and an Open request.
-- **Level Error Red** (`level-error`, `--color-level-error`): the icon of a failed outcome and a Cancelled request.
+- **Level Error Red** (`level-error`, `--color-level-error`): the icon of a failed outcome, a Cancelled request, and the composer's error under a formula Foundry can't read.
 
 ### Neutral
 - **Secondary Text** (`text-secondary-light` in the light theme, `text-secondary-dark` in the dark one; Foundry `--color-text-secondary`): the owner line under each Participant's name. Everything else inherits Foundry's or `wfrp4e`'s primary text colour.
@@ -104,9 +104,9 @@ The module defines no colours of its own. The values below are Foundry 14.371's 
 
 **Participant rows.** A three-column grid: a 36px portrait, then the name and owner stacked, then an auto-width Remove button, with 0.5rem gaps and 0.25rem vertical padding. The list scrolls past 24rem and the pane heading shows the count. The add buttons below it wrap and grow to fill the row.
 
-**Requested Roll.** A fieldset holding a two-column grid of stacked form groups with 0.5rem gaps: what to roll on the first row, then the difficulty and the GM's other settings for the world's Test Rules, two by two (4e: modifier, SL bonus, success bonus; 5e: SL, advantage, disadvantage).
+**Requested Roll.** A fieldset holding a two-column grid of stacked form groups with 0.5rem gaps: what to roll on the first row, then the difficulty and the GM's other settings for the world's Test Rules, two by two (4e: modifier, SL bonus, success bonus; 5e: SL, advantage, disadvantage). A Dice Roll has neither: its formula sits beside the kind and its label under them. When Foundry can't read the formula, an error line spans the fieldset under the first row.
 
-**Card.** A vertical flex column with 0.5rem gaps: header, rows, summary, then the GM's Cancel button aligned to the end. Each row is a two-column grid: the name and status on top, then one line per Requested Roll (its label and outcome, then its Prompt button), then, for a GM, the Excuse button aligned to the end. Gaps are 0.25rem vertically and 0.5rem horizontally. The summary is a wrapping flex row with the overall status on the left and the tally on the right.
+**Card.** A vertical flex column with 0.5rem gaps: header, rows, summary, then the GM's Cancel button aligned to the end. Each row is a two-column grid: the name and status on top, then one line per Requested Roll (its label and outcome, then its Prompt button), then, for a GM, the Excuse button aligned to the end. Gaps are 0.25rem vertically and 0.5rem horizontally. The summary is a wrapping flex row with the overall status on the left and the tally on the right: the Tests' count, then one line per Dice Roll with its totals, highest first.
 
 **Spacing rhythm.** Three steps only: `xs` 0.25rem inside rows, `sm` 0.5rem between siblings, `md` 1rem between composer panes. Nothing else.
 
@@ -139,10 +139,10 @@ In the system's roll dialog, the fields a Roll Request locks are disabled and dr
 The portrait, then the name and owner line, then Remove. Owner text is Secondary Text at 0.75rem. Ticket 05 adds a status line under the owner line: can roll, untrained but allowed, cannot roll (with the reason) or "Starts Excused". It will be a Status Mark that updates live as the rolls change.
 
 ### Card Row (signature)
-Each row of the ledger holds the bold name, a status mark (hourglass for Pending, check for Done, user-slash for Excused), an outcome mark per Requested Roll (circle-check for success, circle-xmark for failure, each with its label), each Requested Roll's Prompt button for the Participant's owners, and the GM's Excuse button closing the row. The summary repeats the overall status (hourglass for Open, circle-check for Complete, ban for Cancelled) with the tally beside it.
+Each row of the ledger holds the bold name, a status mark (hourglass for Pending, check for Done, user-slash for Excused), an outcome mark per Requested Roll (circle-check for success, circle-xmark for failure, each with its label, or a d6 with a Dice Roll's total), each Requested Roll's Prompt button for the Participant's owners, and the GM's Excuse button closing the row. The summary repeats the overall status (hourglass for Open, circle-check for Complete, ban for Cancelled) with the tally beside it.
 
 ### Status Mark
-A Font Awesome solid icon (`inert`) followed by localized text, in one span classed `status-<state>` or `outcome-<result>`. The icon takes Level Success Green, Level Warning Amber or Level Error Red, and the text stays in the theme colour. Excused alone keeps the text colour on its icon, since it is neither success nor failure.
+A Font Awesome solid icon (`inert`) followed by localized text, in one span classed `status-<state>` or `outcome-<result>`. The icon takes Level Success Green, Level Warning Amber or Level Error Red, and the text stays in the theme colour. Excused and a Dice Roll's total keep the text colour on their icon, since neither is a success or a failure.
 
 ## Do's and Don'ts
 

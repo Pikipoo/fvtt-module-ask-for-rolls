@@ -1,7 +1,7 @@
 import { moduleId } from "../constants";
-import type { Outcome } from "./rules";
+import type { DiceOutcome, Outcome } from "./rules";
 
-/** What the launcher puts in a Test's context flags, under the module id. */
+/** What the launcher puts in a Test's context flags, under the module id, or in a Dice Roll's message flags. */
 export interface Mark {
   card: string;
   roll: string;
@@ -33,11 +33,14 @@ function storedTest(message: ChatMessage.Implementation): StoredTest {
 
 export function readMark(message: ChatMessage.Implementation): Mark | undefined {
   const test = storedTest(message);
-  const mark = (test.testData?.preData?.options?.flags ?? test.context?.flags)?.[moduleId];
+  const mark =
+    (test.testData?.preData?.options?.flags ?? test.context?.flags)?.[moduleId] ?? message.getFlag(moduleId, "mark");
   return isMark(mark) ? mark : undefined;
 }
 
 export function readOutcome(message: ChatMessage.Implementation): Outcome | undefined {
+  // Only a Dice Roll's message carries the mark in its own flags.
+  if (message.getFlag(moduleId, "mark")) return readTotal(message);
   const test = storedTest(message);
   const result = test.testData?.result ?? test.result;
   if (!result?.outcome) return undefined;
@@ -48,6 +51,13 @@ export function readOutcome(message: ChatMessage.Implementation): Outcome | unde
       sl: Number(result.SL ?? 0).signedString(),
     }),
   };
+}
+
+/** A Dice Roll comes to its roll's total, rounded as the roll message shows it (Foundry 14.371 dice/roll.mjs:909). */
+function readTotal(message: ChatMessage.Implementation): DiceOutcome | undefined {
+  const total = message.rolls[0]?.total;
+  if (total === undefined) return undefined;
+  return { total, label: String(Math.round(total * 100) / 100) };
 }
 
 // The mark arrives on a message any Responder creates, so check its shape before trusting it.
