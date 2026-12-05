@@ -5,11 +5,26 @@
   <fieldset class="requested-roll">
     <legend>{{localize "ask-for-rolls.composer.roll" number=number}}</legend>
     <div class="form-group stacked">
+      <label for="ask-for-rolls-kind-{{id}}">{{localize "ask-for-rolls.composer.kind"}}</label>
+      <select id="ask-for-rolls-kind-{{id}}" name="rolls.{{id}}.kind" {{#if @first}}autofocus{{/if}}>
+        {{selectOptions @root.kinds selected=kind localize=true}}
+      </select>
+    </div>
+    {{#if isSkill}}
+    <div class="form-group stacked">
+      <label for="ask-for-rolls-skill-{{id}}">{{localize "ask-for-rolls.composer.skill"}}</label>
+      <select id="ask-for-rolls-skill-{{id}}" name="rolls.{{id}}.skill">
+        {{selectOptions @root.skills selected=skill}}
+      </select>
+    </div>
+    {{else}}
+    <div class="form-group stacked">
       <label for="ask-for-rolls-characteristic-{{id}}">{{localize "ask-for-rolls.composer.characteristic"}}</label>
-      <select id="ask-for-rolls-characteristic-{{id}}" name="rolls.{{id}}.characteristic" {{#if @first}}autofocus{{/if}}>
+      <select id="ask-for-rolls-characteristic-{{id}}" name="rolls.{{id}}.characteristic">
         {{selectOptions @root.characteristics selected=characteristic}}
       </select>
     </div>
+    {{/if}}
     <div class="roll-settings">
       <div class="form-group stacked">
         <label for="ask-for-rolls-difficulty-{{id}}">{{localize "ask-for-rolls.composer.difficulty"}}</label>
@@ -51,6 +66,13 @@
       <input type="checkbox" name="skipDialog" {{checked options.skipDialog}}>
       {{localize "ask-for-rolls.composer.skipDialog"}}
     </label>
+  </div>
+
+  <div class="form-group stacked">
+    <label for="ask-for-rolls-visibility">{{localize "ask-for-rolls.composer.visibility"}}</label>
+    <select id="ask-for-rolls-visibility" name="visibility">
+      {{selectOptions visibilities selected=visibility localize=true}}
+    </select>
   </div>
 
   <div class="form-group stacked">

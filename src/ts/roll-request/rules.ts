@@ -5,13 +5,20 @@ export interface Participant {
   /** The actor's uuid: a token's synthetic actor for unlinked tokens. */
   uuid: string;
   name: string;
+  /** No player owned the actor when the GM sent the Roll Request. */
+  npc: boolean;
   /** Set once the GM no longer waits for this Participant. */
   excused?: boolean;
 }
 
 export interface RequestedRoll {
   id: string;
+  /** What the Responder rolls. Absent means a Characteristic Test. */
+  kind?: "characteristic" | "skill";
+  /** The characteristic's key, such as "ws". */
   characteristic: string;
+  /** For a Skill Test: the skill's name, such as "Lore (Reikland)". */
+  skill?: string;
   difficulty: string;
   /** The GM's other settings, named as the system's dialog names its fields. Absent means 0. */
   modifier?: number;
@@ -31,6 +38,18 @@ export const settingFields = {
   "5e": ["SL", "advantage", "disadvantage"],
 } as const satisfies Record<TestRules, readonly (keyof RequestedRoll)[]>;
 
+/** Who may see an Outcome. */
+export type OutcomeVisibility = "public" | "private" | "gmOnly";
+
+/** The roll modes of the system's dialog, in the legacy keys its select uses. */
+export type RollMode = "publicroll" | "gmroll" | "blindroll";
+
+const rollModes = {
+  public: "publicroll",
+  private: "gmroll",
+  gmOnly: "blindroll",
+} as const satisfies Record<OutcomeVisibility, RollMode>;
+
 /** Links a Participant's answer to one Requested Roll to its roll message. */
 export interface Response {
   participant: string;
@@ -47,6 +66,7 @@ export interface RollRequest {
   rolls: RequestedRoll[];
   completion: CompletionRule;
   note: string;
+  visibility: OutcomeVisibility;
   responses: Response[];
   /** Set once a GM cancels the Roll Request: Cancelled is final. */
   cancelled?: boolean;
@@ -79,6 +99,8 @@ export type Outcomes = Readonly<Record<string, Outcome>>;
 export interface RollView {
   roll: RequestedRoll;
   outcome?: Outcome;
+  /** Present only for a Responder whose own Outcome is hidden from it. */
+  rolled?: true;
   /** Present only for a Responder. */
   prompt?: { enabled: boolean };
 }
@@ -119,6 +141,40 @@ export function lockedFields(request: RollRequest, rules: TestRules): string[] {
   return ["characteristic", "difficulty", ...settingFields[rules], "rollMode"];
 }
 
+/** The roll mode a Responder's roll is made in, so that its roll message hides the Outcome where it must. */
+export function rollMode(visibility: OutcomeVisibility): RollMode {
+  return rollModes[visibility];
+}
+
+/**
+ * The user ids a card is whispered to. Foundry shows a message with no whisper to everyone, and a whispered
+ * one only to its author and recipients: a GM who is not listed does not see it.
+ */
+export function cardWhisper(
+  visibility: OutcomeVisibility,
+  gms: readonly string[],
+  owners: readonly string[],
+): string[] {
+  return visibility === "public" ? [] : [...new Set([...gms, ...owners])];
+}
+
+/** Where the skills a GM may ask for come from, by name. */
+export interface SkillSources {
+  /** Every skill on the Participants, specialisations included. */
+  participants: readonly string[];
+  /** Every skill in the compendiums and the world's items. */
+  compendiums: readonly string[];
+  /** The skills the GM has already chosen, which stay on offer. */
+  chosen?: readonly string[];
+}
+
+/** The skills the composer offers. The system fails a Test of a skill it cannot find, so it offers nothing else. */
+export function skillList({ participants, compendiums, chosen = [] }: SkillSources): string[] {
+  // A blank specialisation such as "Lore ()" is a template that actors specialise when they learn it.
+  const named = [...participants, ...compendiums, ...chosen].filter((name) => !/\(\s*\)$/.test(name));
+  return [...new Set(named)].sort((a, b) => a.localeCompare(b));
+}
+
 export function apply(state: RollRequest, event: RollRequestEvent): RollRequest {
   if (state.cancelled) return state;
   switch (event.type) {
@@ -146,8 +202,12 @@ function excuse(state: RollRequest, uuid: string): RollRequest {
 }
 
 export function view(state: RollRequest, viewer: Viewer, outcomes: Outcomes): RollRequestView {
-  const rows = state.participants.map((p) => rowView(state, p, viewer, outcomes));
-  const results = state.responses.map((r) => outcomes[r.message]);
+  const rows = state.participants.filter((p) => seesRow(viewer, p)).map((p) => rowView(state, p, viewer, outcomes));
+  const shown = rows.map((row) => row.uuid);
+  const results = state.responses
+    .filter((r) => shown.includes(r.participant) && seesOutcome(state.visibility, viewer, r.participant))
+    .map((r) => outcomes[r.message]);
+  // Counts every Participant, including those whose row the viewer does not see.
   const status = requestStatus(state);
   return {
     rows,
@@ -158,6 +218,35 @@ export function view(state: RollRequest, viewer: Viewer, outcomes: Outcomes): Ro
     status,
     canCancel: viewer.isGM && status === "open",
   };
+}
+
+/** What a viewer is told about a card, compared with its previous state if there is one. */
+export interface Notices {
+  /** Names of the Participants newly waiting on the viewer's roll. A GM is never prompted. */
+  prompts: string[];
+  /** The Roll Request has just become Complete. Only a GM is told. */
+  complete: boolean;
+}
+
+export function notices(state: RollRequest, viewer: Viewer, previous?: RollRequest): Notices {
+  if (viewer.isGM) {
+    return {
+      prompts: [],
+      complete: previous !== undefined && requestStatus(previous) === "open" && requestStatus(state) === "complete",
+    };
+  }
+  const waited = new Set(previous && waitingOn(previous, viewer).map((row) => row.uuid));
+  return {
+    prompts: waitingOn(state, viewer)
+      .filter((row) => !waited.has(row.uuid))
+      .map((row) => row.name),
+    complete: false,
+  };
+}
+
+/** The rows with a Prompt still enabled for the viewer. */
+function waitingOn(state: RollRequest, viewer: Viewer): RowView[] {
+  return view(state, viewer, {}).rows.filter((row) => row.rolls.some((entry) => entry.prompt?.enabled));
 }
 
 function requestStatus(state: RollRequest): RollRequestView["status"] {
@@ -171,10 +260,12 @@ function rowView(state: RollRequest, participant: Participant, viewer: Viewer, o
   const status = participantStatus(state, participant);
   const awaited = status === "pending" && !state.cancelled;
   const responder = viewer.isGM || viewer.owned.includes(uuid);
+  const seen = seesOutcome(state.visibility, viewer, uuid);
   const rolls = answers.map(({ roll, response }) => {
     const entry: RollView = { roll };
     const outcome = response && outcomes[response.message];
-    if (outcome) entry.outcome = outcome;
+    if (outcome && seen) entry.outcome = outcome;
+    if (response && !seen && responder) entry.rolled = true;
     if (responder) entry.prompt = { enabled: awaited && !response };
     return entry;
   });
@@ -183,6 +274,17 @@ function rowView(state: RollRequest, participant: Participant, viewer: Viewer, o
     row.progress = { answered: countAnswered(answers), total: answers.length };
   }
   return row;
+}
+
+/** Whether the viewer sees a Participant's row: players never see an NPC's. */
+function seesRow(viewer: Viewer, participant: Participant): boolean {
+  return viewer.isGM || !participant.npc;
+}
+
+/** Whether the viewer may see the Outcomes of a Participant's Responses. */
+function seesOutcome(visibility: OutcomeVisibility, viewer: Viewer, participant: string): boolean {
+  if (viewer.isGM || visibility === "public") return true;
+  return visibility === "private" && viewer.owned.includes(participant);
 }
 
 function participantStatus(state: RollRequest, participant: Participant): RowView["status"] {

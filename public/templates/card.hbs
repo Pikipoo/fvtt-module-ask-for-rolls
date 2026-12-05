@@ -19,6 +19,8 @@
           {{else}}
           <span class="outcome outcome-failure"><i class="fa-solid fa-circle-xmark" inert></i> {{outcome.label}}</span>
           {{/if}}
+          {{else if rolled}}
+          <span class="outcome outcome-hidden"><i class="fa-solid fa-eye-slash" inert></i> {{localize "ask-for-rolls.card.rolled"}}</span>
           {{/if}}
         </div>
         {{#if prompt}}

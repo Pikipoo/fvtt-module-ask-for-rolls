@@ -1,8 +1,12 @@
 import { describe, expect, test } from "vitest";
 import {
   apply,
+  cardWhisper,
   dialogFields,
   lockedFields,
+  notices,
+  rollMode,
+  skillList,
   view,
   type CompletionRule,
   type Outcomes,
@@ -13,12 +17,13 @@ import {
 
 const request: RollRequest = {
   participants: [
-    { uuid: "Actor.ingrid", name: "Ingrid" },
-    { uuid: "Actor.bruno", name: "Bruno" },
+    { uuid: "Actor.ingrid", name: "Ingrid", npc: false },
+    { uuid: "Actor.bruno", name: "Bruno", npc: false },
   ],
   rolls: [{ id: "roll1", characteristic: "ws", difficulty: "challenging" }],
   completion: "any",
   note: "",
+  visibility: "public",
   responses: [],
 };
 
@@ -400,5 +405,221 @@ describe("the dialog lock", () => {
     const unlocked = { ...request, playersMayChange: true };
     expect(lockedFields(unlocked, "4e")).toEqual(["rollMode"]);
     expect(lockedFields(unlocked, "5e")).toEqual(["rollMode"]);
+  });
+});
+
+describe("under Private Outcome Visibility", () => {
+  const answered = respond(
+    respond({ ...request, visibility: "private" }, "Actor.ingrid", "msgIngrid"),
+    "Actor.bruno",
+    "msgBruno",
+  );
+
+  test("a player sees only the status of another player's Participant", () => {
+    const row = view(answered, ingridsPlayer, outcomes).rows[1];
+    expect(row?.status).toBe("done");
+    expect(row?.rolls).toEqual([{ roll: request.rolls[0] }]);
+  });
+
+  test("a player sees the Outcome of a Participant they own", () => {
+    expect(view(answered, ingridsPlayer, outcomes).rows[0]?.rolls[0]?.outcome).toEqual({
+      succeeded: true,
+      label: "Success, +2 SL",
+    });
+  });
+
+  test("a GM sees every Outcome", () => {
+    expect(view(answered, gm, outcomes).rows.map((row) => row.rolls[0]?.outcome?.label)).toEqual([
+      "Success, +2 SL",
+      "Failure, -1 SL",
+    ]);
+  });
+
+  test("a player's tally counts only the Outcomes they see", () => {
+    expect(view(answered, ingridsPlayer, outcomes).tally).toEqual({ succeeded: 1, responded: 1 });
+  });
+});
+
+describe("under GM-only Outcome Visibility", () => {
+  const answered = respond(
+    respond({ ...request, visibility: "gmOnly" }, "Actor.ingrid", "msgIngrid"),
+    "Actor.bruno",
+    "msgBruno",
+  );
+
+  test("the Responder sees its own Response as rolled, without its Outcome", () => {
+    const entry = view(answered, ingridsPlayer, outcomes).rows[0]?.rolls[0];
+    expect(entry).toMatchObject({ rolled: true });
+    expect(entry?.outcome).toBeUndefined();
+  });
+
+  test("marks as rolled only the Requested Rolls the Responder has made", () => {
+    const climbed = respond({ ...twoRolls("all"), visibility: "gmOnly" }, "Actor.ingrid", "msgIngrid", "climb");
+    const marks = view(climbed, ingridsPlayer, outcomes).rows[0]?.rolls.map((entry) => entry.rolled);
+    expect(marks).toEqual([true, undefined]);
+  });
+
+  test("a player sees only the status of another player's Participant", () => {
+    const row = view(answered, ingridsPlayer, outcomes).rows[1];
+    expect(row?.status).toBe("done");
+    expect(row?.rolls).toEqual([{ roll: request.rolls[0] }]);
+  });
+
+  test("a GM sees every Outcome", () => {
+    expect(view(answered, gm, outcomes).rows.map((row) => row.rolls[0]?.outcome?.label)).toEqual([
+      "Success, +2 SL",
+      "Failure, -1 SL",
+    ]);
+  });
+
+  test("a player's tally counts no Outcome", () => {
+    expect(view(answered, ingridsPlayer, outcomes).tally).toEqual({ succeeded: 0, responded: 0 });
+  });
+});
+
+describe("an NPC Participant", () => {
+  const withNpc: RollRequest = {
+    ...request,
+    participants: [...request.participants, { uuid: "Actor.goblin", name: "Goblin", npc: true }],
+  };
+
+  test("has no row on a player's card", () => {
+    expect(view(withNpc, ingridsPlayer, {}).rows.map((row) => row.name)).toEqual(["Ingrid", "Bruno"]);
+  });
+
+  test("has a row on a GM's card", () => {
+    expect(view(withNpc, gm, {}).rows.map((row) => row.name)).toEqual(["Ingrid", "Bruno", "Goblin"]);
+  });
+
+  test("counts in no player's tally, even under Public", () => {
+    const answered = respond(withNpc, "Actor.goblin", "msgGoblin");
+    const goblinSucceeded = { msgGoblin: { succeeded: true, label: "Success, +1 SL" } };
+    expect(view(answered, ingridsPlayer, goblinSucceeded).tally).toEqual({ succeeded: 0, responded: 0 });
+  });
+
+  test("keeps the Roll Request Open while Pending, even for a player", () => {
+    const answered = respond(respond(withNpc, "Actor.ingrid", "msgIngrid"), "Actor.bruno", "msgBruno");
+    expect(view(answered, ingridsPlayer, outcomes).status).toBe("open");
+  });
+});
+
+describe("the Outcome Visibility", () => {
+  test.each([
+    ["public", "publicroll"],
+    ["private", "gmroll"],
+    ["gmOnly", "blindroll"],
+  ] as const)("%s makes the Responses' rolls in the %s mode", (visibility, mode) => {
+    expect(rollMode(visibility)).toBe(mode);
+  });
+
+  test("public whispers the card to no one, so that everyone sees it", () => {
+    expect(cardWhisper("public", ["gm"], ["player1"])).toEqual([]);
+  });
+
+  test.each(["private", "gmOnly"] as const)(
+    "%s whispers the card to the GMs and the Participants' owners, each once",
+    (visibility) => {
+      expect(cardWhisper(visibility, ["gm", "assistant"], ["player1", "player2", "player1"])).toEqual([
+        "gm",
+        "assistant",
+        "player1",
+        "player2",
+      ]);
+    },
+  );
+});
+
+describe("a new Prompt", () => {
+  test("is announced to the player who owns its Participant", () => {
+    expect(notices(request, ingridsPlayer).prompts).toEqual(["Ingrid"]);
+  });
+
+  test("is not announced to a player who owns none of its Participants", () => {
+    expect(notices(request, { isGM: false, owned: [] }).prompts).toEqual([]);
+  });
+
+  test("is not announced to a GM", () => {
+    expect(notices(request, gm).prompts).toEqual([]);
+  });
+
+  test("is not announced again when the card changes", () => {
+    const brunoDone = respond(request, "Actor.bruno", "msgBruno");
+    expect(notices(brunoDone, ingridsPlayer, request).prompts).toEqual([]);
+  });
+});
+
+describe("a player connecting", () => {
+  test("is told about the Prompts still waiting on their roll", () => {
+    const brunoDone = respond(request, "Actor.bruno", "msgBruno");
+    expect(notices(brunoDone, ingridsPlayer).prompts).toEqual(["Ingrid"]);
+  });
+
+  test("is told nothing once their Participants are Done", () => {
+    const ingridDone = respond(request, "Actor.ingrid", "msgIngrid");
+    expect(notices(ingridDone, ingridsPlayer).prompts).toEqual([]);
+  });
+
+  test("is told while the last of all the Requested Rolls is still waiting on them", () => {
+    const climbed = respond(twoRolls("all"), "Actor.ingrid", "msgIngrid", "climb");
+    expect(notices(climbed, ingridsPlayer).prompts).toEqual(["Ingrid"]);
+  });
+
+  test("is told nothing about an Excused Participant", () => {
+    expect(notices(excuse(request, "Actor.ingrid"), ingridsPlayer).prompts).toEqual([]);
+  });
+
+  test("is told nothing about a Cancelled Roll Request", () => {
+    expect(notices(cancel(request), ingridsPlayer).prompts).toEqual([]);
+  });
+});
+
+describe("completion", () => {
+  const ingridDone = respond(request, "Actor.ingrid", "msgIngrid");
+  const bothDone = respond(ingridDone, "Actor.bruno", "msgBruno");
+
+  test("is announced to a GM when the last Participant is Done", () => {
+    expect(notices(bothDone, gm, ingridDone).complete).toBe(true);
+  });
+
+  test("is not announced while a Participant is Pending", () => {
+    expect(notices(ingridDone, gm, request).complete).toBe(false);
+  });
+
+  test("is not announced again when a Complete card changes", () => {
+    expect(notices({ ...bothDone, note: "Edited" }, gm, bothDone).complete).toBe(false);
+  });
+
+  test("is not announced to players", () => {
+    expect(notices(bothDone, ingridsPlayer, ingridDone).complete).toBe(false);
+  });
+
+  test("is announced to a GM when the last Pending Participant is Excused", () => {
+    expect(notices(excuse(ingridDone, "Actor.bruno"), gm, ingridDone).complete).toBe(true);
+  });
+
+  test("is not announced when the Roll Request is Cancelled", () => {
+    expect(notices(cancel(ingridDone), gm, ingridDone).complete).toBe(false);
+  });
+});
+
+describe("the skill list", () => {
+  test("offers the Participants' skills, specialisations included, and the compendium skills", () => {
+    const skills = skillList({ participants: ["Lore (Reikland)", "Melee (Basic)"], compendiums: ["Athletics", "Cool"] });
+    expect(skills).toEqual(["Athletics", "Cool", "Lore (Reikland)", "Melee (Basic)"]);
+  });
+
+  test("names once a skill that several Participants or compendiums hold", () => {
+    const skills = skillList({ participants: ["Cool", "Athletics", "Cool"], compendiums: ["Athletics", "Cool"] });
+    expect(skills).toEqual(["Athletics", "Cool"]);
+  });
+
+  test("leaves out a compendium's blank specialisation, such as Lore (), which names no skill to roll", () => {
+    const skills = skillList({ participants: [], compendiums: ["Lore ()", "Lore (History)", "Stealth ()"] });
+    expect(skills).toEqual(["Lore (History)"]);
+  });
+
+  test("keeps the skills already chosen, so that removing a Participant never changes a Requested Roll", () => {
+    const skills = skillList({ participants: ["Cool"], compendiums: [], chosen: ["Lore (Reikland)"] });
+    expect(skills).toEqual(["Cool", "Lore (Reikland)"]);
   });
 });

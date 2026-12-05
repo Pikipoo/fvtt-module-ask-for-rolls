@@ -24,7 +24,11 @@
   "ask-for-rolls.composer.completion": "Each Participant rolls",
   "ask-for-rolls.composer.any": "One of them",
   "ask-for-rolls.composer.all": "All of them",
+  "ask-for-rolls.composer.kind": "Kind",
+  "ask-for-rolls.composer.characteristicTest": "Characteristic Test",
+  "ask-for-rolls.composer.skillTest": "Skill Test",
   "ask-for-rolls.composer.characteristic": "Characteristic",
+  "ask-for-rolls.composer.skill": "Skill",
   "ask-for-rolls.composer.difficulty": "Difficulty",
   "ask-for-rolls.composer.modifier": "Modifier",
   "ask-for-rolls.composer.slBonus": "SL bonus",
@@ -34,11 +38,16 @@
   "ask-for-rolls.composer.disadvantage": "Disadvantage",
   "ask-for-rolls.composer.playersMayChange": "Players may change settings",
   "ask-for-rolls.composer.skipDialog": "Skip dialog",
+  "ask-for-rolls.composer.visibility": "Outcome Visibility",
   "ask-for-rolls.composer.note": "Note",
   "ask-for-rolls.composer.send.one": "Send to {count} Participant",
   "ask-for-rolls.composer.send.other": "Send to {count} Participants",
 
-  "ask-for-rolls.card.test": "{characteristic} Test, {difficulty}",
+  "ask-for-rolls.visibility.public": "Public",
+  "ask-for-rolls.visibility.private": "Private",
+  "ask-for-rolls.visibility.gmOnly": "GM-only",
+
+  "ask-for-rolls.card.test": "{name} Test, {difficulty}",
   "ask-for-rolls.card.any": "Roll one of these",
   "ask-for-rolls.card.all": "Roll all of these",
   "ask-for-rolls.card.progress": "{status}, {answered} of {total}",
@@ -55,6 +64,14 @@
   "ask-for-rolls.card.cancel": "Cancel Roll Request",
   "ask-for-rolls.card.cancelQuestion": "Cancel this Roll Request? The Responses already made stay on the card, and no more rolls are recorded.",
   "ask-for-rolls.card.outcome": "{description}, {sl} SL",
+  "ask-for-rolls.card.rolled": "Rolled",
   "ask-for-rolls.card.tally": "{succeeded} of {responded} succeeded",
-  "ask-for-rolls.card.actorMissing": "This Participant's actor no longer exists."
+  "ask-for-rolls.card.actorMissing": "This Participant's actor no longer exists.",
+
+  "ask-for-rolls.settings.promptSound.name": "Sound on new Prompt",
+  "ask-for-rolls.settings.promptSound.hint": "Play a sound when a Roll Request asks one of your characters to roll.",
+
+  "ask-for-rolls.notify.prompt": "New Roll Request for {names}: {test}.",
+  "ask-for-rolls.notify.waiting": "Waiting for your roll in the chat log: {names}.",
+  "ask-for-rolls.notify.complete": "Roll Request complete: {test}."
 }
