@@ -9,6 +9,12 @@
     padding: 0;
   }
 
+  // A window pane's heading, with its count at the end.
+  .pane-heading {
+    display: flex;
+    justify-content: space-between;
+  }
+
   // Status reads as icon and text; only the icon carries the colour, so text keeps its theme contrast.
   // An Excused icon has none: the GM stopped waiting, which is neither success nor failure. Nor is a Dice Roll's total.
   .status-done i,
@@ -58,11 +64,6 @@
 
   .form-footer {
     grid-area: footer;
-  }
-
-  .pane-heading {
-    display: flex;
-    justify-content: space-between;
   }
 
   .participant-list {
@@ -167,6 +168,37 @@
         "request"
         "footer";
     }
+  }
+}
+
+// The Manager window: the Open Roll Requests' cards, one under another, each closed by its progress and a link to
+// the chat. The window grows with the list until it nears the screen's height, then the list scrolls.
+.ask-for-rolls.manager {
+  max-block-size: 90vh;
+
+  .window-content {
+    min-block-size: 0;
+    overflow-y: auto;
+  }
+
+  .manager-list {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .manager-entry {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .manager-entry-footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
   }
 }
 

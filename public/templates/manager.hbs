@@ -1,0 +1,23 @@
+<section class="manager-requests" aria-labelledby="{{partId}}-heading">
+  <h3 id="{{partId}}-heading" class="pane-heading">
+    {{localize "ask-for-rolls.manager.openRequests"}} <span class="count">{{requests.length}}</span>
+  </h3>
+
+  {{#if requests.length}}
+  <ul class="manager-list">
+    {{#each requests}}
+    <li class="manager-entry" data-card="{{id}}">
+      <div class="manager-card"></div>
+      <div class="manager-entry-footer">
+        <span>{{progress}}</span>
+        <button type="button" data-action="showInChat">
+          <i class="fa-solid fa-comments" inert></i> {{localize "ask-for-rolls.manager.showInChat"}}
+        </button>
+      </div>
+    </li>
+    {{/each}}
+  </ul>
+  {{else}}
+  <p class="hint">{{localize "ask-for-rolls.manager.empty"}}</p>
+  {{/if}}
+</section>

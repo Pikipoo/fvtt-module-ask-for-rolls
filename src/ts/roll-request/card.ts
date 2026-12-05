@@ -5,6 +5,7 @@ import { updateCard } from "./recorder";
 import { readMark, readOutcome } from "./roll-message";
 import {
   view,
+  type LostReason,
   type Outcome,
   type Outcomes,
   type RequestedRoll,
@@ -43,32 +44,39 @@ export async function postCard(request: RollRequest, whisper: string[]): Promise
 
 /** Draws the card for the current user from its stored state. Called from renderChatMessageHTML. */
 export function renderCard(message: ChatMessage.Implementation, html: HTMLElement): void {
-  const request = message.getFlag(moduleId, "request");
-  const content = html.querySelector(".message-content");
-  if (!request || !content) return;
+  const content = html.querySelector<HTMLElement>(".message-content");
+  if (!content || !message.getFlag(moduleId, "request")) return;
   // renderChatMessageHTML is not awaited (chat-message.mjs:449), so the template must already be compiled.
+  if (!drawCard(message, content)) void loadCardTemplate().then(() => ui.chat.updateMessage(message));
+}
+
+/**
+ * Draws a card's state for the current user into an element, with its buttons working: in the chat log, and in the
+ * Manager window. False until the card's template is compiled.
+ */
+export function drawCard(message: ChatMessage.Implementation, element: HTMLElement): boolean {
+  const request = message.getFlag(moduleId, "request");
   const render = Handlebars.partials[template];
-  if (typeof render !== "function") {
-    void loadCardTemplate().then(() => ui.chat.updateMessage(message));
-    return;
-  }
-  content.innerHTML = render(cardContext(request));
-  for (const button of content.querySelectorAll<HTMLButtonElement>("button.prompt")) {
+  if (!request || typeof render !== "function") return false;
+  element.innerHTML = render(cardContext(request));
+  for (const button of element.querySelectorAll<HTMLButtonElement>("button.prompt")) {
     button.addEventListener("click", () => prompt(message.id!, request, button.dataset));
   }
-  for (const button of content.querySelectorAll<HTMLButtonElement>("button.reset")) {
+  for (const button of element.querySelectorAll<HTMLButtonElement>("button.reset")) {
     button.addEventListener("click", () => reset(message.id!, button.dataset));
   }
-  for (const button of content.querySelectorAll<HTMLButtonElement>("button.excuse")) {
+  for (const button of element.querySelectorAll<HTMLButtonElement>("button.excuse")) {
     button.addEventListener("click", () => excuse(message.id!, button.dataset));
   }
-  content.querySelector("button.cancel")?.addEventListener("click", () => void cancel(message.id!));
+  const cancelButton = element.querySelector<HTMLButtonElement>("button.cancel");
+  cancelButton?.addEventListener("click", () => void cancel(message.id!, cancelButton));
   // As Foundry's "Reveal to Everyone" on a chat message, it acts at once.
-  content
+  element
     .querySelector("button.reveal")
     ?.addEventListener("click", () => updateCard(message.id!, { type: "rollRequestRevealed" }));
-  content.querySelector("button.edit")?.addEventListener("click", () => Composer.openWith(request, message.id!));
-  content.querySelector("button.duplicate")?.addEventListener("click", () => Composer.openWith(request));
+  element.querySelector("button.edit")?.addEventListener("click", () => Composer.openWith(request, message.id!));
+  element.querySelector("button.duplicate")?.addEventListener("click", () => Composer.openWith(request));
+  return true;
 }
 
 /** "Add SL" and edits change a roll message in place, so the card it answers draws its Outcome again. */
@@ -93,11 +101,13 @@ function excuse(card: string, { participant }: DOMStringMap): void {
 }
 
 /** Cancelling is final, so it asks first. */
-async function cancel(card: string): Promise<void> {
+async function cancel(card: string, opener: HTMLElement): Promise<void> {
   const confirmed = await foundry.applications.api.DialogV2.confirm({
     window: { title: "ask-for-rolls.card.cancel", icon: "fa-solid fa-ban" },
     content: `<p>${game.i18n.localize("ask-for-rolls.card.cancelQuestion")}</p>`,
   });
+  // The dialog leaves the focus on the page (dialog.mjs:264-276), where Tab can't move it: give it back to Cancel.
+  opener.focus();
   if (confirmed) updateCard(card, { type: "rollRequestCancelled" });
 }
 
@@ -119,7 +129,7 @@ function cardContext(request: RollRequest) {
     note: request.note,
     rows: shown.rows.map((row) => ({
       ...row,
-      ...displayStatus(row.status, row.progress),
+      ...displayStatus(row.status, row.progress, row.lost),
       rolls: row.rolls.map((entry) => {
         const test = describeRoll(entry.roll);
         return {
@@ -153,8 +163,9 @@ function cardContext(request: RollRequest) {
   };
 }
 
-function displayStatus(status: keyof typeof statusDisplay, progress?: RowView["progress"]) {
+function displayStatus(status: keyof typeof statusDisplay, progress?: RowView["progress"], lost?: LostReason) {
   const { icon, label } = statusDisplay[status];
+  if (lost) return { statusIcon: icon, statusLabel: game.i18n.localize(`ask-for-rolls.card.lost.${lost}`) };
   const statusLabel = game.i18n.localize(label);
   if (!progress) return { statusIcon: icon, statusLabel };
   const withProgress = game.i18n.format("ask-for-rolls.card.progress", { status: statusLabel, ...progress });
@@ -188,8 +199,9 @@ function describeRoll(roll: RequestedRoll): string {
   });
 }
 
-/** What a Requested Roll tests: the skill, or the characteristic. */
-export function rollName({ kind, characteristic, skill }: RequestedRoll): string {
+/** What a Requested Roll tests: the weapon the GM named or the kind of attack, the skill, or the characteristic. */
+export function rollName({ kind, characteristic, skill, attack, item }: RequestedRoll): string {
+  if (kind === "weapon") return item?.name ?? game.i18n.localize(`ask-for-rolls.attack.${attack}`);
   return kind === "skill" && skill ? skill : (game.wfrp4e.config.characteristics[characteristic] ?? characteristic);
 }
 

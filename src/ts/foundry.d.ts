@@ -1,4 +1,6 @@
 import type { RollDialog } from "./roll-request/dialog-lock";
+import type { NotRecorded } from "./roll-request/notifications";
+import type { CardUpdate } from "./roll-request/recorder";
 import type { Mark } from "./roll-request/roll-message";
 import type { RollRequest } from "./roll-request/rules";
 
@@ -28,6 +30,14 @@ declare module "fvtt-types/configuration" {
 }
 
 declare global {
+  namespace CONFIG {
+    /** Foundry 14.371 `User#query` (client/documents/user.mjs:289) runs these on the queried user's client. */
+    interface Queries {
+      "ask-for-rolls.updateCard": (update: CardUpdate, context: CONFIG.QueryContext) => void;
+      "ask-for-rolls.notRecorded": (notice: NotRecorded, context: CONFIG.QueryContext) => void;
+    }
+  }
+
   /** `warhammer-lib`, the base library of `wfrp4e`. */
   const warhammer: {
     utility: {
@@ -43,6 +53,8 @@ declare global {
         characteristics: Record<string, string>;
         characteristicsAbbrev: Record<string, string>;
         difficultyLabels: Record<string, string>;
+        /** Items the system rolls without an Item on the actor, such as Unarmed (wfrp4e.js:10509-10525, 14194-14210). */
+        systemItems: { unarmed: { name: string } };
       };
       utility: {
         /**

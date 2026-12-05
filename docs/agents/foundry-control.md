@@ -7,6 +7,7 @@ Operate the user's Foundry VTT: start it, log in, deploy and test `ask-for-rolls
 | Test world | `fvtt-dev-world-1` (system `wfrp4e`). Every write stays in this world. |
 | GM | User `Gamemaster`, no password |
 | Players | Users `Player1`, `Player2`, `Player3`, no password |
+| Assistant GM | User `AssistantGM`, role Assistant GM, no password. It is part of the baseline: keep it. For a test that needs a second GM client, join it in an isolated context, as you would a player. This is the one exception to "Open a second GM client" under Never; a second `Gamemaster` client is still forbidden |
 | Server admin | `FOUNDRY_USERNAME` and `FOUNDRY_PASSWORD` in `.env`: for `/auth` only, not a world user |
 | URL | `http://localhost:30000`, from the Windows-side Playwright browser |
 
