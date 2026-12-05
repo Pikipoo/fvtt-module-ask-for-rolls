@@ -1,20 +1,44 @@
-<section class="composer-request" aria-labelledby="ask-for-rolls-rolls-heading">
-  <h3 id="ask-for-rolls-rolls-heading" class="pane-heading">{{localize "ask-for-rolls.composer.requestedRolls"}}</h3>
+<section class="composer-request" aria-labelledby="{{rootId}}-rolls-heading">
+  <h3 id="{{rootId}}-rolls-heading" class="pane-heading">{{localize "ask-for-rolls.composer.requestedRolls"}}</h3>
+  {{#if rollsLocked}}<p class="hint">{{localize "ask-for-rolls.composer.rollsLocked"}}</p>{{/if}}
 
   {{#each rolls}}
-  <fieldset class="requested-roll">
+  <fieldset class="requested-roll" {{#if @root.rollsLocked}}disabled{{/if}}>
     <legend>{{localize "ask-for-rolls.composer.roll" number=number}}</legend>
     <div class="form-group stacked">
-      <label for="ask-for-rolls-characteristic-{{id}}">{{localize "ask-for-rolls.composer.characteristic"}}</label>
-      <select id="ask-for-rolls-characteristic-{{id}}" name="rolls.{{id}}.characteristic" {{#if @first}}autofocus{{/if}}>
+      <label for="{{@root.rootId}}-kind-{{id}}">{{localize "ask-for-rolls.composer.kind"}}</label>
+      <select id="{{@root.rootId}}-kind-{{id}}" name="rolls.{{id}}.kind" {{#if autofocus}}autofocus{{/if}}>
+        {{selectOptions @root.kinds selected=kind localize=true}}
+      </select>
+    </div>
+    {{#if isSkill}}
+    <div class="form-group stacked">
+      <label for="{{@root.rootId}}-skill-{{id}}">{{localize "ask-for-rolls.composer.skill"}}</label>
+      <select id="{{@root.rootId}}-skill-{{id}}" name="rolls.{{id}}.skill">
+        {{selectOptions @root.skills selected=skill}}
+      </select>
+    </div>
+    {{else}}
+    <div class="form-group stacked">
+      <label for="{{@root.rootId}}-characteristic-{{id}}">{{localize "ask-for-rolls.composer.characteristic"}}</label>
+      <select id="{{@root.rootId}}-characteristic-{{id}}" name="rolls.{{id}}.characteristic">
         {{selectOptions @root.characteristics selected=characteristic}}
       </select>
     </div>
-    <div class="form-group stacked">
-      <label for="ask-for-rolls-difficulty-{{id}}">{{localize "ask-for-rolls.composer.difficulty"}}</label>
-      <select id="ask-for-rolls-difficulty-{{id}}" name="rolls.{{id}}.difficulty">
-        {{selectOptions @root.difficulties selected=difficulty}}
-      </select>
+    {{/if}}
+    <div class="roll-settings">
+      <div class="form-group stacked">
+        <label for="{{@root.rootId}}-difficulty-{{id}}">{{localize "ask-for-rolls.composer.difficulty"}}</label>
+        <select id="{{@root.rootId}}-difficulty-{{id}}" name="rolls.{{id}}.difficulty">
+          {{selectOptions @root.difficulties selected=difficulty}}
+        </select>
+      </div>
+      {{#each settings}}
+      <div class="form-group stacked">
+        <label for="{{@root.rootId}}-{{field}}-{{../id}}">{{label}}</label>
+        <input id="{{@root.rootId}}-{{field}}-{{../id}}" type="number" name="rolls.{{../id}}.{{field}}" value="{{value}}">
+      </div>
+      {{/each}}
     </div>
     {{#if @root.several}}
     <button type="button" class="icon fa-solid fa-xmark" data-action="removeRoll" data-id="{{id}}"
@@ -23,26 +47,38 @@
   </fieldset>
   {{/each}}
 
-  <button type="button" data-action="addRoll">
+  <button type="button" data-action="addRoll" {{#if rollsLocked}}disabled{{/if}}>
     <i class="fa-solid fa-plus" inert></i> {{localize "ask-for-rolls.composer.addRoll"}}
   </button>
 
   {{#if several}}
-  <fieldset class="completion-rule">
+  <fieldset class="completion-rule" {{#if rollsLocked}}disabled{{/if}}>
     <legend>{{localize "ask-for-rolls.composer.completion"}}</legend>
     {{radioBoxes "completion" completionChoices checked=completion localize=true}}
   </fieldset>
   {{/if}}
 
-  <div class="form-group stacked">
-    <label for="ask-for-rolls-visibility">{{localize "ask-for-rolls.composer.visibility"}}</label>
-    <select id="ask-for-rolls-visibility" name="visibility">
-      {{selectOptions visibilities selected=visibility localize=true}}
-    </select>
+  <div class="request-options">
+    <label class="checkbox">
+      <input type="checkbox" name="playersMayChange" {{checked options.playersMayChange}} {{#if rollsLocked}}disabled{{/if}}>
+      {{localize "ask-for-rolls.composer.playersMayChange"}}
+    </label>
+    <label class="checkbox">
+      <input type="checkbox" name="skipDialog" {{checked options.skipDialog}} {{#if rollsLocked}}disabled{{/if}}>
+      {{localize "ask-for-rolls.composer.skipDialog"}}
+    </label>
   </div>
 
   <div class="form-group stacked">
-    <label for="ask-for-rolls-note">{{localize "ask-for-rolls.composer.note"}}</label>
-    <input id="ask-for-rolls-note" type="text" name="note" value="{{note}}">
+    <label for="{{rootId}}-visibility">{{localize "ask-for-rolls.composer.visibility"}}</label>
+    <select id="{{rootId}}-visibility" name="visibility" {{#if rollsLocked}}autofocus{{/if}}>
+      {{selectOptions visibilities selected=visibility localize=true}}
+    </select>
+    {{#if rollsLocked}}<p class="hint">{{localize "ask-for-rolls.composer.visibilityKept"}}</p>{{/if}}
+  </div>
+
+  <div class="form-group stacked">
+    <label for="{{rootId}}-note">{{localize "ask-for-rolls.composer.note"}}</label>
+    <input id="{{rootId}}-note" type="text" name="note" value="{{note}}">
   </div>
 </section>

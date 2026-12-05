@@ -111,19 +111,34 @@
     }
   }
 
+  // The kind and what to roll on the first row, the settings below. minmax(0, …) keeps a long skill name
+  // from widening its column.
   .requested-roll {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.5rem;
 
-    // Its Remove button, shown once there are several Requested Rolls.
+    // Its Remove button, shown once there are several Requested Rolls, ends the first row.
     &:has(> [data-action="removeRoll"]) {
-      grid-template-columns: 1fr 1fr auto;
+      grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
       align-items: end;
+    }
+
+    > [data-action="removeRoll"] {
+      grid-area: 1 / 3;
     }
   }
 
-  .completion-rule {
+  // The difficulty and the GM's other settings, two by two under what to roll.
+  .roll-settings {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+
+  .completion-rule,
+  .request-options {
     display: flex;
     flex-wrap: wrap;
     gap: 0.5rem;
@@ -137,6 +152,20 @@
         "request"
         "footer";
     }
+  }
+}
+
+// The fields a Roll Request locks in the system's dialog. The system draws a disabled field like an enabled one, so
+// they are dimmed as wfrp4e dims its disabled buttons. Its 5e advantage and disadvantage are divs marked aria-disabled.
+// The system's own disabled field, the 5e Target, has no name, so a roll from a sheet keeps its look.
+.warhammer.application.roll-dialog-v2 {
+  :is(input, select)[name]:disabled,
+  .state-fields .state-field[aria-disabled="true"] {
+    opacity: 0.5;
+  }
+
+  .state-fields .state-field[aria-disabled="true"]:hover {
+    cursor: default;
   }
 }
 
@@ -189,14 +218,18 @@
     }
   }
 
-  // Excuse acts on the whole Participant, so it closes the row; Cancel acts on the whole card.
+  // Excuse acts on the whole Participant, so it closes the row.
   .excuse {
     grid-column: 1 / -1;
     justify-self: end;
   }
 
-  .cancel {
-    align-self: end;
+  // The GM's actions on the whole card: Edit, Duplicate and Cancel, under the summary.
+  .card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.5rem;
   }
 
   .card-summary {

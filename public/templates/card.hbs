@@ -54,9 +54,21 @@
     {{#if tally}}<span class="card-tally">{{tally}}</span>{{/if}}
   </footer>
 
-  {{#if canCancel}}
-  <button type="button" class="chat-button cancel">
-    <i class="fa-solid fa-ban" inert></i> {{localize "ask-for-rolls.card.cancel"}}
-  </button>
+  {{#if canDuplicate}}
+  <div class="card-actions">
+    {{#if canEdit}}
+    <button type="button" class="chat-button edit" aria-label="{{localize 'ask-for-rolls.card.editLabel'}}">
+      <i class="fa-solid fa-pen-to-square" inert></i> {{localize "ask-for-rolls.card.edit"}}
+    </button>
+    {{/if}}
+    <button type="button" class="chat-button duplicate" aria-label="{{localize 'ask-for-rolls.card.duplicateLabel'}}">
+      <i class="fa-solid fa-copy" inert></i> {{localize "ask-for-rolls.card.duplicate"}}
+    </button>
+    {{#if canCancel}}
+    <button type="button" class="chat-button cancel">
+      <i class="fa-solid fa-ban" inert></i> {{localize "ask-for-rolls.card.cancel"}}
+    </button>
+    {{/if}}
+  </div>
   {{/if}}
 </section>

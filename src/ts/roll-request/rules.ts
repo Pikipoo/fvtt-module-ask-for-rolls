@@ -13,9 +13,30 @@ export interface Participant {
 
 export interface RequestedRoll {
   id: string;
+  /** What the Responder rolls. Absent means a Characteristic Test. */
+  kind?: "characteristic" | "skill";
+  /** The characteristic's key, such as "ws". */
   characteristic: string;
+  /** For a Skill Test: the skill's name, such as "Lore (Reikland)". */
+  skill?: string;
   difficulty: string;
+  /** The GM's other settings, named as the system's dialog names its fields. Absent means 0. */
+  modifier?: number;
+  slBonus?: number;
+  successBonus?: number;
+  SL?: number;
+  advantage?: number;
+  disadvantage?: number;
 }
+
+/** The edition whose rules resolve Tests in the world. `wfrp4e` runs both. */
+export type TestRules = "4e" | "5e";
+
+/** The fields of the system's dialog that the GM sets, besides the difficulty, under each Test Rules. */
+export const settingFields = {
+  "4e": ["modifier", "slBonus", "successBonus"],
+  "5e": ["SL", "advantage", "disadvantage"],
+} as const satisfies Record<TestRules, readonly (keyof RequestedRoll)[]>;
 
 /** Who may see an Outcome. */
 export type OutcomeVisibility = "public" | "private" | "gmOnly";
@@ -34,6 +55,8 @@ export interface Response {
   participant: string;
   roll: string;
   message: string;
+  /** The Outcome Visibility it was made under: a later change applies only to Responses not yet made. */
+  visibility: OutcomeVisibility;
   /** Set once a system reroll (Fortune, Dark Deal or a GM's) replaced the roll message. */
   rerolled?: boolean;
 }
@@ -51,15 +74,27 @@ export interface RollRequest {
   responses: Response[];
   /** Set once a GM cancels the Roll Request: Cancelled is final. */
   cancelled?: boolean;
+  /** "Players may change settings": the Responder may change the difficulty and the GM's other settings. */
+  playersMayChange?: boolean;
+  /** "Skip dialog": the roll is made at once with the GM's settings. */
+  skipDialog?: boolean;
 }
 
+/** A GM's edit of an Open Roll Request: the Participants to add and remove, and the rest as the composer has it. */
+export type RollRequestEdit = Omit<RollRequest, "participants" | "responses" | "cancelled"> & {
+  added: Participant[];
+  /** Uuids of the Participants to remove. */
+  removed: string[];
+};
+
 export type RollRequestEvent =
-  | { type: "responseRecorded"; response: Response }
+  | { type: "responseRecorded"; response: Omit<Response, "visibility"> }
   /** A system reroll posts a new roll message; `previous` is the one it rerolled. */
-  | { type: "responseRerolled"; response: Response; previous: string }
+  | { type: "responseRerolled"; response: Omit<Response, "visibility">; previous: string }
   | { type: "responseReset"; participant: string; roll: string }
   | { type: "participantExcused"; participant: string }
-  | { type: "rollRequestCancelled" };
+  | { type: "rollRequestCancelled" }
+  | { type: "rollRequestEdited"; edit: RollRequestEdit };
 
 export interface Viewer {
   isGM: boolean;
@@ -105,6 +140,26 @@ export interface RollRequestView {
   tally: { succeeded: number; responded: number };
   status: "open" | "complete" | "cancelled";
   canCancel: boolean;
+  canEdit: boolean;
+  canDuplicate: boolean;
+}
+
+/** The system dialog's initial fields for a Requested Roll: the GM's settings under the world's Test Rules. */
+export function dialogFields(roll: RequestedRoll, rules: TestRules): Record<string, string | number> {
+  // An emptied number field reads as null, so it counts as 0 too.
+  return Object.fromEntries([
+    ["difficulty", roll.difficulty],
+    ...settingFields[rules].map((field) => [field, roll[field] ?? 0]),
+  ]);
+}
+
+/**
+ * The fields of the system's dialog that the Responder cannot change. The characteristic decides which Test is
+ * rolled, and on a skill it is the alternative characteristic. The roll mode keeps the Outcome Visibility.
+ */
+export function lockedFields(request: RollRequest, rules: TestRules): string[] {
+  if (request.playersMayChange) return ["rollMode"];
+  return ["characteristic", "difficulty", ...settingFields[rules], "rollMode"];
 }
 
 /** The roll mode a Responder's roll is made in, so that its roll message hides the Outcome where it must. */
@@ -124,6 +179,23 @@ export function cardWhisper(
   return visibility === "public" ? [] : [...new Set([...gms, ...owners])];
 }
 
+/** Where the skills a GM may ask for come from, by name. */
+export interface SkillSources {
+  /** Every skill on the Participants, specialisations included. */
+  participants: readonly string[];
+  /** Every skill in the compendiums and the world's items. */
+  compendiums: readonly string[];
+  /** The skills the GM has already chosen, which stay on offer. */
+  chosen?: readonly string[];
+}
+
+/** The skills the composer offers. The system fails a Test of a skill it cannot find, so it offers nothing else. */
+export function skillList({ participants, compendiums, chosen = [] }: SkillSources): string[] {
+  // A blank specialisation such as "Lore ()" is a template that actors specialise when they learn it.
+  const named = [...participants, ...compendiums, ...chosen].filter((name) => !/\(\s*\)$/.test(name));
+  return [...new Set(named)].sort((a, b) => a.localeCompare(b));
+}
+
 export function apply(state: RollRequest, event: RollRequestEvent): RollRequest {
   if (state.cancelled) return state;
   switch (event.type) {
@@ -137,24 +209,55 @@ export function apply(state: RollRequest, event: RollRequestEvent): RollRequest 
       return excuse(state, event.participant);
     case "rollRequestCancelled":
       return requestStatus(state) === "open" ? { ...state, cancelled: true } : state;
+    case "rollRequestEdited":
+      return edit(state, event.edit);
   }
 }
 
-function record(state: RollRequest, response: Response): RollRequest {
+/**
+ * What a GM may still edit: the Participants, the note and the Outcome Visibility of an Open Roll Request, and its
+ * Requested Rolls and their settings until the first Response.
+ */
+export function editable(state: RollRequest): { request: boolean; rolls: boolean } {
+  return { request: requestStatus(state) === "open", rolls: !state.responses.length };
+}
+
+function edit(state: RollRequest, change: RollRequestEdit): RollRequest {
+  const allowed = editable(state);
+  if (!allowed.request) return state;
+  const { added, removed, note, visibility, ...settings } = change;
+  const kept = state.participants.filter((p) => !removed.includes(p.uuid));
+  const joined = added.filter((p) => !kept.some((q) => q.uuid === p.uuid));
+  return {
+    ...state,
+    ...(allowed.rolls ? settings : {}),
+    participants: [...kept, ...joined],
+    responses: state.responses.filter((r) => !removed.includes(r.participant)),
+    note,
+    visibility,
+  };
+}
+
+function record(state: RollRequest, response: Omit<Response, "visibility">): RollRequest {
   const recordable =
     state.participants.some((p) => p.uuid === response.participant && !p.excused) &&
     state.rolls.some((r) => r.id === response.roll);
   if (!recordable) return state;
-  return { ...state, responses: [...state.responses, response] };
+  return { ...state, responses: [...state.responses, { ...response, visibility: state.visibility }] };
 }
 
-/** A reroll of a Response's roll message replaces that message. A reroll of any other roll is a new roll. */
-function reroll(state: RollRequest, response: Response, previous: string): RollRequest {
+/**
+ * A reroll of a Response's roll message replaces that message. The system rerolls in the Test's own roll mode, so the
+ * Response keeps the Outcome Visibility it was made under. A reroll of any other roll is a new roll.
+ */
+function reroll(state: RollRequest, response: Omit<Response, "visibility">, previous: string): RollRequest {
   const rerolled = state.responses.find(
     (r) => r.participant === response.participant && r.roll === response.roll && r.message === previous,
   );
   if (!rerolled) return record(state, response);
-  const responses = state.responses.map((r) => (r === rerolled ? { ...response, rerolled: true } : r));
+  const responses = state.responses.map((r) =>
+    r === rerolled ? { ...r, message: response.message, rerolled: true } : r,
+  );
   return { ...state, responses };
 }
 
@@ -175,7 +278,7 @@ export function view(state: RollRequest, viewer: Viewer, outcomes: Outcomes): Ro
   const rows = state.participants.filter((p) => seesRow(viewer, p)).map((p) => rowView(state, p, viewer, outcomes));
   const shown = rows.map((row) => row.uuid);
   const results = state.responses
-    .filter((r) => shown.includes(r.participant) && seesOutcome(state.visibility, viewer, r.participant))
+    .filter((r) => shown.includes(r.participant) && seesOutcome(viewer, r))
     .map((r) => outcomes[r.message]);
   // Counts every Participant, including those whose row the viewer does not see.
   const status = requestStatus(state);
@@ -187,6 +290,9 @@ export function view(state: RollRequest, viewer: Viewer, outcomes: Outcomes): Ro
     },
     status,
     canCancel: viewer.isGM && status === "open",
+    canEdit: viewer.isGM && status === "open",
+    // Duplicate re-asks in a new Roll Request, so it suits a finished one too.
+    canDuplicate: viewer.isGM,
   };
 }
 
@@ -232,9 +338,9 @@ function rowView(state: RollRequest, participant: Participant, viewer: Viewer, o
   // A Reset reopens a Complete Roll Request, but an Excused Participant is no longer awaited.
   const resettable = viewer.isGM && status !== "excused" && !state.cancelled;
   const responder = viewer.isGM || viewer.owned.includes(uuid);
-  const seen = seesOutcome(state.visibility, viewer, uuid);
   const rolls = answers.map(({ roll, response }) => {
     const entry: RollView = { roll };
+    const seen = response && seesOutcome(viewer, response);
     const outcome = response && outcomes[response.message];
     if (outcome && seen) entry.outcome = outcome;
     if (response?.rerolled && seen) entry.rerolled = true;
@@ -255,8 +361,8 @@ function seesRow(viewer: Viewer, participant: Participant): boolean {
   return viewer.isGM || !participant.npc;
 }
 
-/** Whether the viewer may see the Outcomes of a Participant's Responses. */
-function seesOutcome(visibility: OutcomeVisibility, viewer: Viewer, participant: string): boolean {
+/** Whether the viewer may see a Response's Outcome, under the Outcome Visibility it was made under. */
+function seesOutcome(viewer: Viewer, { visibility, participant }: Response): boolean {
   if (viewer.isGM || visibility === "public") return true;
   return visibility === "private" && viewer.owned.includes(participant);
 }

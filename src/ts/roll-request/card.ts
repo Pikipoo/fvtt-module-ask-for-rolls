@@ -1,3 +1,4 @@
+import { Composer } from "../composer/composer";
 import { moduleId } from "../constants";
 import { launch } from "./launcher";
 import { updateCard } from "./recorder";
@@ -31,7 +32,8 @@ export function loadCardTemplate(): Promise<unknown> {
 export async function postCard(request: RollRequest, whisper: string[]): Promise<void> {
   await ChatMessage.implementation.create({
     // Shown only where the module is not active: the card draws itself on render.
-    content: `<p>${describeRolls(request)}</p>`,
+    // Escaped, since a skill's name comes from an actor that a player may own.
+    content: `<p>${foundry.utils.escapeHTML(describeRolls(request))}</p>`,
     speaker: { alias: game.user.name },
     whisper,
     flags: { [moduleId]: { request } },
@@ -60,6 +62,8 @@ export function renderCard(message: ChatMessage.Implementation, html: HTMLElemen
     button.addEventListener("click", () => excuse(message.id!, button.dataset));
   }
   content.querySelector("button.cancel")?.addEventListener("click", () => void cancel(message.id!));
+  content.querySelector("button.edit")?.addEventListener("click", () => Composer.openWith(request, message.id!));
+  content.querySelector("button.duplicate")?.addEventListener("click", () => Composer.openWith(request));
 }
 
 /** "Add SL" and edits change a roll message in place, so the card it answers draws its Outcome again. */
@@ -72,7 +76,7 @@ export function refreshCard(message: ChatMessage.Implementation): void {
 function prompt(card: string, request: RollRequest, { participant, roll }: DOMStringMap): void {
   const requested = request.rolls.find((r) => r.id === roll);
   if (!participant || !requested) return;
-  void launch({ card, roll: requested.id, participant }, requested, request.visibility);
+  void launch({ card, roll: requested.id, participant }, requested, request);
 }
 
 function reset(card: string, { participant, roll }: DOMStringMap): void {
@@ -124,6 +128,8 @@ function cardContext(request: RollRequest) {
     })),
     status: shown.status,
     canCancel: shown.canCancel,
+    canEdit: shown.canEdit,
+    canDuplicate: shown.canDuplicate,
     ...displayStatus(shown.status),
     tally: shown.tally.responded ? game.i18n.format("ask-for-rolls.card.tally", shown.tally) : "",
   };
@@ -153,10 +159,10 @@ export function describeRolls(request: RollRequest): string {
   return game.i18n.getListFormatter({ type }).format(request.rolls.map(describeRoll));
 }
 
-function describeRoll({ characteristic, difficulty }: RequestedRoll): string {
+function describeRoll({ kind, characteristic, skill, difficulty }: RequestedRoll): string {
   const { characteristics, difficultyLabels } = game.wfrp4e.config;
   return game.i18n.format("ask-for-rolls.card.test", {
-    characteristic: characteristics[characteristic] ?? characteristic,
+    name: kind === "skill" && skill ? skill : (characteristics[characteristic] ?? characteristic),
     difficulty: difficultyLabels[difficulty] ?? difficulty,
   });
 }
