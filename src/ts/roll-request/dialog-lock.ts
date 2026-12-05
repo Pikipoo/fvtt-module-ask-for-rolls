@@ -5,6 +5,9 @@ import { worldTestRules } from "./launcher";
 import type { Mark } from "./roll-message";
 import { dialogFields, lockedFields } from "./rules";
 
+/** Marks a dialog with locked fields, so that the module's styles dim them and leave every other dialog alone. */
+const lockedClass = `${moduleId}-locked`;
+
 /** What the lock uses of a `warhammer-lib` roll dialog, an ApplicationV2 (warhammer-lib.js:14598). */
 export interface RollDialog {
   context: { flags?: Record<string, unknown> };
@@ -49,6 +52,7 @@ function firstControl(element: HTMLElement): HTMLElement | null {
  * last focused field, warhammer-lib.js:15321-15328, 14873-14879) nor a recalculation can record the Responder's value.
  */
 function lock(element: HTMLElement, fields: string[]): void {
+  element.classList.add(lockedClass);
   const selector = fields.map((name) => `[name="${name}"]`).join();
   for (const field of element.querySelectorAll<HTMLInputElement | HTMLSelectElement>(selector)) {
     field.disabled = true;

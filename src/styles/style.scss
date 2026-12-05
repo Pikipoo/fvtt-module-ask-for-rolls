@@ -1,5 +1,11 @@
 // Layout and status markers only: fonts, colours and controls come from Foundry and wfrp4e.
 
+// The spacing rhythm (DESIGN.md): inside rows, between siblings, and between the composer's panes and the Manager
+// window's entries. Nothing else.
+$spacing-xs: 0.25rem;
+$spacing-sm: 0.5rem;
+$spacing-md: 1rem;
+
 .ask-for-rolls {
   box-sizing: border-box;
 
@@ -47,7 +53,7 @@
     grid-template-areas:
       "participants request"
       "footer footer";
-    gap: 1rem;
+    gap: $spacing-md;
     align-items: start;
     // A window taller than the screen, as with large text or many Requested Rolls, scrolls rather than hiding Send.
     overflow-y: auto;
@@ -61,7 +67,7 @@
     grid-area: request;
     display: flex;
     flex-direction: column;
-    gap: 0.5rem;
+    gap: $spacing-sm;
   }
 
   .form-footer {
@@ -76,9 +82,9 @@
   .participant {
     display: grid;
     grid-template-columns: 36px 1fr auto;
-    gap: 0.5rem;
+    gap: $spacing-sm;
     align-items: center;
-    padding-block: 0.25rem;
+    padding-block: $spacing-xs;
 
     img {
       border: none;
@@ -115,8 +121,8 @@
   .participant-actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.5rem;
-    margin-block-start: 0.5rem;
+    gap: $spacing-sm;
+    margin-block-start: $spacing-sm;
 
     button {
       flex: 1 1 auto;
@@ -128,7 +134,7 @@
   .requested-roll {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.5rem;
+    gap: $spacing-sm;
 
     // Its Remove button, shown once there are several Requested Rolls, ends the first row.
     &:has(> [data-action="removeRoll"]) {
@@ -152,14 +158,14 @@
     grid-column: 1 / -1;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.5rem;
+    gap: $spacing-sm;
   }
 
   .completion-rule,
   .request-options {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.5rem;
+    gap: $spacing-sm;
   }
 
   @container (width < 600px) {
@@ -186,13 +192,13 @@
   .manager-list {
     display: flex;
     flex-direction: column;
-    gap: 1rem;
+    gap: $spacing-md;
   }
 
   .manager-entry {
     display: flex;
     flex-direction: column;
-    gap: 0.5rem;
+    gap: $spacing-sm;
   }
 
   .manager-entry-footer {
@@ -200,7 +206,7 @@
     flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
-    gap: 0.5rem;
+    gap: $spacing-sm;
   }
 
   // A Draft: what it asks for, as the card's title would say it, then its note and Participants, over its buttons.
@@ -214,10 +220,11 @@
   }
 }
 
-// The fields a Roll Request locks in the system's dialog. The system draws a disabled field like an enabled one, so
-// they are dimmed as wfrp4e dims its disabled buttons. Its 5e advantage and disadvantage are divs marked aria-disabled.
-// The system's own disabled field, the 5e Target, has no name, so a roll from a sheet keeps its look.
-.warhammer.application.roll-dialog-v2 {
+// The fields a Roll Request locks in the system's dialog, which the lock marks with its class (dialog-lock.ts). The
+// system draws a disabled field like an enabled one, so they are dimmed as wfrp4e dims its disabled buttons. Its 5e
+// advantage and disadvantage are divs marked aria-disabled. The system's own disabled field, the 5e Target, has no
+// name, so it keeps its look.
+.warhammer.application.roll-dialog-v2.ask-for-rolls-locked {
   :is(input, select)[name]:disabled,
   .state-fields .state-field[aria-disabled="true"] {
     opacity: 0.5;
@@ -231,7 +238,7 @@
 .ask-for-rolls.card {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: $spacing-sm;
 
   .card-title,
   .card-note {
@@ -241,9 +248,9 @@
   .card-row {
     display: grid;
     grid-template-columns: 1fr auto;
-    gap: 0.25rem 0.5rem;
+    gap: $spacing-xs $spacing-sm;
     align-items: center;
-    padding-block: 0.25rem;
+    padding-block: $spacing-xs;
   }
 
   .card-name {
@@ -258,7 +265,7 @@
     display: grid;
     grid-template-columns: 1fr;
     grid-auto-flow: column;
-    gap: 0.5rem;
+    gap: $spacing-sm;
     align-items: center;
   }
 
@@ -270,11 +277,6 @@
   .chat-button {
     inline-size: auto;
     margin: 0;
-
-    // wfrp4e dims a disabled chat button only outside the light theme (wfrp4e.css:4367-4386).
-    &:disabled {
-      opacity: 0.5;
-    }
   }
 
   // The GM's actions: Remind and Excuse act on the whole Participant, so they close its row. Roll for NPCs, Remind
@@ -284,7 +286,7 @@
     display: flex;
     flex-wrap: wrap;
     justify-content: flex-end;
-    gap: 0.5rem;
+    gap: $spacing-sm;
   }
 
   .row-actions {
@@ -295,7 +297,7 @@
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
-    gap: 0.5rem;
+    gap: $spacing-sm;
   }
 
   // The Tests' count, then each Dice Roll's totals, one per line.
@@ -303,6 +305,16 @@
     display: flex;
     flex-direction: column;
     align-items: end;
+  }
+}
+
+// A disabled Prompt or Roll for NPCs drops to 0.5 opacity in the chat. wfrp4e dims a disabled chat button only outside
+// the light theme: the interface's for the chat log and its notifications, the applications' for its popout
+// (wfrp4e.css:4367-4386). The Manager window draws the card's buttons as Foundry's own, which look disabled.
+#interface.theme-light,
+body.theme-light #chat-popout {
+  .ask-for-rolls.card .chat-button:disabled {
+    opacity: 0.5;
   }
 }
 
