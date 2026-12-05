@@ -45,7 +45,7 @@ components:
 
 <!-- impeccable:design-map -->
 Name: Ask for Rolls
-Colors: primary: bright-fill #ee9b3a; tertiary: level-success #26b231; neutral: text-secondary-light #333333; primary: bright-ink #0b0a13; tertiary: level-warning #ee9b3a (+2 more in the sidecar)
+Colors (Foundry's own, read only through its variables): primary: bright-fill #ee9b3a (`--color-warm-1`) with bright-ink #0b0a13 (`--color-cool-5`) as its text, on the Send button only; tertiary (status icons): level-success #26b231, level-warning #ee9b3a, level-error #ce0707 (`--color-level-*`); neutral: text-secondary-light #333333 / text-secondary-dark #e7d1b1 (`--color-text-secondary`)
 Fonts: Signika (body, label); inherit (card-name)
 Spacing: xs 0.25rem, sm 0.5rem, md 1rem
 Radius: portrait 4px
