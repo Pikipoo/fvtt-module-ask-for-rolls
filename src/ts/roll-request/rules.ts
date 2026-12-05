@@ -20,14 +20,14 @@ export type LostReason = "actorDeleted" | "ownerLost";
 export interface RequestedRoll {
   id: string;
   /** What the Responder rolls. Absent means a Characteristic Test. */
-  kind?: "characteristic" | "skill" | "weapon" | "dice";
+  kind?: "characteristic" | "skill" | ItemKind | "dice";
   /** The characteristic's key, such as "ws". */
   characteristic: string;
   /** For a Skill Test: the skill's name, such as "Lore (Reikland)". */
   skill?: string;
   /** For a Weapon Test: the kind of attack. Each Responder picks one of its weapons of that kind. */
   attack?: Attack;
-  /** For a Test of an item, such as a Weapon Test: the one item the GM named for a single Participant, which it rolls. */
+  /** For a Test of an item: the one item the GM named for a single Participant, which it rolls. */
   item?: NamedItem;
   /** For a Dice Roll: the formula Foundry rolls, such as "1d10". */
   formula?: string;
@@ -41,6 +41,26 @@ export interface RequestedRoll {
   SL?: number;
   advantage?: number;
   disadvantage?: number;
+}
+
+/**
+ * The kinds of Test of an item: a weapon, a trait, a spell to cast, what to channel, or a prayer. The Responder picks
+ * one of its items of the kind, unless the GM named one.
+ */
+const itemKinds = ["weapon", "trait", "cast", "channelling", "prayer"] as const;
+export type ItemKind = (typeof itemKinds)[number];
+
+export function isItemKind(kind: RequestedRoll["kind"]): kind is ItemKind {
+  return itemKinds.some((itemKind) => itemKind === kind);
+}
+
+/**
+ * What a Test of an item of the kind is made with, as the composer and the Responder name it. A Channelling Test
+ * channels a spell under 4e Test Rules and a wind under 5e (`wfrp4e` 10.2.1 wfrp4e.js:21941-21956).
+ */
+export function itemNoun(kind: ItemKind, rules: TestRules): "weapon" | "trait" | "spell" | "wind" | "prayer" {
+  if (kind === "channelling") return rules === "5e" ? "wind" : "spell";
+  return kind === "cast" ? "spell" : kind;
 }
 
 /** The kinds of attack a Weapon Test asks for. */
@@ -267,6 +287,11 @@ export interface ActorSnapshot {
    * built-in Unarmed is not one of them.
    */
   weapons: readonly { id: string; attack?: Attack }[];
+  /**
+   * What it has for each other kind of Test of an item, by id: its rollable traits in use, its spells, what it can
+   * channel under the world's Test Rules, and its prayers.
+   */
+  items: Readonly<Record<Exclude<ItemKind, "weapon">, readonly string[]>>;
 }
 
 /**
@@ -279,13 +304,17 @@ export function holdsWeapon(actorType: string, equipped: boolean): boolean {
 }
 
 /**
- * The ids of the items a Responder may pick to make a Test of an item, such as a Weapon Test: the one the GM named, or
- * each one of the kind asked for, such as its melee weapons. None when the actor has none.
+ * The ids of the items a Responder may pick to make a Test of an item: the one the GM named, or each one of the kind
+ * asked for, such as its melee weapons or its spells. None when the actor has none.
  */
 export function itemChoices(roll: RequestedRoll, actor: ActorSnapshot): string[] {
+  const { kind, item, attack } = roll;
+  if (kind !== "weapon") {
+    const held = isItemKind(kind) ? actor.items[kind] : [];
+    return held.filter((id) => !item || id === item.id);
+  }
   // Every actor has the built-in Unarmed, so a melee attack is always possible.
   const weapons = [...actor.weapons, { id: unarmed, attack: "melee" }];
-  const { item, attack } = roll;
   return weapons.filter((weapon) => (item ? weapon.id === item.id : weapon.attack === attack)).map(({ id }) => id);
 }
 
@@ -296,7 +325,26 @@ export function itemChoices(roll: RequestedRoll, actor: ActorSnapshot): string[]
 export type SkillLookup = Readonly<Record<string, { advanced: boolean; characteristic: string } | null>>;
 
 /** Why an actor cannot make a Requested Roll. Each kind of Test adds its own reasons. */
-export type CannotRoll = "untrained" | "unknownSkill" | "noRangedWeapon" | "missingWeapon";
+export type CannotRoll =
+  | "untrained"
+  | "unknownSkill"
+  | "noRangedWeapon"
+  | "missingWeapon"
+  | "noTrait"
+  | "noSpell"
+  | "nothingToChannel"
+  | "noPrayer"
+  | "missingItem";
+
+/** Why an actor cannot make a Test of an item of a kind when it has none of the kind asked for. */
+const noneHeld = {
+  // Only a ranged attack can find none: Unarmed is always melee.
+  weapon: "noRangedWeapon",
+  trait: "noTrait",
+  cast: "noSpell",
+  channelling: "nothingToChannel",
+  prayer: "noPrayer",
+} as const satisfies Record<ItemKind, CannotRoll>;
 
 /** How an actor stands against a Requested Roll it cannot make as asked. */
 export interface RollCheck {
@@ -319,16 +367,15 @@ export function checkRolls(rolls: readonly RequestedRoll[], actor: ActorSnapshot
 
 /** Each kind of Test checks what the actor needs for it. Every actor can make a Characteristic Test. */
 function checkRoll(roll: RequestedRoll, actor: ActorSnapshot, skills: SkillLookup): RollCheck | undefined {
-  switch (roll.kind) {
-    case "skill":
-      return roll.skill ? checkSkill(roll.skill, actor, skills) : undefined;
-    case "weapon":
-      if (itemChoices(roll, actor).length) return undefined;
-      // Only a ranged attack, or a weapon the actor does not hold, can find none: Unarmed is always melee.
-      return { cannot: roll.item ? "missingWeapon" : "noRangedWeapon" };
-    default:
-      return undefined;
-  }
+  if (isItemKind(roll.kind)) return checkItem(roll, roll.kind, actor);
+  return roll.kind === "skill" && roll.skill ? checkSkill(roll.skill, actor, skills) : undefined;
+}
+
+/** A Test of an item needs one of the kind asked for, or the item the GM named, which a later Participant may lack. */
+function checkItem(roll: RequestedRoll, kind: ItemKind, actor: ActorSnapshot): RollCheck | undefined {
+  if (itemChoices(roll, actor).length) return undefined;
+  if (roll.item) return { cannot: kind === "weapon" ? "missingWeapon" : "missingItem" };
+  return { cannot: noneHeld[kind] };
 }
 
 function checkSkill(name: string, actor: ActorSnapshot, skills: SkillLookup): RollCheck | undefined {
