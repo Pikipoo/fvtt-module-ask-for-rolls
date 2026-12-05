@@ -1,5 +1,4 @@
-import { actorOf } from "../actors";
-import { playerOwners } from "../composer/composer";
+import { actorOf, playerOwners } from "../actors";
 import { moduleId } from "../constants";
 import { cardRequest, readRequest } from "./card-message";
 import { readMark, readRerolled, revealUpdate } from "./roll-message";
@@ -66,7 +65,7 @@ export function excuseLost(): void {
   if (!game.users.activeGM?.isSelf) return;
   for (const card of game.messages) {
     for (const participant of readRequest(card)?.participants ?? []) {
-      const actor = fromUuidSync(participant.uuid) as Actor.Implementation | null;
+      const actor = actorOf(participant.uuid);
       const lost = lostReason(participant, actor && { playerOwned: playerOwners(actor).length > 0 });
       if (lost) updateCard(card.id!, { type: "participantExcused", participant: participant.uuid, lost });
     }

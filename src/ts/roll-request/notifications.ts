@@ -1,7 +1,8 @@
 import { moduleId } from "../constants";
 import { readAloud } from "../read-aloud";
-import { currentViewer, describeRolls } from "./card";
+import { currentViewer } from "./card";
 import { readRequest } from "./card-message";
+import { describeRolls } from "./describe";
 import { notices, type Refusal, type RollRequest } from "./rules";
 
 // Every client reacts to card creation and updates, so notifications need no socket channel of their own.

@@ -1,10 +1,12 @@
-import { Composer, actorsOf } from "../composer/composer";
+import { actorsOf } from "../actors";
+import { Composer } from "../composer/composer";
 import { moduleId } from "../constants";
 import { deleteDraft, drafts, sendDraft } from "../drafts/drafts";
 import { askModal, controlSelector, loopFocus } from "../focus";
 import { readAloud } from "../read-aloud";
-import { currentViewer, describeRolls, drawCard, loadCardTemplate } from "../roll-request/card";
+import { currentViewer, drawCard, loadCardTemplate } from "../roll-request/card";
 import { readRequest } from "../roll-request/card-message";
+import { describeRolls } from "../roll-request/describe";
 import { readMark } from "../roll-request/roll-message";
 import { view, type Draft } from "../roll-request/rules";
 import ApplicationV2 = foundry.applications.api.ApplicationV2;

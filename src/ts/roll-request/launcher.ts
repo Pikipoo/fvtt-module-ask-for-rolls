@@ -1,3 +1,4 @@
+import { actorOf } from "../actors";
 import { moduleId } from "../constants";
 import { askModal } from "../focus";
 import { readAloud } from "../read-aloud";
@@ -78,7 +79,7 @@ export async function launch(
   request: RollRequest,
   { noDialog = false } = {},
 ): Promise<void> {
-  const actor = fromUuidSync(mark.participant) as (Actor.Stored & TestActor) | null;
+  const actor = actorOf(mark.participant);
   if (!actor) {
     readAloud(ui.notifications.warn("ask-for-rolls.card.actorMissing", { localize: true }));
     return;
@@ -94,7 +95,8 @@ export async function launch(
     skipDialog: noDialog || request.skipDialog,
     flags: { [moduleId]: mark },
   };
-  const test = await setUp(actor, roll, context, !noDialog);
+  // fvtt-types knows none of the system's methods.
+  const test = await setUp(actor as ActorDocument & TestActor, roll, context, !noDialog);
   await test?.roll();
 }
 

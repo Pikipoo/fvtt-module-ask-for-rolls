@@ -1,23 +1,22 @@
+import { actorOf, actorsOf, initialParticipants, playerOwners, selectedActors, uniqueByUuid } from "../actors";
 import { moduleId } from "../constants";
 import { deleteDraft, saveDraft } from "../drafts/drafts";
 import { askModal, holdFocus, loopFocus } from "../focus";
 import { readAloud } from "../read-aloud";
-import { describeCheck, postCard, rollName, type CheckMark } from "../roll-request/card";
-import { cardRequest } from "../roll-request/card-message";
+import { cardRequest, postCard } from "../roll-request/card-message";
+import { describeCheck, rollName, type CheckMark } from "../roll-request/describe";
 import { heldItems, snapshot, worldTestRules } from "../roll-request/launcher";
 import { updateCard } from "../roll-request/recorder";
 import {
   cardWhisper,
   checkRolls,
   editable,
-  hudTokens,
+  isAttack,
   isItemKind,
   itemNoun,
   settingFields,
-  skillList,
   underRules,
   view,
-  type Attack,
   type Choices,
   type CompletionRule,
   type ItemKind,
@@ -30,8 +29,8 @@ import {
   type RollRequestEdit,
   type RollView,
   type RowView,
-  type SkillLookup,
 } from "../roll-request/rules";
+import { lookUpSkills, skillOptions } from "./skills";
 import ApplicationV2 = foundry.applications.api.ApplicationV2;
 import FormDataExtended = foundry.applications.ux.FormDataExtended;
 
@@ -333,14 +332,8 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
     void this.render({ parts: kind ? ["participants", "request"] : ["participants"] });
   }
 
-  async #skills(): Promise<string[]> {
-    // `warhammer-lib` 3.5.2 warhammer-lib.js:498-524: the world's skill items and the compendiums' skill entries.
-    const found = await warhammer.utility.findAllItems("skill", "", true);
-    return skillList({
-      participants: this.#participants.flatMap((actor) => snapshot(actor).skills),
-      compendiums: found.map((skill) => skill.name),
-      chosen: this.#rolls.flatMap((roll) => (roll.skill ? [roll.skill] : [])),
-    });
+  #skills(): Promise<string[]> {
+    return skillOptions(this.#participants, this.#rolls.flatMap((roll) => (roll.skill ? [roll.skill] : [])));
   }
 
   /** The item select: any item of the kind, or an attack of either kind, then the items the GM may name. */
@@ -448,8 +441,8 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
         ok: { label: "ask-for-rolls.composer.add", icon: "fa-solid fa-plus" },
       }),
     )) as { actor?: string } | null;
-    const actor = data?.actor ? fromUuidSync(data.actor) : null;
-    if (actor instanceof Actor) await this.#addParticipants([actor]);
+    const actor = data?.actor ? actorOf(data.actor) : null;
+    if (actor) await this.#addParticipants([actor]);
   }
 
   static async #remove(this: Composer, _event: PointerEvent, target: HTMLElement): Promise<void> {
@@ -509,7 +502,7 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
     if (rest.kind !== roll.kind || !isItemKind(rest.kind)) return rest;
     const named = this.#namedItems(roll, rest.kind).find(({ id }) => id === choice);
     if (named) return { ...rest, item: named };
-    return rest.kind === "weapon" ? { ...rest, attack: choice as Attack } : rest;
+    return rest.kind === "weapon" && isAttack(choice) ? { ...rest, attack: choice } : rest;
   }
 
   static async #send(
@@ -618,25 +611,6 @@ function markFormula(input: HTMLInputElement): void {
   }
 }
 
-/** Adds "Ask for Rolls" to a GM's token HUD. The HUD draws itself again each time it binds to a token. */
-export function addHudButton(hud: foundry.applications.hud.TokenHUD, html: HTMLElement): void {
-  const token = hud.object;
-  if (!game.user.isGM || !token) return;
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = "control-icon";
-  button.ariaLabel = game.i18n.localize("ask-for-rolls.composer.open");
-  // As on the HUD's own buttons, an empty tooltip shows the label (Foundry 14.371 tooltip-manager.mjs:139, 261).
-  button.dataset.tooltip = "";
-  button.innerHTML = `<i class="fa-solid fa-dice-d10" inert></i>`;
-  // Right-clicking a token to open its HUD selects it, or keeps it among the selected (token.mjs:4666-4676, 4888-4891).
-  button.addEventListener("click", () => {
-    const tokens = hudTokens(token, canvas?.tokens?.controlled ?? []);
-    Composer.open(tokens.flatMap(({ actor }) => (actor ? [actor] : [])));
-  });
-  html.querySelector(".col.left")?.append(button);
-}
-
 function pluralCategory(count: number): Intl.LDMLPluralRule {
   return new Intl.PluralRules(game.i18n.lang).select(count);
 }
@@ -662,52 +636,7 @@ function checkMark(entry: RollView): CheckMark | undefined {
   return { ...mark, text: game.i18n.format("ask-for-rolls.composer.check", { test: rollName(entry.roll), check: mark.text }) };
 }
 
-/** The actors of the Participants that a composer can show and send to: an actor deleted since is left out. */
-export function actorsOf(participants: readonly Participant[]): ActorDocument[] {
-  return participants.flatMap(({ uuid }) => {
-    const actor = fromUuidSync(uuid);
-    return actor instanceof Actor ? [actor] : [];
-  });
-}
-
 function toParticipant(actor: ActorDocument, checks: RollChecks): Participant {
   // World and token actors always have a uuid; only unsaved documents lack one.
   return { uuid: actor.uuid!, name: actor.name, npc: !playerOwners(actor).length, checks };
-}
-
-/** The skills the Requested Rolls ask for, as the system finds them for an actor that lacks one. */
-async function lookUpSkills(rolls: readonly RequestedRoll[]): Promise<SkillLookup> {
-  const names = new Set(rolls.flatMap((roll) => (roll.kind === "skill" && roll.skill ? [roll.skill] : [])));
-  return Object.fromEntries(await Promise.all([...names].map(async (name) => [name, await findSkill(name)])));
-}
-
-/** As the skill dialogs find a skill the actor lacks (`wfrp4e` 10.2.1 wfrp4e.js:20675-20689, 19350-19364). */
-async function findSkill(name: string): Promise<SkillLookup[string]> {
-  try {
-    const { system } = await game.wfrp4e.utility.findSkill(name);
-    return { advanced: system.advanced.value === "adv", characteristic: system.characteristic.value };
-  } catch {
-    // It throws when no skill has the name, even without its specialisation.
-    return null;
-  }
-}
-
-/** The players who own an actor. An actor with none is an NPC. */
-export function playerOwners(actor: ActorDocument): User.Implementation[] {
-  return game.users.filter((user) => !user.isGM && actor.testUserPermission(user, "OWNER"));
-}
-
-/** The selected tokens' actors, or else every player's assigned character. */
-function initialParticipants(): ActorDocument[] {
-  const selected = selectedActors();
-  if (selected.length) return selected;
-  return game.users.contents.flatMap((user) => (!user.isGM && user.character ? [user.character] : []));
-}
-
-function selectedActors(): ActorDocument[] {
-  return canvas?.tokens?.controlled.flatMap((token) => (token.actor ? [token.actor] : [])) ?? [];
-}
-
-function uniqueByUuid(actors: ActorDocument[]): ActorDocument[] {
-  return [...new Map(actors.map((actor) => [actor.uuid, actor])).values()];
 }

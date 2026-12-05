@@ -68,6 +68,10 @@ export function itemNoun(kind: ItemKind, rules: TestRules): "weapon" | "trait" |
 /** The kinds of attack a Weapon Test asks for. */
 export type Attack = "melee" | "ranged";
 
+export function isAttack(value: string): value is Attack {
+  return value === "melee" || value === "ranged";
+}
+
 /** One of an actor's items, by its id on the actor, with its name for the card. */
 export interface NamedItem {
   id: string;

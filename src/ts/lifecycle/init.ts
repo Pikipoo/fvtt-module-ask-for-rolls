@@ -1,4 +1,5 @@
-import { addHudButton, Composer } from "../composer/composer";
+import { Composer } from "../composer/composer";
+import { addHudButton } from "../composer/token-hud";
 import { moduleId } from "../constants";
 import { registerDrafts } from "../drafts/drafts";
 import { openManager, redrawManager, refreshManager } from "../manager/manager";

@@ -1,19 +1,18 @@
-import { Composer, playerOwners } from "../composer/composer";
+import { actorOf, playerOwners } from "../actors";
+import { Composer } from "../composer/composer";
 import { moduleId } from "../constants";
 import { askModal, holdFocus } from "../focus";
 import { readRequest } from "./card-message";
+import { describeCheck, describeRoll, describeRolls } from "./describe";
 import { launch } from "./launcher";
 import { updateCard } from "./recorder";
 import { readMark, readOutcome } from "./roll-message";
 import {
-  isItemKind,
   rollsForNpcs,
   view,
   type LostReason,
   type Outcome,
   type Outcomes,
-  type RequestedRoll,
-  type RollCheck,
   type RollRequest,
   type RowView,
   type Viewer,
@@ -32,18 +31,6 @@ const statusDisplay = {
 
 export function loadCardTemplate(): Promise<unknown> {
   return foundry.applications.handlebars.getTemplate(template);
-}
-
-/** Posts the card, whispered to `whisper` (from `cardWhisper`), or to everyone when it is empty. */
-export async function postCard(request: RollRequest, whisper: string[]): Promise<void> {
-  await ChatMessage.implementation.create({
-    // Shown only where the module is not active: the card draws itself on render.
-    // Escaped, since a skill's name comes from an actor that a player may own.
-    content: `<p>${foundry.utils.escapeHTML(describeRolls(request))}</p>`,
-    speaker: { alias: game.user.name },
-    whisper,
-    flags: { [moduleId]: { request } },
-  });
 }
 
 /** Draws the card for the current user from its stored state. Called from renderChatMessageHTML. */
@@ -165,7 +152,7 @@ export function currentViewer(request: RollRequest): Viewer {
   if (game.user.isGM) return { isGM: true };
   const owned = request.participants
     .map((p) => p.uuid)
-    .filter((uuid) => (fromUuidSync(uuid) as Actor.Implementation | null)?.isOwner);
+    .filter((uuid) => actorOf(uuid)?.isOwner);
   return { isGM: false, user: game.user.id, owned };
 }
 
@@ -229,7 +216,7 @@ function displayStatus(status: keyof typeof statusDisplay, progress?: RowView["p
 function offlineParticipants(request: RollRequest): string[] {
   return request.participants
     .filter(({ uuid }) => {
-      const actor = fromUuidSync(uuid) as Actor.Implementation | null;
+      const actor = actorOf(uuid);
       return !actor || !playerOwners(actor).some((user) => user.active);
     })
     .map(({ uuid }) => uuid);
@@ -243,53 +230,4 @@ function readOutcomes(request: RollRequest): Outcomes {
     if (outcome) outcomes[message] = outcome;
   }
   return outcomes;
-}
-
-/** Names the Requested Rolls: "A or B" under *any*, "A and B" under *all*. */
-export function describeRolls(request: RollRequest): string {
-  const type = request.completion === "any" ? "disjunction" : "conjunction";
-  return game.i18n.getListFormatter({ type }).format(request.rolls.map(describeRoll));
-}
-
-function describeRoll(roll: RequestedRoll): string {
-  const { kind, formula = "", label } = roll;
-  // A Dice Roll has no difficulty: "Initiative (1d10)", or its formula alone.
-  if (kind === "dice") return label ? game.i18n.format("ask-for-rolls.card.dice", { label, formula }) : formula;
-  const { difficultyLabels } = game.wfrp4e.config;
-  return game.i18n.format("ask-for-rolls.card.test", {
-    name: rollName(roll),
-    difficulty: difficultyLabels[roll.difficulty] ?? roll.difficulty,
-  });
-}
-
-/**
- * What a Requested Roll tests: the item the GM named, or else the kind of attack or of Test of an item; the skill; or
- * the characteristic.
- */
-export function rollName({ kind, characteristic, skill, attack, item }: RequestedRoll): string {
-  if (kind === "weapon") return item?.name ?? game.i18n.localize(`ask-for-rolls.attack.${attack}`);
-  // A Channelling Test is for a spell or a wind, not of it.
-  if (kind === "channelling" && item) return game.i18n.format("ask-for-rolls.test.channellingFor", { item: item.name });
-  if (isItemKind(kind)) return item?.name ?? game.i18n.localize(`ask-for-rolls.test.${kind}`);
-  return kind === "skill" && skill ? skill : (game.wfrp4e.config.characteristics[characteristic] ?? characteristic);
-}
-
-/** A status mark: an icon, coloured by its class, then text. */
-export interface CheckMark {
-  text: string;
-  icon: string;
-  cssClass: string;
-}
-
-/** The mark of a Requested Roll its Participant can't make as asked: "Untrained, rolls Int", or why it can't. */
-export function describeCheck({ untrained, cannot }: RollCheck): CheckMark | undefined {
-  if (cannot) {
-    const reason = game.i18n.localize(`ask-for-rolls.cannot.${cannot}`);
-    const text = game.i18n.format("ask-for-rolls.check.cannot", { reason });
-    return { text, icon: "fa-solid fa-ban", cssClass: "check-cannot" };
-  }
-  if (!untrained) return undefined;
-  const characteristic = game.wfrp4e.config.characteristicsAbbrev[untrained] ?? untrained;
-  const text = game.i18n.format("ask-for-rolls.check.untrained", { characteristic });
-  return { text, icon: "fa-solid fa-triangle-exclamation", cssClass: "check-untrained" };
 }
