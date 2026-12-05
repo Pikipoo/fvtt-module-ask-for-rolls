@@ -1,15 +1,25 @@
 import { moduleId } from "../constants";
-import { postCard } from "../roll-request/card";
+import { describeCheck, postCard, rollName, type CheckMark } from "../roll-request/card";
 import { worldTestRules } from "../roll-request/launcher";
+import { updateCard } from "../roll-request/recorder";
 import {
   cardWhisper,
+  checkRolls,
+  editable,
   settingFields,
   skillList,
+  view,
+  type ActorSnapshot,
   type CompletionRule,
   type OutcomeVisibility,
   type Participant,
   type RequestedRoll,
+  type RollChecks,
   type RollRequest,
+  type RollRequestEdit,
+  type RollView,
+  type RowView,
+  type SkillLookup,
 } from "../roll-request/rules";
 import ApplicationV2 = foundry.applications.api.ApplicationV2;
 import FormDataExtended = foundry.applications.ux.FormDataExtended;
@@ -22,7 +32,7 @@ const composerId = `${moduleId}-composer`;
 
 type ActorDocument = Actor.Implementation;
 
-type RequestOptions = Pick<RollRequest, "playersMayChange" | "skipDialog">;
+type RequestOptions = Pick<RollRequest, "playersMayChange" | "skipDialog" | "allowUntrained">;
 
 const visibilities = {
   public: "ask-for-rolls.visibility.public",
@@ -31,15 +41,20 @@ const visibilities = {
 } satisfies Record<OutcomeVisibility, string>;
 
 interface ComposerContext {
+  /** Prefixes the element ids, since several composers can be open at once. */
+  rootId: string;
   participants: ReturnType<typeof participantRow>[];
   rolls: (RequestedRoll & {
     number: number;
     removeLabel: string;
+    autofocus: boolean;
     isSkill: boolean;
     isDice: boolean;
     formulaInvalid: boolean;
     settings: SettingInput[];
   })[];
+  /** Set when the card being edited has a Response: its Requested Rolls can no longer change. */
+  rollsLocked: boolean;
   several: boolean;
   completion: CompletionRule;
   completionChoices: Record<CompletionRule, string>;
@@ -88,7 +103,8 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
   };
 
   static override PARTS = {
-    participants: { template: `${templates}/composer-participants.hbs` },
+    // Every change redraws the Participants' marks, so the list keeps its scroll position.
+    participants: { template: `${templates}/composer-participants.hbs`, scrollable: [".participant-list"] },
     request: { template: `${templates}/composer-request.hbs` },
     footer: { template: "templates/generic/form-footer.hbs" },
   };
@@ -99,18 +115,67 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
   #options: RequestOptions = {};
   #visibility: OutcomeVisibility = "public";
   #note = "";
+  /** The id of the card being edited; absent for a new Roll Request. */
+  #card?: string;
+  /** The uuids of the Participants the edit started with. */
+  #onCard: string[] = [];
+
+  /** Opens a composer filled with a Roll Request: to edit it on its card, or to send it again as a new one. */
+  static openWith(request: RollRequest, card?: string): void {
+    // One composer per card being edited, and a new one for each duplicate.
+    const id = card ? `${composerId}-${card}` : `${composerId}-{id}`;
+    const open = foundry.applications.instances.get(id);
+    if (open) {
+      open.bringToFront();
+      return;
+    }
+    const composer = new Composer({
+      id,
+      window: { title: card ? "ask-for-rolls.composer.editTitle" : "ask-for-rolls.composer.title" },
+    });
+    composer.#fill(request, card);
+    void composer.render({ force: true });
+  }
+
+  #fill(
+    { participants, rolls, completion, playersMayChange, skipDialog, allowUntrained, visibility, note }: RollRequest,
+    card?: string,
+  ): void {
+    // An actor deleted since cannot be shown. An edit leaves its Participant on the card.
+    this.#participants = participants.flatMap(({ uuid }) => {
+      const actor = fromUuidSync(uuid);
+      return actor instanceof Actor ? [actor] : [];
+    });
+    this.#rolls = rolls;
+    this.#completion = completion;
+    this.#options = { playersMayChange, skipDialog, allowUntrained };
+    this.#visibility = visibility;
+    this.#note = note;
+    this.#card = card;
+    this.#onCard = this.#participants.map((actor) => actor.uuid!);
+  }
 
   override async _prepareContext(): Promise<ApplicationV2.RenderContext & ComposerContext> {
     const count = this.#participants.length;
     const { characteristics, difficultyLabels } = game.wfrp4e.config;
+    const edited = this.#card ? game.messages.get(this.#card)?.getFlag(moduleId, "request") : undefined;
+    const rollsLocked = edited ? !editable(edited).rolls : false;
     // The settings follow the world's Test Rules, as the system's dialog does.
     const fields = settingFields[worldTestRules()];
+    const skills = await this.#skills();
+    // A Skill Test shows the list's first skill until the GM picks one, and the form then submits it.
+    this.#rolls = this.#rolls.map((roll) => (roll.kind === "skill" && !roll.skill ? { ...roll, skill: skills[0] } : roll));
+    // Each Participant's marks are those of its row on the card a GM would see once it is sent.
+    const { rows } = view(await this.#request(), { isGM: true, owned: [] }, {});
     return {
-      participants: this.#participants.map(participantRow),
+      rootId: this.id,
+      participants: this.#participants.map((actor) => participantRow(actor, rows.find((row) => row.uuid === actor.uuid))),
       rolls: this.#rolls.map((roll, index) => ({
         ...roll,
         number: index + 1,
         removeLabel: game.i18n.format("ask-for-rolls.composer.removeRoll", { number: index + 1 }),
+        // Focus starts on the first control the GM can change: a disabled field cannot take it.
+        autofocus: index === 0 && !rollsLocked,
         isSkill: roll.kind === "skill",
         isDice: roll.kind === "dice",
         formula: roll.formula ?? defaultFormula,
@@ -121,6 +186,7 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
           value: roll[field] ?? 0,
         })),
       })),
+      rollsLocked,
       several: this.#rolls.length > 1,
       completion: this.#completion,
       completionChoices: { any: "ask-for-rolls.composer.any", all: "ask-for-rolls.composer.all" },
@@ -132,7 +198,7 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
         dice: "ask-for-rolls.composer.diceRoll",
       },
       characteristics,
-      skills: Object.fromEntries((await this.#skills()).map((name) => [name, name])),
+      skills: Object.fromEntries(skills.map((name) => [name, name])),
       difficulties: difficultyLabels,
       visibilities,
       visibility: this.#visibility,
@@ -140,38 +206,47 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
         {
           type: "submit",
           cssClass: "bright",
-          icon: "fa-solid fa-paper-plane",
-          label: game.i18n.format(`ask-for-rolls.composer.send.${pluralCategory(count)}`, { count }),
+          ...(this.#card
+            ? { icon: "fa-solid fa-floppy-disk", label: "ask-for-rolls.composer.save" }
+            : {
+                icon: "fa-solid fa-paper-plane",
+                label: game.i18n.format(`ask-for-rolls.composer.send.${pluralCategory(count)}`, { count }),
+              }),
           disabled: count === 0,
         },
       ],
     };
   }
 
-  /** The kind decides a Requested Roll's next fields, and a Dice Roll's formula whether it shows an error. */
+  /**
+   * The Participants' marks follow every change. A Requested Roll's kind also decides its next fields, and a Dice
+   * Roll's formula whether it shows an error.
+   */
   override _onChangeForm(formConfig: ApplicationV2.FormConfiguration, event: Event): void {
     super._onChangeForm(formConfig, event);
-    const { target } = event;
-    if (!(target instanceof HTMLSelectElement || target instanceof HTMLInputElement)) return;
-    // Redrawn only when its error comes or goes: a redraw can swallow a click made just after typing the formula.
-    const errorChanged =
-      target.name.endsWith(".formula") && target.hasAttribute("aria-invalid") === Roll.validate(target.value);
-    if (!target.name.endsWith(".kind") && !errorChanged) return;
     this.#readForm();
-    void this.render({ parts: ["request"] });
+    void this.render({ parts: redrawsRequest(event.target) ? ["participants", "request"] : ["participants"] });
   }
 
   async #skills(): Promise<string[]> {
     // `warhammer-lib` 3.5.2 warhammer-lib.js:498-524: the world's skill items and the compendiums' skill entries.
     const found = await warhammer.utility.findAllItems("skill", "", true);
     return skillList({
-      // fvtt-types knows none of the system's item types.
-      participants: this.#participants.flatMap((actor) =>
-        actor.items.filter((item) => (item.type as string) === "skill").map((skill) => skill.name),
-      ),
+      participants: this.#participants.flatMap(skillNames),
       compendiums: found.map((skill) => skill.name),
       chosen: this.#rolls.flatMap((roll) => (roll.skill ? [roll.skill] : [])),
     });
+  }
+
+  /** The Roll Request as the composer would send it. */
+  async #request(): Promise<RollRequest> {
+    return { participants: await this.#checkedParticipants(this.#rolls), ...this.#body(), responses: [] };
+  }
+
+  /** The Participants, each checked against the Requested Rolls. */
+  async #checkedParticipants(rolls: RequestedRoll[]): Promise<Participant[]> {
+    const skills = await lookUpSkills(rolls);
+    return this.#participants.map((actor) => toParticipant(actor, checkRolls(rolls, snapshot(actor), skills)));
   }
 
   override _attachFrameListeners(): void {
@@ -224,7 +299,7 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
       label: "ask-for-rolls.composer.actor",
       localize: true,
       input,
-      rootId: `${composerId}-add`,
+      rootId: `${this.id}-add`,
     });
     const data = (await DialogV2.input({
       window: { title: "ask-for-rolls.composer.addActorTitle" },
@@ -249,7 +324,7 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
     this.#readForm();
     const roll = newRoll();
     this.#rolls = [...this.#rolls, roll];
-    await this.render({ parts: ["request"] });
+    await this.render({ parts: ["participants", "request"] });
     this.element.querySelector<HTMLElement>(`[name="rolls.${roll.id}.kind"]`)?.focus();
   }
 
@@ -257,7 +332,7 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
     this.#readForm();
     const index = this.#rolls.findIndex((roll) => roll.id === target.dataset.id);
     this.#rolls = this.#rolls.filter((roll) => roll.id !== target.dataset.id);
-    await this.render({ parts: ["request"] });
+    await this.render({ parts: ["participants", "request"] });
     // As for Participants: keep keyboard users on a Remove button, or else on the Add button.
     const removeButtons = this.element.querySelectorAll<HTMLElement>("[data-action=removeRoll]");
     const next = removeButtons[Math.min(index, removeButtons.length - 1)];
@@ -265,15 +340,20 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   /** Keeps what the GM has entered, since rendering the request part redraws its fields. */
-  #readForm(formData = new FormDataExtended(this.element as HTMLFormElement)): void {
-    const { rolls, completion, visibility, playersMayChange, skipDialog, note } = foundry.utils.expandObject(
-      formData.object,
-    ) as ComposerForm;
+  #readForm(formData = new FormDataExtended(this.element as HTMLFormElement)): ComposerForm {
+    const form = foundry.utils.expandObject(formData.object) as ComposerForm;
+    const { rolls, completion, visibility, playersMayChange, skipDialog, allowUntrained, note } = form;
     this.#rolls = this.#rolls.map((roll) => ({ ...roll, ...rolls?.[roll.id] }));
     if (completion) this.#completion = completion;
     if (visibility) this.#visibility = visibility;
-    this.#options = { playersMayChange, skipDialog };
+    // A locked option is disabled, so the form leaves it out: it keeps its value.
+    this.#options = {
+      playersMayChange: playersMayChange ?? this.#options.playersMayChange,
+      skipDialog: skipDialog ?? this.#options.skipDialog,
+      allowUntrained: allowUntrained ?? this.#options.allowUntrained,
+    };
     this.#note = note ?? "";
+    return form;
   }
 
   static async #send(
@@ -283,24 +363,56 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
     formData: FormDataExtended,
   ): Promise<void> {
     if (!this.#participants.length) return;
-    this.#readForm(formData);
-    // A thrown error keeps the composer open and shows as a notification (application.mjs:2159-2174).
+    // Disabled fields are not submitted, so the form holds Requested Rolls only if it let the GM change them.
+    const rollsOffered = this.#readForm(formData).rolls !== undefined;
+    // A thrown error keeps the composer open and shows as a notification (application.mjs:2159-2175).
     const invalid = this.#rolls.findIndex((roll) => !validFormula(roll));
     if (invalid !== -1) {
       throw new Error(game.i18n.format("ask-for-rolls.composer.formulaRefused", { number: invalid + 1 }));
     }
-    const request: RollRequest = {
-      participants: this.#participants.map(toParticipant),
+    if (this.#card) {
+      await this.#save(this.#card, rollsOffered);
+      return;
+    }
+    await postCard(await this.#request(), this.#whisper());
+  }
+
+  /** Writes the edit to its card. The rules apply only what may still change, so the GM is told what was not saved. */
+  async #save(card: string, rollsOffered: boolean): Promise<void> {
+    const request = game.messages.get(card)?.getFlag(moduleId, "request");
+    const allowed = request && editable(request);
+    if (!request || !allowed?.request) {
+      ui.notifications.warn("ask-for-rolls.composer.notOpen", { localize: true });
+      return;
+    }
+    if (rollsOffered && !allowed.rolls) ui.notifications.warn("ask-for-rolls.composer.rollsKept", { localize: true });
+    // Checked against the Requested Rolls the card keeps, which are not the composer's once a Response exists.
+    const participants = await this.#checkedParticipants(allowed.rolls ? this.#rolls : request.rolls);
+    const edit: RollRequestEdit = {
+      ...this.#body(),
+      added: participants.filter((p) => !this.#onCard.includes(p.uuid)),
+      removed: this.#onCard.filter((uuid) => !participants.some((p) => p.uuid === uuid)),
+      checks: Object.fromEntries(participants.map((p) => [p.uuid, p.checks ?? {}])),
+    };
+    updateCard(card, { type: "rollRequestEdited", edit }, this.#whisper());
+  }
+
+  /** What a new Roll Request and an edit share. */
+  #body(): Omit<RollRequestEdit, "added" | "removed" | "checks"> {
+    return {
       rolls: this.#rolls,
       completion: this.#completion,
       ...this.#options,
       note: this.#note.trim(),
       visibility: this.#visibility,
-      responses: [],
     };
+  }
+
+  /** Who sees the card. */
+  #whisper(): string[] {
     const gms = game.users.filter((user) => user.isGM).map((user) => user.id!);
     const owners = this.#participants.flatMap((actor) => playerOwners(actor).map((user) => user.id!));
-    await postCard(request, cardWhisper(request.visibility, gms, owners));
+    return cardWhisper(this.#visibility, gms, owners);
   }
 }
 
@@ -317,6 +429,16 @@ function validFormula({ kind, formula = defaultFormula }: RequestedRoll): boolea
   return kind !== "dice" || Roll.validate(formula);
 }
 
+/**
+ * Whether a change redraws the Requested Rolls: a kind changes their fields, and a formula's error comes or goes.
+ * Nothing else does, since a redraw can swallow a click made just after typing.
+ */
+function redrawsRequest(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLSelectElement || target instanceof HTMLInputElement)) return false;
+  if (target.name.endsWith(".kind")) return true;
+  return target.name.endsWith(".formula") && target.hasAttribute("aria-invalid") === Roll.validate(target.value);
+}
+
 export function openComposer(): void {
   const open = foundry.applications.instances.get(composerId);
   if (open) open.bringToFront();
@@ -327,7 +449,8 @@ function pluralCategory(count: number): Intl.LDMLPluralRule {
   return new Intl.PluralRules(game.i18n.lang).select(count);
 }
 
-function participantRow(actor: ActorDocument) {
+/** A Participant in the list, with the marks of its row on the card: the rolls it can't make as asked. */
+function participantRow(actor: ActorDocument, row?: RowView) {
   const owners = playerOwners(actor).map((user) => user.name);
   return {
     uuid: actor.uuid,
@@ -335,12 +458,48 @@ function participantRow(actor: ActorDocument) {
     img: actor.img,
     owners: owners.join(", ") || game.i18n.localize("ask-for-rolls.composer.noOwner"),
     removeLabel: game.i18n.format("ask-for-rolls.composer.remove", { name: actor.name }),
+    checks: row?.rolls.flatMap((entry) => checkMark(entry) ?? []) ?? [],
+    startsExcused: row?.status === "excused",
   };
 }
 
-function toParticipant(actor: ActorDocument): Participant {
+/** The card's mark, named after its Requested Roll: "Lore (Magic): Untrained, rolls Int". */
+function checkMark(entry: RollView): CheckMark | undefined {
+  const mark = describeCheck(entry);
+  if (!mark) return undefined;
+  return { ...mark, text: game.i18n.format("ask-for-rolls.composer.check", { test: rollName(entry.roll), check: mark.text }) };
+}
+
+function toParticipant(actor: ActorDocument, checks: RollChecks): Participant {
   // World and token actors always have a uuid; only unsaved documents lack one.
-  return { uuid: actor.uuid!, name: actor.name, npc: !playerOwners(actor).length };
+  return { uuid: actor.uuid!, name: actor.name, npc: !playerOwners(actor).length, checks };
+}
+
+/** What the can-roll checks need to know of an actor. */
+function snapshot(actor: ActorDocument): ActorSnapshot {
+  return { skills: skillNames(actor) };
+}
+
+function skillNames(actor: ActorDocument): string[] {
+  // fvtt-types knows none of the system's item types.
+  return actor.items.filter((item) => (item.type as string) === "skill").map((skill) => skill.name);
+}
+
+/** The skills the Requested Rolls ask for, as the system finds them for an actor that lacks one. */
+async function lookUpSkills(rolls: readonly RequestedRoll[]): Promise<SkillLookup> {
+  const names = new Set(rolls.flatMap((roll) => (roll.kind === "skill" && roll.skill ? [roll.skill] : [])));
+  return Object.fromEntries(await Promise.all([...names].map(async (name) => [name, await findSkill(name)])));
+}
+
+/** As the skill dialogs find a skill the actor lacks (`wfrp4e` 10.2.1 wfrp4e.js:20675-20689, 19350-19364). */
+async function findSkill(name: string): Promise<SkillLookup[string]> {
+  try {
+    const { system } = await game.wfrp4e.utility.findSkill(name);
+    return { advanced: system.advanced.value === "adv", characteristic: system.characteristic.value };
+  } catch {
+    // It throws when no skill has the name, even without its specialisation.
+    return null;
+  }
 }
 
 /** The players who own an actor. An actor with none is an NPC. */

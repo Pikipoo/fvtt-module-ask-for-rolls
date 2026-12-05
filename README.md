@@ -13,13 +13,17 @@ The GM asks for one or more characteristic or skill Tests, and each Participant'
 1. Open the composer, as GM, from the **Ask for Rolls** button in the token controls. You can also bind a key to it in **Configure Controls**; it has none by default.
 2. The composer starts with the selected tokens, or else every player's assigned character. Add Participants with **+ Selected tokens**, **+ Actor…**, or by dropping actors on the window. Remove one with the button on its row.
 3. Pick a **Characteristic Test** or a **Skill Test**, then the characteristic or skill, the difficulty, and the Test dialog's other settings: **Modifier**, **SL bonus** and **Success bonus** under the 4e Test Rules, or **SL**, **Advantage** and **Disadvantage** under 5e. To ask for more than one Test, press **Add Requested Roll**, then choose whether each Participant rolls **One of them** or **All of them**.
-4. Tick **Players may change settings** to let the rollers change those settings, or **Skip dialog** to roll at once with yours.
+4. Tick **Players may change settings** to let the rollers change those settings, or **Skip dialog** to roll at once with yours. Tick **Allow untrained** to let a Participant roll an advanced skill it lacks.
 5. Choose the **Outcome Visibility**: who may see the Outcomes. It is Public by default.
 6. Add a note if you like, and press **Send**.
 
-The skill list holds the Participants' skills, specialisations such as Lore (Reikland) included, and every skill in the compendiums and the world's items. You can't type a skill of your own, since the system can only roll a skill it finds. With the list focused, type a skill's first letters to jump to it. A Participant without the skill rolls the skill's characteristic, as the system does. For now this holds for advanced skills too.
+The skill list holds the Participants' skills, specialisations such as Lore (Reikland) included, and every skill in the compendiums and the world's items. You can't type a skill of your own, since the system can only roll a skill it finds. With the list focused, type a skill's first letters to jump to it.
 
-A card appears in chat with one row per Participant, and a **Roll** button for each Requested Roll. Each actor's owner, or a GM, presses **Roll** on that actor's row. This opens the system's own Test dialog with your settings already set, and the system posts its usual roll card. Once the roll is in, the row shows its Outcome. Closing the dialog without rolling records nothing.
+A Participant without a basic skill rolls the skill's characteristic, as the system does. One without an advanced skill can't roll it, unless you tick **Allow untrained**: it then rolls the skill's characteristic too. A skill the system can't find, such as a homebrew skill on one actor, can't be rolled by the Participants who lack it.
+
+Under each Participant, the composer marks every Test it can't make as asked, such as "Lore (Magic): Can't roll, untrained in this advanced skill", or "Lore (Magic): Untrained, rolls Int" under **Allow untrained**. The marks follow every change you make. A Participant that can't make any of the Tests under **One of them**, or one of them under **All of them**, reads **Starts Excused**. If you send anyway, it starts Excused, its row shows why, and the Roll Request can still become Complete without it.
+
+A card appears in chat with one row per Participant, and a **Roll** button for each Requested Roll. Each actor's owner, or a GM, presses **Roll** on that actor's row. This opens the system's own Test dialog with your settings already set, and the system posts its usual roll card. Once the roll is in, the row shows its Outcome. Closing the dialog without rolling records nothing. A Test the Participant can't make shows the reason under it, and its **Roll** button is disabled. One it rolls untrained says so, such as "Untrained, rolls Int".
 
 Your settings are locked and dimmed in the Test dialog: the roller can't change the difficulty, your other settings, the characteristic the Test uses, or the roll mode. **Players may change settings** unlocks all of them but the roll mode. The actor's talents and effects still apply, and under 4e so does its Advantage, which the roller can still change. With **Skip dialog**, **Roll** rolls at once, with no dialog. A roll from a character sheet is never locked.
 
@@ -27,6 +31,12 @@ Your settings are locked and dimmed in the Test dialog: the roller can't change 
 - With **All of them**, the row counts the rolls made, such as "Pending, 1 of 2". It shows Done after the last one, made in any order.
 
 The Roll Request shows Complete when every Participant is Done or Excused.
+
+Once a roll is in, the Participant can't roll that Requested Roll again unless a GM resets it. The system's own changes to a roll still count:
+
+- A reroll from the roll card's right-click menu replaces the roll on the card, and the row marks it **Rerolled**. That is a Fortune point (4e Test Rules only), a Dark Deal, or a GM's **Reroll**.
+- A Fortune point's +1 SL and a GM's **Edit Test** change the roll card in place, and the card's Outcome and count follow.
+- A reroll keeps the roll mode of the roll it replaces, so its Outcome stays exactly as visible as before.
 
 The Outcome Visibility decides who sees the card, and the roll mode of each roll:
 
@@ -41,9 +51,12 @@ The Outcome Visibility decides who sees the card, and the roll mode of each roll
 - The roller can't change that roll mode in the Test dialog, even under **Players may change settings**.
 - This hiding happens only in Foundry's interface. Foundry sends every chat message, whispered or blind, to every connected client, so a player who opens the browser console can read any Outcome.
 
-As GM, you also see two buttons that players never see:
+As GM, you also see buttons that players never see:
 
 - **Excuse**, on each Pending row, stops waiting for that Participant. Its row shows Excused and its buttons are disabled.
+- **Reset**, beside each roll made, takes that roll off the Roll Request. Its **Roll** button works again, its owners are notified as for a new Roll Request, and the next roll is recorded. The old roll card stays in chat. A Reset reopens a Complete Roll Request. It isn't offered on Excused rows or Cancelled cards.
+- **Edit**, under the summary while the Roll Request is Open, opens it in the composer. Add or remove Participants, or change the note or the Outcome Visibility, then press **Save changes**. An added Participant gets a row, and its owners see the card and are notified. A removed one leaves the card, Outcomes included. A new Outcome Visibility applies only to rolls not made yet: Outcomes already in stay shown or hidden as before. The Requested Rolls, the Completion Rule and the three options can change only until the first roll is in, and changing them checks the Participants again. After that, cancel the Roll Request and duplicate it. A Test dialog that is already open keeps the settings and roll mode it opened with.
+- **Duplicate** opens a new composer filled from the card, Participants, Requested Rolls and options included, ready to send as a new Roll Request. It works on Complete and Cancelled cards too.
 - **Cancel Roll Request**, at the bottom of the card, ends the Roll Request after you confirm. The card shows Cancelled, keeps the Outcomes already in, and disables every button. A roll made after that, such as from a Test dialog that was already open, still posts its roll card but is not recorded on the Roll Request.
 
 When a Roll Request asks one of your characters to roll, a notification names the character and the Tests, and a sound plays. To turn the sound off, untick **Sound on new Prompt** in **Configure Settings**, under **Ask for Rolls**. Each player sets it for their own browser. If you connect while a Roll Request still waits on one of your characters, one notification lists them, without a sound. As GM, you are notified when a Roll Request becomes Complete.
