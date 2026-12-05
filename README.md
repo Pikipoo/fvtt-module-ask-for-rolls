@@ -4,15 +4,15 @@ Ask for Rolls is a Foundry VTT module that lets Game Masters ask their players t
 
 Built with TypeScript, Vite, and Bun.
 
-The GM asks for one or more characteristic or skill Tests or Dice Rolls, and each Participant's owner rolls them from a chat card. The card shows who has rolled, each Outcome, how many succeeded, and each Dice Roll's totals. The GM chooses who may see the Outcomes.
+The GM asks for one or more characteristic, skill or weapon Tests or Dice Rolls, and each Participant's owner rolls them from a chat card. The card shows who has rolled, each Outcome, how many succeeded, and each Dice Roll's totals. The GM chooses who may see the Outcomes.
 
-> The module is being rebuilt. For now a Roll Request holds characteristic Tests, skill Tests and Dice Rolls only.
+> The module is being rebuilt. For now a Roll Request holds characteristic, skill and weapon Tests and Dice Rolls only.
 
 ## Usage
 
 1. Open the composer, as GM, from the **Ask for Rolls** button in the token controls. You can also bind a key to it in **Configure Controls**; it has none by default.
 2. The composer starts with the selected tokens, or else every player's assigned character. Add Participants with **+ Selected tokens**, **+ Actor…**, or by dropping actors on the window. Remove one with the button on its row.
-3. Pick a **Characteristic Test**, a **Skill Test** or a **Dice Roll**. For a Test, pick the characteristic or skill, the difficulty, and the Test dialog's other settings: **Modifier**, **SL bonus** and **Success bonus** under the 4e Test Rules, or **SL**, **Advantage** and **Disadvantage** under 5e. For a Dice Roll, type its **Formula**, such as `1d10`, and a **Label** if you like, such as Initiative. To ask for more than one roll, press **Add Requested Roll**, then choose whether each Participant rolls **One of them** or **All of them**.
+3. Pick a **Characteristic Test**, a **Skill Test**, a **Weapon Test** or a **Dice Roll**. For a Test, pick the characteristic, the skill or the weapon, the difficulty, and the Test dialog's other settings: **Modifier**, **SL bonus** and **Success bonus** under the 4e Test Rules, or **SL**, **Advantage** and **Disadvantage** under 5e. For a Dice Roll, type its **Formula**, such as `1d10`, and a **Label** if you like, such as Initiative. To ask for more than one roll, press **Add Requested Roll**, then choose whether each Participant rolls **One of them** or **All of them**.
 4. Tick **Players may change settings** to let the rollers change those settings, or **Skip dialog** to roll at once with yours. Tick **Allow untrained** to let a Participant roll an advanced skill it lacks.
 5. Choose the **Outcome Visibility**: who may see the Outcomes. It is Public by default.
 6. Add a note if you like, and press **Send**.
@@ -20,6 +20,8 @@ The GM asks for one or more characteristic or skill Tests or Dice Rolls, and eac
 The skill list holds the Participants' skills, specialisations such as Lore (Reikland) included, and every skill in the compendiums and the world's items. You can't type a skill of your own, since the system can only roll a skill it finds. With the list focused, type a skill's first letters to jump to it.
 
 A Participant without a basic skill rolls the skill's characteristic, as the system does. One without an advanced skill can't roll it, unless you tick **Allow untrained**: it then rolls the skill's characteristic too. A skill the system can't find, such as a homebrew skill on one actor, can't be rolled by the Participants who lack it.
+
+A Weapon Test asks for **Any melee weapon** or **Any ranged weapon**. On **Roll**, the roller picks which of the actor's weapons of that kind to use, and one with a single such weapon rolls it at once. Unarmed counts as a melee weapon, so every Participant can make a melee attack. With a single Participant you can instead pick one of its weapons, under **Only this weapon**: the roller then rolls that weapon, with no choice. Only the weapons a character holds count, which are its equipped ones, as on the system's combat tab. Every weapon of an NPC or a creature counts, since the system means to equip each one they get. A Participant without a ranged weapon equipped can't make a ranged attack, and one added after you pick a weapon can't roll it, since that weapon belongs to the first one. **Allow untrained** doesn't apply to weapons. **Skip dialog** skips the Test dialog but still asks which weapon. Targets, ammunition and opposed Tests work as from the character sheet: the roll uses the roller's targets, spends ammunition, and starts an opposed Test against each target.
 
 Under each Participant, the composer marks every Test it can't make as asked, such as "Lore (Magic): Can't roll, untrained in this advanced skill", or "Lore (Magic): Untrained, rolls Int" under **Allow untrained**. The marks follow every change you make. A Participant that can't make any of the Tests under **One of them**, or one of them under **All of them**, reads **Starts Excused**. If you send anyway, it starts Excused, its row shows why, and the Roll Request can still become Complete without it.
 
