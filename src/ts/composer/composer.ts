@@ -225,7 +225,10 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
   override _onChangeForm(formConfig: ApplicationV2.FormConfiguration, event: Event): void {
     super._onChangeForm(formConfig, event);
     this.#readForm();
-    void this.render({ parts: redrawsRequest(event.target) ? ["participants", "request"] : ["participants"] });
+    const { target } = event;
+    if (target instanceof HTMLInputElement && target.name.endsWith(".formula")) markFormula(target);
+    const kind = target instanceof HTMLSelectElement && target.name.endsWith(".kind");
+    void this.render({ parts: kind ? ["participants", "request"] : ["participants"] });
   }
 
   async #skills(): Promise<string[]> {
@@ -430,13 +433,20 @@ function validFormula({ kind, formula = defaultFormula }: RequestedRoll): boolea
 }
 
 /**
- * Whether a change redraws the Requested Rolls: a kind changes their fields, and a formula's error comes or goes.
- * Nothing else does, since a redraw can swallow a click made just after typing.
+ * Shows or hides a formula's error in place. A redraw would replace the field while it loses focus: the focus would
+ * drop to the page, and a click on the next control would be lost.
  */
-function redrawsRequest(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLSelectElement || target instanceof HTMLInputElement)) return false;
-  if (target.name.endsWith(".kind")) return true;
-  return target.name.endsWith(".formula") && target.hasAttribute("aria-invalid") === Roll.validate(target.value);
+function markFormula(input: HTMLInputElement): void {
+  const error = document.getElementById(`${input.id}-error`);
+  if (!error) return;
+  error.hidden = Roll.validate(input.value);
+  if (error.hidden) {
+    input.removeAttribute("aria-invalid");
+    input.removeAttribute("aria-describedby");
+  } else {
+    input.setAttribute("aria-invalid", "true");
+    input.setAttribute("aria-describedby", error.id);
+  }
 }
 
 export function openComposer(): void {

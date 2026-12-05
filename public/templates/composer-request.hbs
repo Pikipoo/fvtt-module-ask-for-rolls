@@ -15,13 +15,11 @@
     <div class="form-group stacked">
       <label for="{{@root.rootId}}-formula-{{id}}">{{localize "ask-for-rolls.composer.formula"}}</label>
       <input id="{{@root.rootId}}-formula-{{id}}" type="text" name="rolls.{{id}}.formula" value="{{formula}}"
-             {{#if formulaInvalid}}aria-invalid="true" aria-describedby="{{@root.rootId}}-formula-error-{{id}}"{{/if}}>
+             {{#if formulaInvalid}}aria-invalid="true" aria-describedby="{{@root.rootId}}-formula-{{id}}-error"{{/if}}>
     </div>
-    {{#if formulaInvalid}}
-    <p id="{{@root.rootId}}-formula-error-{{id}}" class="formula-error">
+    <p id="{{@root.rootId}}-formula-{{id}}-error" class="formula-error" {{#unless formulaInvalid}}hidden{{/unless}}>
       <i class="fa-solid fa-circle-exclamation" inert></i> {{localize "ask-for-rolls.composer.formulaInvalid"}}
     </p>
-    {{/if}}
     <div class="form-group stacked">
       <label for="{{@root.rootId}}-label-{{id}}">{{localize "ask-for-rolls.composer.label"}}</label>
       <input id="{{@root.rootId}}-label-{{id}}" type="text" name="rolls.{{id}}.label" value="{{label}}">
