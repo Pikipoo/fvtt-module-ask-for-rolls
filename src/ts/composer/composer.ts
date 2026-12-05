@@ -1,12 +1,15 @@
 import { moduleId } from "../constants";
 import { postCard } from "../roll-request/card";
+import { updateCard } from "../roll-request/recorder";
 import {
   cardWhisper,
+  editable,
   type CompletionRule,
   type OutcomeVisibility,
   type Participant,
   type RequestedRoll,
   type RollRequest,
+  type RollRequestEdit,
 } from "../roll-request/rules";
 import ApplicationV2 = foundry.applications.api.ApplicationV2;
 import FormDataExtended = foundry.applications.ux.FormDataExtended;
@@ -26,8 +29,12 @@ const visibilities = {
 } satisfies Record<OutcomeVisibility, string>;
 
 interface ComposerContext {
+  /** Prefixes the element ids, since several composers can be open at once. */
+  rootId: string;
   participants: ReturnType<typeof participantRow>[];
-  rolls: (RequestedRoll & { number: number; removeLabel: string })[];
+  rolls: (RequestedRoll & { number: number; removeLabel: string; autofocus: boolean })[];
+  /** Set when the card being edited has a Response: its Requested Rolls can no longer change. */
+  rollsLocked: boolean;
   several: boolean;
   completion: CompletionRule;
   completionChoices: Record<CompletionRule, string>;
@@ -76,17 +83,58 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
   #completion: CompletionRule = "any";
   #visibility: OutcomeVisibility = "public";
   #note = "";
+  /** The id of the card being edited; absent for a new Roll Request. */
+  #card?: string;
+  /** The uuids of the Participants the edit started with. */
+  #onCard: string[] = [];
+
+  /** Opens a composer filled with a Roll Request: to edit it on its card, or to send it again as a new one. */
+  static openWith(request: RollRequest, card?: string): void {
+    // One composer per card being edited, and a new one for each duplicate.
+    const id = card ? `${composerId}-${card}` : `${composerId}-{id}`;
+    const open = foundry.applications.instances.get(id);
+    if (open) {
+      open.bringToFront();
+      return;
+    }
+    const composer = new Composer({
+      id,
+      window: { title: card ? "ask-for-rolls.composer.editTitle" : "ask-for-rolls.composer.title" },
+    });
+    composer.#fill(request, card);
+    void composer.render({ force: true });
+  }
+
+  #fill({ participants, rolls, completion, visibility, note }: RollRequest, card?: string): void {
+    // An actor deleted since cannot be shown. An edit leaves its Participant on the card.
+    this.#participants = participants.flatMap(({ uuid }) => {
+      const actor = fromUuidSync(uuid);
+      return actor instanceof Actor ? [actor] : [];
+    });
+    this.#rolls = rolls;
+    this.#completion = completion;
+    this.#visibility = visibility;
+    this.#note = note;
+    this.#card = card;
+    this.#onCard = this.#participants.map((actor) => actor.uuid!);
+  }
 
   override async _prepareContext(): Promise<ApplicationV2.RenderContext & ComposerContext> {
     const count = this.#participants.length;
     const { characteristics, difficultyLabels } = game.wfrp4e.config;
+    const edited = this.#card ? game.messages.get(this.#card)?.getFlag(moduleId, "request") : undefined;
+    const rollsLocked = edited ? !editable(edited).rolls : false;
     return {
+      rootId: this.id,
       participants: this.#participants.map(participantRow),
       rolls: this.#rolls.map((roll, index) => ({
         ...roll,
         number: index + 1,
         removeLabel: game.i18n.format("ask-for-rolls.composer.removeRoll", { number: index + 1 }),
+        // Focus starts on the first control the GM can change: a disabled field cannot take it.
+        autofocus: index === 0 && !rollsLocked,
       })),
+      rollsLocked,
       several: this.#rolls.length > 1,
       completion: this.#completion,
       completionChoices: { any: "ask-for-rolls.composer.any", all: "ask-for-rolls.composer.all" },
@@ -99,8 +147,12 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
         {
           type: "submit",
           cssClass: "bright",
-          icon: "fa-solid fa-paper-plane",
-          label: game.i18n.format(`ask-for-rolls.composer.send.${pluralCategory(count)}`, { count }),
+          ...(this.#card
+            ? { icon: "fa-solid fa-floppy-disk", label: "ask-for-rolls.composer.save" }
+            : {
+                icon: "fa-solid fa-paper-plane",
+                label: game.i18n.format(`ask-for-rolls.composer.send.${pluralCategory(count)}`, { count }),
+              }),
           disabled: count === 0,
         },
       ],
@@ -151,7 +203,7 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
       label: "ask-for-rolls.composer.actor",
       localize: true,
       input,
-      rootId: `${composerId}-add`,
+      rootId: `${this.id}-add`,
     });
     const data = (await DialogV2.input({
       window: { title: "ask-for-rolls.composer.addActorTitle" },
@@ -192,12 +244,14 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   /** Keeps what the GM has entered, since rendering the request part redraws its fields. */
-  #readForm(formData = new FormDataExtended(this.element as HTMLFormElement)): void {
-    const { rolls, completion, visibility, note } = foundry.utils.expandObject(formData.object) as ComposerForm;
+  #readForm(formData = new FormDataExtended(this.element as HTMLFormElement)): ComposerForm {
+    const form = foundry.utils.expandObject(formData.object) as ComposerForm;
+    const { rolls, completion, visibility, note } = form;
     this.#rolls = this.#rolls.map((roll) => ({ ...roll, ...rolls?.[roll.id] }));
     if (completion) this.#completion = completion;
     if (visibility) this.#visibility = visibility;
     this.#note = note ?? "";
+    return form;
   }
 
   static async #send(
@@ -207,18 +261,44 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
     formData: FormDataExtended,
   ): Promise<void> {
     if (!this.#participants.length) return;
-    this.#readForm(formData);
-    const request: RollRequest = {
-      participants: this.#participants.map(toParticipant),
-      rolls: this.#rolls,
-      completion: this.#completion,
-      note: this.#note.trim(),
-      visibility: this.#visibility,
-      responses: [],
+    // Disabled fields are not submitted, so the form holds Requested Rolls only if it let the GM change them.
+    const rollsOffered = this.#readForm(formData).rolls !== undefined;
+    if (this.#card) {
+      this.#save(this.#card, rollsOffered);
+      return;
+    }
+    const request = { participants: this.#participants.map(toParticipant), ...this.#body(), responses: [] };
+    await postCard(request, this.#whisper());
+  }
+
+  /** Writes the edit to its card. The rules apply only what may still change, so the GM is told what was not saved. */
+  #save(card: string, rollsOffered: boolean): void {
+    const request = game.messages.get(card)?.getFlag(moduleId, "request");
+    const allowed = request && editable(request);
+    if (!allowed?.request) {
+      ui.notifications.warn("ask-for-rolls.composer.notOpen", { localize: true });
+      return;
+    }
+    if (rollsOffered && !allowed.rolls) ui.notifications.warn("ask-for-rolls.composer.rollsKept", { localize: true });
+    const uuids = this.#participants.map((actor) => actor.uuid);
+    const edit: RollRequestEdit = {
+      ...this.#body(),
+      added: this.#participants.filter((actor) => !this.#onCard.includes(actor.uuid!)).map(toParticipant),
+      removed: this.#onCard.filter((uuid) => !uuids.includes(uuid)),
     };
+    updateCard(card, { type: "rollRequestEdited", edit }, this.#whisper());
+  }
+
+  /** What a new Roll Request and an edit share. */
+  #body(): Omit<RollRequestEdit, "added" | "removed"> {
+    return { rolls: this.#rolls, completion: this.#completion, note: this.#note.trim(), visibility: this.#visibility };
+  }
+
+  /** Who sees the card. */
+  #whisper(): string[] {
     const gms = game.users.filter((user) => user.isGM).map((user) => user.id!);
     const owners = this.#participants.flatMap((actor) => playerOwners(actor).map((user) => user.id!));
-    await postCard(request, cardWhisper(request.visibility, gms, owners));
+    return cardWhisper(this.#visibility, gms, owners);
   }
 }
 
