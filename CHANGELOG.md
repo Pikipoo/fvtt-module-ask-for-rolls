@@ -24,7 +24,7 @@ All notable changes to this project will be documented in this file.
   - Sealed shows the card to everyone, but each roll is Private until the Reveal: a player sees the Outcomes of the rolls it made, and "Rolled" on the other rows. The Reveal shows every Outcome to everyone at once, on the card and in chat. It happens when the Roll Request becomes Complete, or earlier when a GM presses **Reveal now** on the card. Later rolls are public, and a revealed roll stays public when Fortune's +1 SL or a GM's Edit Test changes it.
   - Private and GM-only whisper the card to the GMs and the Participants' owners. The Test dialog is set to a Private or Blind roll, which the roller can't change.
   - Under Private, a player sees the Outcomes of the rolls it made, and "Rolled" for a roll a GM or another owner made for its actor. Under GM-only, it sees only "Rolled" on its own rows. Other players' rows show status only.
-  - Players never see NPC Participants' rows, and an NPC's rolls are Blind under every Outcome Visibility, even after the Reveal.
+  - Players never see NPC Participants' rows, and an NPC's rolls are whispered to the GMs under every Outcome Visibility, even after the Reveal.
   - The hiding is in Foundry's interface only: Foundry sends every chat message to every client.
 - Recording when things go wrong:
   - Players can roll while no GM is connected, and their rolls are recorded once a GM connects, or once another GM takes over from one who left.

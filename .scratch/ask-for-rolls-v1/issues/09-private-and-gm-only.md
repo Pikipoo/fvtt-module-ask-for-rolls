@@ -56,7 +56,7 @@ Sealed (ticket 10) cannot rely on whispers either.
 
 **System bug: a blind Test throws on every player client.**
 - `WFRPTestMessageModel.onRender` (`wfrp4e.js:40152`) expects a `.message-header`.
-- For a player, Foundry renders a blind message hidden (`display: none`) and without a header.
+- For a player, wfrp4e's render hook hides a blind message (`display: none`) and removes its header (`wfrp4e.js:25685-25687`).
 - So each player client logs `TypeError: Cannot read properties of null (reading 'insertBefore')` when a blind Test arrives, and "Chat message … failed to render" on reload.
 
 The error persisted with the module's render hook removed, so any blind Test triggers it, not only the module's. The card is unaffected: the GM's client records the Response, and every card re-renders.
@@ -73,6 +73,6 @@ The error persisted with the module's render hook removed, so any blind Test tri
 - **Not verified live: Assistant GMs.** `User#isGM` includes them, so the card is whispered to them and they see every Outcome. The world has no Assistant GM user, and this ticket did not need one.
 
 **Code review, 2026-12-05.**
-- **An NPC's rolls are GM-only under every Outcome Visibility.** The user decided that story 62 wins over the visibility table: an NPC Participant's roll is a blind roll whispered to the GMs, whatever the card's Outcome Visibility, and the Reveal leaves it hidden. Its Responses take the visibility `gmOnly` (`visibilityFor`, `rules.ts`), and the spec's visibility mapping says so.
+- **An NPC's rolls are whispered to the GMs under every Outcome Visibility.** The user decided that story 62 wins over the visibility table: an NPC Participant's roll is whispered to the GMs, whatever the card's Outcome Visibility, and the Reveal leaves it hidden. Its Responses take the visibility `private` (`visibilityFor`, `rules.ts`), whose roll mode is `gmroll`, and the spec's visibility mapping says so.
 - **A Private Outcome shows only to its Responder and the GMs** (stories 52, 54 and 61). The Responder is the user whose roll message answered. A co-owner, or an owner whose roll a GM made, sees "Rolled", as chat shows that roll message to the GMs and its roller alone. This replaces the "Co-owners" note above.
-- **Every NPC Test now meets the render error above.** As an NPC's Test is a blind roll under every Outcome Visibility, each player client logs `insertBefore` for it on Public and Sealed cards too. Seen live under 4e on the Public card `J011MjwBun3uEe5Z` and under 5e on the Sealed card `A5w6oeCOj63gMYQI`. The card is unaffected.
+- **Whispered, not blind.** Made blind at first, each NPC roll met the render error above on every player client, under every Outcome Visibility. Only GMs roll for an NPC, so a roll whispered to them hides it as well, and a player's client draws it as Foundry's "privately rolled some dice", with no Outcome. Checked live with Player1 under 4e and 5e: NPC Tests and Dice Rolls on Public, Sealed and GM-only cards were recorded, whispered to the GMs and not blind, and Player1 logged no `insertBefore` for them. The Sealed cards were revealed on Complete (4e) and by **Reveal now** before the NPC rolled (5e): the player's roll went public and the NPC's stayed whispered. Player1's own GM-only roll, which is blind, still logs the error.

@@ -147,10 +147,16 @@ $spacing-md: 1rem;
     }
   }
 
-  // Under the formula and across the Requested Roll, so that the fields of the first row stay aligned.
+  // Under the formula and across the Requested Roll, so that the fields of the first row stay aligned. Its line is
+  // kept while Foundry can read the formula, so that the error, which shows once the field loses the focus, moves
+  // nothing under it, such as the button the pointer is going to.
   .formula-error {
     grid-column: 1 / -1;
     margin: 0;
+  }
+
+  .requested-roll:not(:has([aria-invalid="true"])) .formula-error {
+    visibility: hidden;
   }
 
   // The difficulty and the GM's other settings, two by two under what to roll.

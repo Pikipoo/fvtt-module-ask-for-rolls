@@ -47,4 +47,4 @@ Verified live on 2026-12-05 in `fvtt-dev-world-1` (Foundry 14.371, `wfrp4e` 10.2
 - **A roll that throws** is logged, and the other NPCs still roll. Not seen live.
 - **In the chat log, each redraw drops the focus**, as after any **Roll**. Left to ticket 21's keyboard pass. Not checked live.
 
-**Code review, 2026-12-05.** An NPC's rolls are now blind rolls whispered to the GMs under every Outcome Visibility (ticket 09's review note), from **Roll for NPCs** and from its own **Roll** alike. The window's roll above, on the Private card `mPkyjyZWjzJSyZVv`, would now be `blindroll` rather than `gmroll`.
+**Code review, 2026-12-05.** An NPC's rolls are now whispered to the GMs (`gmroll`) under every Outcome Visibility (ticket 09's review note), from **Roll for NPCs** and from its own **Roll** alike. The window's roll above, on the Private card `mPkyjyZWjzJSyZVv`, was already made so.

@@ -56,5 +56,5 @@ Verified live on 2026-12-04 and 2026-12-05 in `fvtt-dev-world-1` (Foundry 14.371
 
 **Code review, 2026-12-05.**
 - **A Sealed card cancelled before its Reveal stays sealed.** The user decided to keep it as built: Cancelled disables every button (story 80), and the Reveal needs an Open card.
-- **An NPC's roll messages stay hidden after the Reveal.** Ticket 09's review note makes an NPC's rolls GM-only under every Outcome Visibility, so the Reveal no longer shows them in chat, unlike the "NPC rows stay hidden" note above.
+- **An NPC's roll messages stay hidden after the Reveal.** Ticket 09's review note whispers an NPC's rolls to the GMs under every Outcome Visibility, so the Reveal no longer shows them in chat, unlike the "NPC rows stay hidden" note above.
 - **Before the Reveal, a player sees only the Outcomes of the rolls it made.** A co-owner sees "Rolled", as under Private (ticket 09).
