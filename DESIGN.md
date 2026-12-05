@@ -108,7 +108,9 @@ The module defines no colours of its own. The values below are Foundry 14.371's 
 
 **Card.** A vertical flex column with 0.5rem gaps: header, rows, summary, then the GM's actions (Edit, Duplicate, Cancel) in a wrapping flex row aligned to the end, with 0.5rem gaps. Each row is a two-column grid: the name and status on top, then one line per Requested Roll (its label, outcome and Rerolled mark, then its Prompt button and, for a GM, its Reset button), then, for a GM, the Excuse button aligned to the end. Gaps are 0.25rem vertically and 0.5rem horizontally. The summary is a wrapping flex row with the overall status on the left and the tally on the right: the Tests' count, then one line per Dice Roll with its totals, highest first.
 
-**Spacing rhythm.** Three steps only: `xs` 0.25rem inside rows, `sm` 0.5rem between siblings, `md` 1rem between composer panes. Nothing else.
+**Manager window.** A 400px resizable window titled "Roll Requests", opened from the token controls beside the composer's button. Under the "Open Roll Requests" heading and its count, each Open Roll Request is its card as the GM sees it, closed by a wrapping flex row with its progress ("2 of 4 Done") on the left and "Show in chat" on the right. Entries are 1rem apart, in chat order, with no frame of their own. The window grows with the list up to 90% of the screen's height, then scrolls. Focus starts on the first button, and stays in place when the list redraws: on the same control, or else on the first button of its entry or of the entry now in its place. An unbound key opens the window too, and brings the focus back to where it was, since Tab can't reach the token controls from the canvas.
+
+**Spacing rhythm.** Three steps only: `xs` 0.25rem inside rows, `sm` 0.5rem between siblings, `md` 1rem between composer panes and between the Manager window's entries. Nothing else.
 
 ## Elevation & Depth
 
@@ -132,6 +134,7 @@ Native, unchanged.
 - **Edit, Duplicate and Cancel (card, GMs only):** the same `chat-button`, in the action row under the summary. Edit (pen-to-square icon) opens the composer on the card while it is Open. Duplicate (copy icon) opens a new composer filled from the card, Complete and Cancelled cards included. "Cancel Roll Request" (ban icon) asks for confirmation in Foundry's Yes/No dialog because Cancelled is final. In the narrow chat sidebar, Cancel wraps to its own line.
 - **Reset (card, GMs only):** the same `chat-button`, with a rotate-left icon, after the Prompt of each Requested Roll a Participant has made. Its `aria-label` names the Test and the Participant. Like Excuse it acts at once.
 - Excuse, Reset, Edit and Cancel show only while they can act, so they are never drawn disabled.
+- **In the Manager window** the card's buttons act as on the card, but draw as plain Foundry buttons: `wfrp4e` styles `chat-button` only inside the chat log. Beside each card, **Show in chat** (the chat tab's comments icon) opens the chat log at that card.
 
 ### Inputs / Fields
 Foundry's `form-group stacked`: the label above a native `select` or `input`. A Requested Roll is a `fieldset` whose `legend` numbers it. The request's options, such as "Skip dialog", are Foundry's `label.checkbox`, side by side and wrapping. Enter in a text field never submits the composer.

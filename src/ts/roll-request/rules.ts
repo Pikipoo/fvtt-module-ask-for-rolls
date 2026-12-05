@@ -163,6 +163,8 @@ export interface RollRequestView {
   tally: { succeeded: number; responded: number };
   /** The totals of each Dice Roll the viewer sees one of, highest first. */
   totals: { roll: RequestedRoll; outcomes: DiceOutcome[] }[];
+  /** How many of the rows are Done, out of all of them. */
+  progress: { done: number; total: number };
   status: "open" | "complete" | "cancelled";
   canCancel: boolean;
   canEdit: boolean;
@@ -377,6 +379,7 @@ export function view(state: RollRequest, viewer: Viewer, outcomes: Outcomes): Ro
     totals: state.rolls
       .map((roll) => ({ roll, outcomes: totalsOf(roll, seen, outcomes) }))
       .filter((entry) => entry.outcomes.length),
+    progress: { done: rows.filter((row) => row.status === "done").length, total: rows.length },
     status,
     canCancel: viewer.isGM && status === "open",
     canEdit: viewer.isGM && status === "open",
