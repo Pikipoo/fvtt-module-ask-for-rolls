@@ -20,7 +20,12 @@ A card appears in chat with one row per Participant, and a **Roll** button for e
 - With **One of them**, one roll makes the Participant Done and disables its other buttons.
 - With **All of them**, the row counts the rolls made, such as "Pending, 1 of 2". It shows Done after the last one, made in any order.
 
-The Roll Request shows Complete when every Participant is Done.
+The Roll Request shows Complete when every Participant is Done or Excused.
+
+As GM, you also see two buttons that players never see:
+
+- **Excuse**, on each Pending row, stops waiting for that Participant. Its row shows Excused and its buttons are disabled.
+- **Cancel Roll Request**, at the bottom of the card, ends the Roll Request after you confirm. The card shows Cancelled, keeps the Outcomes already in, and disables every button. A roll made after that, such as from a Test dialog that was already open, still posts its roll card but is not recorded on the Roll Request.
 
 A GM must be connected for rolls to be recorded on the card. It works under both the 4e and 5e Test Rules of the `wfrp4e` system.
 

@@ -10,6 +10,7 @@
   }
 
   // Status reads as icon and text; only the icon carries the colour, so text keeps its theme contrast.
+  // An Excused icon has none: the GM stopped waiting, which is neither success nor failure.
   .status-done i,
   .status-complete i,
   .outcome-success i {
@@ -21,7 +22,8 @@
     color: var(--color-level-warning);
   }
 
-  .outcome-failure i {
+  .outcome-failure i,
+  .status-cancelled i {
     color: var(--color-level-error);
   }
 }
@@ -175,7 +177,7 @@
     flex-direction: column;
   }
 
-  .prompt {
+  .chat-button {
     inline-size: auto;
     margin: 0;
 
@@ -183,6 +185,16 @@
     &:disabled {
       opacity: 0.5;
     }
+  }
+
+  // Excuse acts on the whole Participant, so it closes the row; Cancel acts on the whole card.
+  .excuse {
+    grid-column: 1 / -1;
+    justify-self: end;
+  }
+
+  .cancel {
+    align-self: end;
   }
 
   .card-summary {

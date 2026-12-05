@@ -40,6 +40,14 @@ function respond(state: RollRequest, participant: string, message: string, roll 
   });
 }
 
+function excuse(state: RollRequest, participant: string): RollRequest {
+  return apply(state, { type: "participantExcused", participant });
+}
+
+function cancel(state: RollRequest): RollRequest {
+  return apply(state, { type: "rollRequestCancelled" });
+}
+
 describe("a new Roll Request", () => {
   test("is Open with every Participant Pending", () => {
     const shown = view(request, gm, {});
@@ -82,6 +90,121 @@ describe("recording a Response", () => {
       response: { participant: "Actor.ingrid", roll: "elsewhere", message: "msgIngrid" },
     });
     expect(answered).toEqual(request);
+  });
+});
+
+describe("excusing a Participant", () => {
+  test("shows it Excused", () => {
+    const shown = view(excuse(request, "Actor.bruno"), gm, {});
+    expect(shown.rows.map((row) => row.status)).toEqual(["pending", "excused"]);
+  });
+
+  test("makes the Roll Request Complete when it was the last Pending one", () => {
+    const finished = excuse(respond(request, "Actor.ingrid", "msgIngrid"), "Actor.bruno");
+    expect(view(finished, gm, outcomes).status).toBe("complete");
+  });
+
+  test("disables its Prompt", () => {
+    const shown = view(excuse(request, "Actor.ingrid"), ingridsPlayer, {});
+    expect(shown.rows[0]?.rolls[0]?.prompt).toEqual({ enabled: false });
+  });
+
+  test("keeps the Outcomes it already has under all, with no progress", () => {
+    const climbed = respond(twoRolls("all"), "Actor.ingrid", "msgIngrid", "climb");
+    const row = view(excuse(climbed, "Actor.ingrid"), ingridsPlayer, outcomes).rows[0];
+    expect(row).toMatchObject({
+      status: "excused",
+      rolls: [
+        { outcome: { succeeded: true, label: "Success, +2 SL" }, prompt: { enabled: false } },
+        { prompt: { enabled: false } },
+      ],
+    });
+    expect(row?.progress).toBeUndefined();
+  });
+
+  test("leaves a Done Participant Done", () => {
+    const answered = respond(request, "Actor.ingrid", "msgIngrid");
+    expect(excuse(answered, "Actor.ingrid")).toEqual(answered);
+  });
+
+  test("for someone not on the card changes nothing", () => {
+    expect(excuse(request, "Actor.stranger")).toEqual(request);
+  });
+
+  test("stops a later roll for it from being recorded", () => {
+    const excused = excuse(request, "Actor.ingrid");
+    expect(respond(excused, "Actor.ingrid", "msgIngrid")).toEqual(excused);
+  });
+});
+
+describe("the Excuse control", () => {
+  test("is offered to a GM for each Pending Participant", () => {
+    const shown = view(respond(request, "Actor.ingrid", "msgIngrid"), gm, outcomes);
+    expect(shown.rows.map((row) => row.canExcuse)).toEqual([false, true]);
+  });
+
+  test("is never offered to a player", () => {
+    const shown = view(request, ingridsPlayer, {});
+    expect(shown.rows.map((row) => row.canExcuse)).toEqual([false, false]);
+  });
+});
+
+describe("cancelling a Roll Request", () => {
+  test("marks it Cancelled", () => {
+    expect(view(cancel(request), gm, {}).status).toBe("cancelled");
+  });
+
+  test("keeps its Responses and their Outcomes", () => {
+    const shown = view(cancel(respond(request, "Actor.ingrid", "msgIngrid")), gm, outcomes);
+    expect(shown.rows[0]).toMatchObject({
+      status: "done",
+      rolls: [{ outcome: { succeeded: true, label: "Success, +2 SL" } }],
+    });
+    expect(shown.tally).toEqual({ succeeded: 1, responded: 1 });
+  });
+
+  test("disables every Prompt", () => {
+    const prompts = view(cancel(request), gm, {}).rows.map((row) => row.rolls[0]?.prompt);
+    expect(prompts).toEqual([{ enabled: false }, { enabled: false }]);
+  });
+
+  test("offers no Excuse", () => {
+    const shown = view(cancel(request), gm, {});
+    expect(shown.rows.map((row) => row.canExcuse)).toEqual([false, false]);
+  });
+
+  test("stops a roll from a stale Prompt from being recorded", () => {
+    const cancelled = cancel(request);
+    expect(respond(cancelled, "Actor.ingrid", "msgIngrid")).toEqual(cancelled);
+  });
+
+  test("stops a later Excuse", () => {
+    const cancelled = cancel(request);
+    expect(excuse(cancelled, "Actor.ingrid")).toEqual(cancelled);
+  });
+
+  test("changes nothing once the Roll Request is Complete", () => {
+    const answered = respond(respond(request, "Actor.ingrid", "msgIngrid"), "Actor.bruno", "msgBruno");
+    expect(cancel(answered)).toEqual(answered);
+  });
+});
+
+describe("the Cancel control", () => {
+  test("is offered to a GM while the Roll Request is Open", () => {
+    expect(view(request, gm, {}).canCancel).toBe(true);
+  });
+
+  test("is never offered to a player", () => {
+    expect(view(request, ingridsPlayer, {}).canCancel).toBe(false);
+  });
+
+  test("is gone once the Roll Request is Complete", () => {
+    const answered = respond(respond(request, "Actor.ingrid", "msgIngrid"), "Actor.bruno", "msgBruno");
+    expect(view(answered, gm, outcomes).canCancel).toBe(false);
+  });
+
+  test("is gone once the Roll Request is Cancelled", () => {
+    expect(view(cancel(request), gm, {}).canCancel).toBe(false);
   });
 });
 
