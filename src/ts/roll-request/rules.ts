@@ -172,6 +172,12 @@ export type RollRequestEdit = Omit<RollRequest, "participants" | "responses" | "
   checks: Readonly<Record<string, RollChecks>>;
 };
 
+/**
+ * A GM's choices in the composer apart from the Participants: the Requested Rolls and their settings, the Completion
+ * Rule, the options, the Outcome Visibility and the note. A new composer starts from the last ones the GM sent.
+ */
+export type Choices = Omit<RollRequestEdit, "added" | "removed" | "checks">;
+
 export type RollRequestEvent =
   | { type: "responseRecorded"; response: Omit<Response, "visibility"> }
   /** A system reroll posts a new roll message; `previous` is the one it rerolled. */
@@ -305,6 +311,14 @@ export function cardWhisper(
   owners: readonly string[],
 ): string[] {
   return visibility === "public" || visibility === "sealed" ? [] : [...new Set([...gms, ...owners])];
+}
+
+/**
+ * The tokens whose actors the token HUD's button asks to roll: every selected token when the HUD's token is one of
+ * them, else the HUD's token alone.
+ */
+export function hudTokens<Token>(token: Token, selected: readonly Token[]): Token[] {
+  return selected.includes(token) ? [...selected] : [token];
 }
 
 /** Where the skills a GM may ask for come from, by name. */

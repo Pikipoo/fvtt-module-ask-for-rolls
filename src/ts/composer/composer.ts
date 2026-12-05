@@ -7,12 +7,14 @@ import {
   cardWhisper,
   checkRolls,
   editable,
+  hudTokens,
   isItemKind,
   itemNoun,
   settingFields,
   skillList,
   view,
   type Attack,
+  type Choices,
   type CompletionRule,
   type ItemKind,
   type NamedItem,
@@ -151,6 +153,25 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
   #draft?: string;
 
   /**
+   * Opens the composer for a new Roll Request on the GM's last choices, or brings it to the front. Its Participants are
+   * `actors`, from the token HUD, else the selected tokens' actors, else every player's character. The token HUD's
+   * actors join an open composer's Participants.
+   */
+  static open(actors?: ActorDocument[]): void {
+    const open = foundry.applications.instances.get(composerId);
+    if (open instanceof Composer) {
+      open.bringToFront();
+      if (actors) void open.#addParticipants(actors);
+      return;
+    }
+    const composer = new Composer();
+    const last = game.settings.get(moduleId, "choices");
+    if (last) composer.#choose(last);
+    if (actors) composer.#participants = uniqueByUuid(actors);
+    void composer.render({ force: true });
+  }
+
+  /**
    * Opens a composer filled with a Roll Request: to edit it on its card, to send or keep a Draft, or to send it again
    * as a new one.
    */
@@ -185,19 +206,21 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
     return true;
   }
 
-  #fill(
-    { participants, rolls, completion, playersMayChange, skipDialog, allowUntrained, visibility, note }: RollRequest,
-    card?: string,
-  ): void {
+  #fill(request: RollRequest, card?: string): void {
     // An edit leaves a Participant whose actor was deleted on the card.
-    this.#participants = actorsOf(participants);
+    this.#participants = actorsOf(request.participants);
+    this.#choose(request);
+    this.#card = card;
+    this.#onCard = this.#participants.map((actor) => actor.uuid!);
+  }
+
+  /** Everything but the Participants, as `#body` gives them back. */
+  #choose({ rolls, completion, playersMayChange, skipDialog, allowUntrained, visibility, note }: Choices): void {
     this.#rolls = rolls;
     this.#completion = completion;
     this.#options = { playersMayChange, skipDialog, allowUntrained };
     this.#visibility = visibility;
     this.#note = note;
-    this.#card = card;
-    this.#onCard = this.#participants.map((actor) => actor.uuid!);
   }
 
   override async _prepareContext(): Promise<ApplicationV2.RenderContext & ComposerContext> {
@@ -493,6 +516,8 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
       return;
     }
     await postCard(await this.#request(), this.#whisper());
+    // Not awaited: the card is out, and a failure here must not keep the composer open to send it twice.
+    void game.settings.set(moduleId, "choices", this.#body());
     if (this.#draft) await deleteDraft(this.#draft);
   }
 
@@ -517,7 +542,7 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   /** What a new Roll Request and an edit share. */
-  #body(): Omit<RollRequestEdit, "added" | "removed" | "checks"> {
+  #body(): Choices {
     return {
       rolls: this.#rolls,
       completion: this.#completion,
@@ -565,10 +590,23 @@ function markFormula(input: HTMLInputElement): void {
   }
 }
 
-export function openComposer(): void {
-  const open = foundry.applications.instances.get(composerId);
-  if (open) open.bringToFront();
-  else void new Composer().render({ force: true });
+/** Adds "Ask for Rolls" to a GM's token HUD. The HUD draws itself again each time it binds to a token. */
+export function addHudButton(hud: foundry.applications.hud.TokenHUD, html: HTMLElement): void {
+  const token = hud.object;
+  if (!game.user.isGM || !token) return;
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "control-icon";
+  button.ariaLabel = game.i18n.localize("ask-for-rolls.composer.open");
+  // As on the HUD's own buttons, an empty tooltip shows the label (Foundry 14.371 tooltip-manager.mjs:139, 261).
+  button.dataset.tooltip = "";
+  button.innerHTML = `<i class="fa-solid fa-dice-d10" inert></i>`;
+  // Right-clicking a token to open its HUD selects it, or keeps it among the selected (token.mjs:4666-4676, 4888-4891).
+  button.addEventListener("click", () => {
+    const tokens = hudTokens(token, canvas?.tokens?.controlled ?? []);
+    Composer.open(tokens.flatMap(({ actor }) => (actor ? [actor] : [])));
+  });
+  html.querySelector(".col.left")?.append(button);
 }
 
 function pluralCategory(count: number): Intl.LDMLPluralRule {

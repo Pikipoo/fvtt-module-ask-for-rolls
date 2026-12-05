@@ -6,16 +6,18 @@ Built with TypeScript, Vite, and Bun.
 
 The GM asks for one or more Tests (characteristic, skill, weapon, trait, casting, channelling or prayer) or Dice Rolls, and each Participant's owner rolls them from a chat card. The card shows who has rolled, each Outcome, how many succeeded, and each Dice Roll's totals. The GM chooses who may see the Outcomes.
 
-> The module is being rebuilt. Every kind of Test and Dice Rolls are in. The token HUD button, remembered choices and rolling for NPCs are not yet.
+> The module is being rebuilt. Every kind of Test and Dice Rolls are in, with the token HUD button and remembered choices. Rolling for NPCs is not yet.
 
 ## Usage
 
-1. Open the composer, as GM, from the **Ask for Rolls** button in the token controls. You can also bind a key to it in **Configure Controls**; it has none by default.
-2. The composer starts with the selected tokens, or else every player's assigned character. Add Participants with **+ Selected tokens**, **+ Actor…**, or by dropping actors on the window. Remove one with the button on its row.
+1. Open the composer, as GM, from the **Ask for Rolls** button in the token controls, or from the same button on a token's HUD (right-click the token). You can also bind a key to it in **Configure Controls**; it has none by default.
+2. The composer starts with the selected tokens, or else every player's assigned character. From a token's HUD, it starts with that token, or with every selected token when that token is one of them; with the composer already open, the HUD's button adds them to it. Add Participants with **+ Selected tokens**, **+ Actor…**, or by dropping actors on the window. Remove one with the button on its row.
 3. Pick a **Characteristic Test**, a **Skill Test**, a **Weapon Test**, a **Trait Test**, a **Casting Test**, a **Channelling Test**, a **Prayer Test** or a **Dice Roll**. For a Test, pick the characteristic, the skill, or what to roll it with, such as any melee weapon or one spell. Then pick the difficulty and the Test dialog's other settings: **Modifier**, **SL bonus** and **Success bonus** under the 4e Test Rules, or **SL**, **Advantage** and **Disadvantage** under 5e. For a Dice Roll, type its **Formula**, such as `1d10`, and a **Label** if you like, such as Initiative. To ask for more than one roll, press **Add Requested Roll**, then choose whether each Participant rolls **One of them** or **All of them**.
 4. Tick **Players may change settings** to let the rollers change those settings, or **Skip dialog** to roll at once with yours. Tick **Allow untrained** to let a Participant roll an advanced skill it lacks.
 5. Choose the **Outcome Visibility**: who may see the Outcomes. It is Public by default.
 6. Add a note if you like, and press **Send**, or **Save as Draft** to send it later.
+
+The composer remembers your choices each time you press **Send** in it: the Requested Rolls with their settings, the Completion Rule, the options, the Outcome Visibility and the note. A new composer starts from them, and only the Participants are chosen afresh. Each GM's choices are their own. **Save as Draft**, an edit's **Save changes** and **Send** in the Roll Requests window leave them as they were.
 
 The skill list holds the Participants' skills, specialisations such as Lore (Reikland) included, and every skill in the compendiums and the world's items. You can't type a skill of your own, since the system can only roll a skill it finds. With the list focused, type a skill's first letters to jump to it.
 
