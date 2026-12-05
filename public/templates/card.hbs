@@ -23,11 +23,20 @@
           {{else if rolled}}
           <span class="outcome outcome-hidden"><i class="fa-solid fa-eye-slash" inert></i> {{localize "ask-for-rolls.card.rolled"}}</span>
           {{/if}}
+          {{#if rerolled}}
+          <span class="rerolled"><i class="fa-solid fa-dice" inert></i> {{localize "ask-for-rolls.card.rerolled"}}</span>
+          {{/if}}
         </div>
         {{#if prompt}}
         <button type="button" class="chat-button prompt" data-participant="{{../uuid}}" data-roll="{{roll.id}}"
                 aria-label="{{promptLabel}}" {{#unless prompt.enabled}}disabled{{/unless}}>
           <i class="fa-solid fa-dice-d10" inert></i> {{localize "ask-for-rolls.card.prompt"}}
+        </button>
+        {{/if}}
+        {{#if canReset}}
+        <button type="button" class="chat-button reset" data-participant="{{../uuid}}" data-roll="{{roll.id}}"
+                aria-label="{{resetLabel}}">
+          <i class="fa-solid fa-rotate-left" inert></i> {{localize "ask-for-rolls.card.reset"}}
         </button>
         {{/if}}
       </div>
@@ -46,9 +55,21 @@
     {{#if tally}}<span class="card-tally">{{tally}}</span>{{/if}}
   </footer>
 
-  {{#if canCancel}}
-  <button type="button" class="chat-button cancel">
-    <i class="fa-solid fa-ban" inert></i> {{localize "ask-for-rolls.card.cancel"}}
-  </button>
+  {{#if canDuplicate}}
+  <div class="card-actions">
+    {{#if canEdit}}
+    <button type="button" class="chat-button edit" aria-label="{{localize 'ask-for-rolls.card.editLabel'}}">
+      <i class="fa-solid fa-pen-to-square" inert></i> {{localize "ask-for-rolls.card.edit"}}
+    </button>
+    {{/if}}
+    <button type="button" class="chat-button duplicate" aria-label="{{localize 'ask-for-rolls.card.duplicateLabel'}}">
+      <i class="fa-solid fa-copy" inert></i> {{localize "ask-for-rolls.card.duplicate"}}
+    </button>
+    {{#if canCancel}}
+    <button type="button" class="chat-button cancel">
+      <i class="fa-solid fa-ban" inert></i> {{localize "ask-for-rolls.card.cancel"}}
+    </button>
+    {{/if}}
+  </div>
   {{/if}}
 </section>

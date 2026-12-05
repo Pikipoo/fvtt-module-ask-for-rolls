@@ -1,8 +1,12 @@
 import { moduleId } from "../constants";
 import { describeCheck, postCard, rollName, type CheckMark } from "../roll-request/card";
+import { worldTestRules } from "../roll-request/launcher";
+import { updateCard } from "../roll-request/recorder";
 import {
   cardWhisper,
   checkRolls,
+  editable,
+  settingFields,
   skillList,
   view,
   type ActorSnapshot,
@@ -12,6 +16,7 @@ import {
   type RequestedRoll,
   type RollChecks,
   type RollRequest,
+  type RollRequestEdit,
   type RollView,
   type RowView,
   type SkillLookup,
@@ -27,6 +32,8 @@ const composerId = `${moduleId}-composer`;
 
 type ActorDocument = Actor.Implementation;
 
+type RequestOptions = Pick<RollRequest, "playersMayChange" | "skipDialog" | "allowUntrained">;
+
 const visibilities = {
   public: "ask-for-rolls.visibility.public",
   private: "ask-for-rolls.visibility.private",
@@ -34,12 +41,22 @@ const visibilities = {
 } satisfies Record<OutcomeVisibility, string>;
 
 interface ComposerContext {
+  /** Prefixes the element ids, since several composers can be open at once. */
+  rootId: string;
   participants: ReturnType<typeof participantRow>[];
-  rolls: (RequestedRoll & { number: number; removeLabel: string; isSkill: boolean })[];
+  rolls: (RequestedRoll & {
+    number: number;
+    removeLabel: string;
+    autofocus: boolean;
+    isSkill: boolean;
+    settings: SettingInput[];
+  })[];
+  /** Set when the card being edited has a Response: its Requested Rolls can no longer change. */
+  rollsLocked: boolean;
   several: boolean;
   completion: CompletionRule;
   completionChoices: Record<CompletionRule, string>;
-  allowUntrained: boolean;
+  options: RequestOptions;
   note: string;
   kinds: Record<NonNullable<RequestedRoll["kind"]>, string>;
   characteristics: Record<string, string>;
@@ -50,12 +67,18 @@ interface ComposerContext {
   buttons: object[];
 }
 
+/** A number field for one of the GM's settings, such as the modifier. */
+interface SettingInput {
+  field: string;
+  label: string;
+  value: number;
+}
+
 /** The composer's form, once its `rolls.<id>.<field>` names are expanded. */
-interface ComposerForm {
-  rolls?: Record<string, Pick<RequestedRoll, "kind" | "characteristic" | "skill" | "difficulty">>;
+interface ComposerForm extends RequestOptions {
+  rolls?: Record<string, Partial<RequestedRoll>>;
   completion?: CompletionRule;
   visibility?: OutcomeVisibility;
-  allowUntrained?: boolean;
   note?: string;
 }
 
@@ -87,30 +110,82 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
   #participants = uniqueByUuid(initialParticipants());
   #rolls = [newRoll()];
   #completion: CompletionRule = "any";
+  #options: RequestOptions = {};
   #visibility: OutcomeVisibility = "public";
-  #allowUntrained = false;
   #note = "";
+  /** The id of the card being edited; absent for a new Roll Request. */
+  #card?: string;
+  /** The uuids of the Participants the edit started with. */
+  #onCard: string[] = [];
+
+  /** Opens a composer filled with a Roll Request: to edit it on its card, or to send it again as a new one. */
+  static openWith(request: RollRequest, card?: string): void {
+    // One composer per card being edited, and a new one for each duplicate.
+    const id = card ? `${composerId}-${card}` : `${composerId}-{id}`;
+    const open = foundry.applications.instances.get(id);
+    if (open) {
+      open.bringToFront();
+      return;
+    }
+    const composer = new Composer({
+      id,
+      window: { title: card ? "ask-for-rolls.composer.editTitle" : "ask-for-rolls.composer.title" },
+    });
+    composer.#fill(request, card);
+    void composer.render({ force: true });
+  }
+
+  #fill(
+    { participants, rolls, completion, playersMayChange, skipDialog, allowUntrained, visibility, note }: RollRequest,
+    card?: string,
+  ): void {
+    // An actor deleted since cannot be shown. An edit leaves its Participant on the card.
+    this.#participants = participants.flatMap(({ uuid }) => {
+      const actor = fromUuidSync(uuid);
+      return actor instanceof Actor ? [actor] : [];
+    });
+    this.#rolls = rolls;
+    this.#completion = completion;
+    this.#options = { playersMayChange, skipDialog, allowUntrained };
+    this.#visibility = visibility;
+    this.#note = note;
+    this.#card = card;
+    this.#onCard = this.#participants.map((actor) => actor.uuid!);
+  }
 
   override async _prepareContext(): Promise<ApplicationV2.RenderContext & ComposerContext> {
     const count = this.#participants.length;
     const { characteristics, difficultyLabels } = game.wfrp4e.config;
+    const edited = this.#card ? game.messages.get(this.#card)?.getFlag(moduleId, "request") : undefined;
+    const rollsLocked = edited ? !editable(edited).rolls : false;
+    // The settings follow the world's Test Rules, as the system's dialog does.
+    const fields = settingFields[worldTestRules()];
     const skills = await this.#skills();
     // A Skill Test shows the list's first skill until the GM picks one, and the form then submits it.
     this.#rolls = this.#rolls.map((roll) => (roll.kind === "skill" && !roll.skill ? { ...roll, skill: skills[0] } : roll));
     // Each Participant's marks are those of its row on the card a GM would see once it is sent.
     const { rows } = view(await this.#request(), { isGM: true, owned: [] }, {});
     return {
+      rootId: this.id,
       participants: this.#participants.map((actor) => participantRow(actor, rows.find((row) => row.uuid === actor.uuid))),
       rolls: this.#rolls.map((roll, index) => ({
         ...roll,
         number: index + 1,
         removeLabel: game.i18n.format("ask-for-rolls.composer.removeRoll", { number: index + 1 }),
+        // Focus starts on the first control the GM can change: a disabled field cannot take it.
+        autofocus: index === 0 && !rollsLocked,
         isSkill: roll.kind === "skill",
+        settings: fields.map((field) => ({
+          field,
+          label: game.i18n.localize(`ask-for-rolls.composer.${field}`),
+          value: roll[field] ?? 0,
+        })),
       })),
+      rollsLocked,
       several: this.#rolls.length > 1,
       completion: this.#completion,
       completionChoices: { any: "ask-for-rolls.composer.any", all: "ask-for-rolls.composer.all" },
-      allowUntrained: this.#allowUntrained,
+      options: this.#options,
       note: this.#note,
       kinds: { characteristic: "ask-for-rolls.composer.characteristicTest", skill: "ask-for-rolls.composer.skillTest" },
       characteristics,
@@ -122,8 +197,12 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
         {
           type: "submit",
           cssClass: "bright",
-          icon: "fa-solid fa-paper-plane",
-          label: game.i18n.format(`ask-for-rolls.composer.send.${pluralCategory(count)}`, { count }),
+          ...(this.#card
+            ? { icon: "fa-solid fa-floppy-disk", label: "ask-for-rolls.composer.save" }
+            : {
+                icon: "fa-solid fa-paper-plane",
+                label: game.i18n.format(`ask-for-rolls.composer.send.${pluralCategory(count)}`, { count }),
+              }),
           disabled: count === 0,
         },
       ],
@@ -148,18 +227,15 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
     });
   }
 
-  /** The Roll Request as the composer would send it, with each Participant checked against the Requested Rolls. */
+  /** The Roll Request as the composer would send it. */
   async #request(): Promise<RollRequest> {
-    const skills = await lookUpSkills(this.#rolls);
-    return {
-      participants: this.#participants.map((actor) => toParticipant(actor, checkRolls(this.#rolls, snapshot(actor), skills))),
-      rolls: this.#rolls,
-      completion: this.#completion,
-      allowUntrained: this.#allowUntrained,
-      note: this.#note.trim(),
-      visibility: this.#visibility,
-      responses: [],
-    };
+    return { participants: await this.#checkedParticipants(this.#rolls), ...this.#body(), responses: [] };
+  }
+
+  /** The Participants, each checked against the Requested Rolls. */
+  async #checkedParticipants(rolls: RequestedRoll[]): Promise<Participant[]> {
+    const skills = await lookUpSkills(rolls);
+    return this.#participants.map((actor) => toParticipant(actor, checkRolls(rolls, snapshot(actor), skills)));
   }
 
   override _attachFrameListeners(): void {
@@ -212,7 +288,7 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
       label: "ask-for-rolls.composer.actor",
       localize: true,
       input,
-      rootId: `${composerId}-add`,
+      rootId: `${this.id}-add`,
     });
     const data = (await DialogV2.input({
       window: { title: "ask-for-rolls.composer.addActorTitle" },
@@ -253,15 +329,20 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   /** Keeps what the GM has entered, since rendering the request part redraws its fields. */
-  #readForm(formData = new FormDataExtended(this.element as HTMLFormElement)): void {
-    const { rolls, completion, visibility, allowUntrained, note } = foundry.utils.expandObject(
-      formData.object,
-    ) as ComposerForm;
+  #readForm(formData = new FormDataExtended(this.element as HTMLFormElement)): ComposerForm {
+    const form = foundry.utils.expandObject(formData.object) as ComposerForm;
+    const { rolls, completion, visibility, playersMayChange, skipDialog, allowUntrained, note } = form;
     this.#rolls = this.#rolls.map((roll) => ({ ...roll, ...rolls?.[roll.id] }));
     if (completion) this.#completion = completion;
     if (visibility) this.#visibility = visibility;
-    if (allowUntrained !== undefined) this.#allowUntrained = allowUntrained;
+    // A locked option is disabled, so the form leaves it out: it keeps its value.
+    this.#options = {
+      playersMayChange: playersMayChange ?? this.#options.playersMayChange,
+      skipDialog: skipDialog ?? this.#options.skipDialog,
+      allowUntrained: allowUntrained ?? this.#options.allowUntrained,
+    };
     this.#note = note ?? "";
+    return form;
   }
 
   static async #send(
@@ -271,11 +352,51 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
     formData: FormDataExtended,
   ): Promise<void> {
     if (!this.#participants.length) return;
-    this.#readForm(formData);
-    const request = await this.#request();
+    // Disabled fields are not submitted, so the form holds Requested Rolls only if it let the GM change them.
+    const rollsOffered = this.#readForm(formData).rolls !== undefined;
+    if (this.#card) {
+      await this.#save(this.#card, rollsOffered);
+      return;
+    }
+    await postCard(await this.#request(), this.#whisper());
+  }
+
+  /** Writes the edit to its card. The rules apply only what may still change, so the GM is told what was not saved. */
+  async #save(card: string, rollsOffered: boolean): Promise<void> {
+    const request = game.messages.get(card)?.getFlag(moduleId, "request");
+    const allowed = request && editable(request);
+    if (!request || !allowed?.request) {
+      ui.notifications.warn("ask-for-rolls.composer.notOpen", { localize: true });
+      return;
+    }
+    if (rollsOffered && !allowed.rolls) ui.notifications.warn("ask-for-rolls.composer.rollsKept", { localize: true });
+    // Checked against the Requested Rolls the card keeps, which are not the composer's once a Response exists.
+    const participants = await this.#checkedParticipants(allowed.rolls ? this.#rolls : request.rolls);
+    const edit: RollRequestEdit = {
+      ...this.#body(),
+      added: participants.filter((p) => !this.#onCard.includes(p.uuid)),
+      removed: this.#onCard.filter((uuid) => !participants.some((p) => p.uuid === uuid)),
+      checks: Object.fromEntries(participants.map((p) => [p.uuid, p.checks ?? {}])),
+    };
+    updateCard(card, { type: "rollRequestEdited", edit }, this.#whisper());
+  }
+
+  /** What a new Roll Request and an edit share. */
+  #body(): Omit<RollRequestEdit, "added" | "removed" | "checks"> {
+    return {
+      rolls: this.#rolls,
+      completion: this.#completion,
+      ...this.#options,
+      note: this.#note.trim(),
+      visibility: this.#visibility,
+    };
+  }
+
+  /** Who sees the card. */
+  #whisper(): string[] {
     const gms = game.users.filter((user) => user.isGM).map((user) => user.id!);
     const owners = this.#participants.flatMap((actor) => playerOwners(actor).map((user) => user.id!));
-    await postCard(request, cardWhisper(request.visibility, gms, owners));
+    return cardWhisper(this.#visibility, gms, owners);
   }
 }
 

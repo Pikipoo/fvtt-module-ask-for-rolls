@@ -137,7 +137,16 @@
     }
   }
 
-  .completion-rule {
+  // The difficulty and the GM's other settings, two by two under what to roll.
+  .roll-settings {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+
+  .completion-rule,
+  .request-options {
     display: flex;
     flex-wrap: wrap;
     gap: 0.5rem;
@@ -151,6 +160,20 @@
         "request"
         "footer";
     }
+  }
+}
+
+// The fields a Roll Request locks in the system's dialog. The system draws a disabled field like an enabled one, so
+// they are dimmed as wfrp4e dims its disabled buttons. Its 5e advantage and disadvantage are divs marked aria-disabled.
+// The system's own disabled field, the 5e Target, has no name, so a roll from a sheet keeps its look.
+.warhammer.application.roll-dialog-v2 {
+  :is(input, select)[name]:disabled,
+  .state-fields .state-field[aria-disabled="true"] {
+    opacity: 0.5;
+  }
+
+  .state-fields .state-field[aria-disabled="true"]:hover {
+    cursor: default;
   }
 }
 
@@ -177,11 +200,13 @@
     overflow-wrap: anywhere;
   }
 
-  // One line per Requested Roll under the name and status: its label and Outcome, then its Prompt.
+  // One line per Requested Roll under the name and status: its label and Outcome, then its Prompt and the GM's Reset,
+  // each in a column of its own width.
   .card-roll {
     grid-column: 1 / -1;
     display: grid;
-    grid-template-columns: 1fr auto;
+    grid-template-columns: 1fr;
+    grid-auto-flow: column;
     gap: 0.5rem;
     align-items: center;
   }
@@ -201,14 +226,18 @@
     }
   }
 
-  // Excuse acts on the whole Participant, so it closes the row; Cancel acts on the whole card.
+  // Excuse acts on the whole Participant, so it closes the row.
   .excuse {
     grid-column: 1 / -1;
     justify-self: end;
   }
 
-  .cancel {
-    align-self: end;
+  // The GM's actions on the whole card: Edit, Duplicate and Cancel, under the summary.
+  .card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.5rem;
   }
 
   .card-summary {

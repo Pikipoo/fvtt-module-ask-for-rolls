@@ -1,0 +1,42 @@
+import { moduleId } from "../constants";
+import { worldTestRules } from "./launcher";
+import type { Mark } from "./roll-message";
+import { lockedFields } from "./rules";
+
+/** What the lock uses of a `warhammer-lib` roll dialog, an ApplicationV2 (warhammer-lib.js:14598). */
+export interface RollDialog {
+  context: { flags?: Record<string, unknown> };
+  element: HTMLElement;
+  addEventListener(type: "render", listener: () => void): void;
+}
+
+/**
+ * Holds the GM's settings in the system's dialog for a Requested Roll. Runs from the system's create-dialog hook,
+ * which every roll dialog fires (warhammer-lib.js:14682), so a dialog without the mark is left alone.
+ */
+export function lockDialog(dialog: RollDialog): void {
+  // Only the launcher puts the mark in a dialog's context.
+  const mark = dialog.context.flags?.[moduleId] as Mark | undefined;
+  const request = mark && game.messages.get(mark.card)?.getFlag(moduleId, "request");
+  if (!request) return;
+  const locked = lockedFields(request, worldTestRules());
+  // Every render redraws the fields from the dialog's state, so the lock goes back on after each one.
+  dialog.addEventListener("render", () => lock(dialog.element, locked));
+}
+
+/**
+ * A disabled field takes no focus and fires no change, so neither editing, Enter (which re-sends a change from the
+ * last focused field, warhammer-lib.js:15321-15328, 14873-14879) nor a recalculation can record the Responder's value.
+ */
+function lock(element: HTMLElement, fields: string[]): void {
+  const selector = fields.map((name) => `[name="${name}"]`).join();
+  for (const field of element.querySelectorAll<HTMLInputElement | HTMLSelectElement>(selector)) {
+    field.disabled = true;
+  }
+  if (!fields.includes("advantage")) return;
+  // 5e shows advantage and disadvantage as states to click, and Normal overrides both (wfrp4e.js:19167-19179).
+  for (const state of element.querySelectorAll<HTMLElement>("[data-action=clickState]")) {
+    state.removeAttribute("data-action");
+    state.setAttribute("aria-disabled", "true");
+  }
+}
