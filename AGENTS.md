@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) and other coding age
 
 A Foundry VTT 14 module for the `wfrp4e` system only. That one system runs both WFRP 4e and 5e, picked by the world's Test Rules setting (`editionSettings.tests`), so every Test path must work under both.
 
-v1 is specified in `.scratch/ask-for-rolls-v1/spec.md` and built one ticket at a time from its `issues/`. Its keystone is ADR-0001: a Roll Request is a chat message that stores its own state, and the active GM's client records each Response in it.
+v1 is specified in `.scratch/ask-for-rolls-v1/spec.md`. Its tickets in `issues/` record the decisions and live-test findings behind the code: read the ticket for the area you change. Its keystone is ADR-0001: a Roll Request is a chat message that stores its own state, and the active GM's client records each Response in it.
 
 The build writes `dist/module.json` from `src/module.json`, taking `version` from `package.json`, or from the `GH_TAG` release tag along with `download`. `dist/` is the module folder that `bun run deploy` installs.
 
@@ -52,6 +52,10 @@ The five default roles, recorded on each issue's `Status:` line. See `docs/agent
 ### Domain docs
 
 Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+### Design
+
+`PRODUCT.md` (users, purpose, principles) and `DESIGN.md` (visual rules, detailed in `.impeccable/design-full.md`), both kept by `impeccable`. Every change to `public/templates/` or `src/styles/` follows `DESIGN.md`'s rules.
 
 ### Foundry source
 
