@@ -1,6 +1,7 @@
 import { moduleId } from "../constants";
+import { deleteDraft, saveDraft } from "../drafts/drafts";
 import { describeCheck, postCard, rollName, type CheckMark } from "../roll-request/card";
-import { worldTestRules } from "../roll-request/launcher";
+import { heldWeapons, snapshot, worldTestRules } from "../roll-request/launcher";
 import { updateCard } from "../roll-request/recorder";
 import {
   cardWhisper,
@@ -8,9 +9,11 @@ import {
   editable,
   settingFields,
   skillList,
+  unarmed,
   view,
-  type ActorSnapshot,
+  type Attack,
   type CompletionRule,
+  type NamedItem,
   type OutcomeVisibility,
   type Participant,
   type RequestedRoll,
@@ -36,6 +39,7 @@ type RequestOptions = Pick<RollRequest, "playersMayChange" | "skipDialog" | "all
 
 const visibilities = {
   public: "ask-for-rolls.visibility.public",
+  sealed: "ask-for-rolls.visibility.sealed",
   private: "ask-for-rolls.visibility.private",
   gmOnly: "ask-for-rolls.visibility.gmOnly",
 } satisfies Record<OutcomeVisibility, string>;
@@ -49,6 +53,10 @@ interface ComposerContext {
     removeLabel: string;
     autofocus: boolean;
     isSkill: boolean;
+    isWeapon: boolean;
+    /** The weapon select's value: the kind of attack, or the id of the weapon the GM names. */
+    weapon?: string;
+    weapons: SelectOption[];
     isDice: boolean;
     formulaInvalid: boolean;
     settings: SettingInput[];
@@ -76,13 +84,23 @@ interface SettingInput {
   value: number;
 }
 
+/** An option of a select drawn by `selectOptions`, in an optgroup when it has a group. */
+interface SelectOption {
+  value: string;
+  label: string;
+  group?: string;
+}
+
 /** The composer's form, once its `rolls.<id>.<field>` names are expanded. */
 interface ComposerForm extends RequestOptions {
-  rolls?: Record<string, Partial<RequestedRoll>>;
+  rolls?: Record<string, RollForm>;
   completion?: CompletionRule;
   visibility?: OutcomeVisibility;
   note?: string;
 }
+
+/** A Requested Roll's fields in the form. Its weapon select holds the kind of attack, or the id of a weapon. */
+type RollForm = Partial<RequestedRoll> & { weapon?: string };
 
 /** The GM's window for composing a Roll Request: Participants on the left, the request on the right. */
 export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
@@ -119,33 +137,50 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
   #card?: string;
   /** The uuids of the Participants the edit started with. */
   #onCard: string[] = [];
+  /** The id of the Draft opened: Save as Draft updates it, and Send removes it. */
+  #draft?: string;
 
-  /** Opens a composer filled with a Roll Request: to edit it on its card, or to send it again as a new one. */
-  static openWith(request: RollRequest, card?: string): void {
-    // One composer per card being edited, and a new one for each duplicate.
-    const id = card ? `${composerId}-${card}` : `${composerId}-{id}`;
+  /**
+   * Opens a composer filled with a Roll Request: to edit it on its card, to send or keep a Draft, or to send it again
+   * as a new one.
+   */
+  static openWith(request: RollRequest, { card, draft }: { card?: string; draft?: string } = {}): void {
+    // One composer per card or Draft, and a new one for each duplicate.
+    const id = card ? `${composerId}-${card}` : draft ? `${composerId}-draft-${draft}` : `${composerId}-{id}`;
     const open = foundry.applications.instances.get(id);
     if (open) {
       open.bringToFront();
       return;
     }
-    const composer = new Composer({
-      id,
-      window: { title: card ? "ask-for-rolls.composer.editTitle" : "ask-for-rolls.composer.title" },
-    });
+    const title = card ? "editTitle" : draft ? "draftTitle" : "title";
+    const composer = new Composer({ id, window: { title: `ask-for-rolls.composer.${title}` } });
     composer.#fill(request, card);
+    composer.#draft = draft;
     void composer.render({ force: true });
+  }
+
+  /**
+   * Sends a Roll Request as a composer filled with it would, checking its Participants' actors as they are now. False,
+   * with a warning, when none of them is left to send it to.
+   */
+  static async send(request: RollRequest): Promise<boolean> {
+    const composer = new Composer();
+    composer.#fill(request);
+    if (!composer.#participants.length) {
+      // As an edit whose card closed meanwhile: the window drew the Draft before its actors were deleted.
+      ui.notifications.warn("ask-for-rolls.manager.cannotSend", { localize: true });
+      return false;
+    }
+    await postCard(await composer.#request(), composer.#whisper());
+    return true;
   }
 
   #fill(
     { participants, rolls, completion, playersMayChange, skipDialog, allowUntrained, visibility, note }: RollRequest,
     card?: string,
   ): void {
-    // An actor deleted since cannot be shown. An edit leaves its Participant on the card.
-    this.#participants = participants.flatMap(({ uuid }) => {
-      const actor = fromUuidSync(uuid);
-      return actor instanceof Actor ? [actor] : [];
-    });
+    // An edit leaves a Participant whose actor was deleted on the card.
+    this.#participants = actorsOf(participants);
     this.#rolls = rolls;
     this.#completion = completion;
     this.#options = { playersMayChange, skipDialog, allowUntrained };
@@ -163,8 +198,13 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
     // The settings follow the world's Test Rules, as the system's dialog does.
     const fields = settingFields[worldTestRules()];
     const skills = await this.#skills();
-    // A Skill Test shows the list's first skill until the GM picks one, and the form then submits it.
-    this.#rolls = this.#rolls.map((roll) => (roll.kind === "skill" && !roll.skill ? { ...roll, skill: skills[0] } : roll));
+    // A Skill Test shows the list's first skill, and a Weapon Test a melee attack, until the GM picks another; the form
+    // then submits it.
+    this.#rolls = this.#rolls.map((roll) => {
+      if (roll.kind === "skill" && !roll.skill) return { ...roll, skill: skills[0] };
+      if (roll.kind === "weapon" && !roll.attack && !roll.item) return { ...roll, attack: "melee" };
+      return roll;
+    });
     // Each Participant's marks are those of its row on the card a GM would see once it is sent.
     const { rows } = view(await this.#request(), { isGM: true, owned: [] }, {});
     return {
@@ -177,6 +217,9 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
         // Focus starts on the first control the GM can change: a disabled field cannot take it.
         autofocus: index === 0 && !rollsLocked,
         isSkill: roll.kind === "skill",
+        isWeapon: roll.kind === "weapon",
+        weapon: roll.item?.id ?? roll.attack,
+        weapons: this.#weaponOptions(roll),
         isDice: roll.kind === "dice",
         formula: roll.formula ?? defaultFormula,
         formulaInvalid: !validFormula(roll),
@@ -195,6 +238,7 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
       kinds: {
         characteristic: "ask-for-rolls.composer.characteristicTest",
         skill: "ask-for-rolls.composer.skillTest",
+        weapon: "ask-for-rolls.composer.weaponTest",
         dice: "ask-for-rolls.composer.diceRoll",
       },
       characteristics,
@@ -203,6 +247,14 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
       visibilities,
       visibility: this.#visibility,
       buttons: [
+        {
+          type: "submit",
+          name: "draft",
+          icon: "fa-solid fa-file-pen",
+          label: "ask-for-rolls.composer.saveDraft",
+          // An edit is saved to its card, so only a Roll Request not yet sent can be kept as a Draft.
+          hidden: !!this.#card,
+        },
         {
           type: "submit",
           cssClass: "bright",
@@ -235,10 +287,30 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
     // `warhammer-lib` 3.5.2 warhammer-lib.js:498-524: the world's skill items and the compendiums' skill entries.
     const found = await warhammer.utility.findAllItems("skill", "", true);
     return skillList({
-      participants: this.#participants.flatMap(skillNames),
+      participants: this.#participants.flatMap((actor) => snapshot(actor).skills),
       compendiums: found.map((skill) => skill.name),
       chosen: this.#rolls.flatMap((roll) => (roll.skill ? [roll.skill] : [])),
     });
+  }
+
+  /** The weapon select's options: an attack of either kind, then the weapons the GM may name. */
+  #weaponOptions(roll: RequestedRoll): SelectOption[] {
+    const group = game.i18n.localize("ask-for-rolls.composer.oneWeapon");
+    return [
+      { value: "melee", label: game.i18n.localize("ask-for-rolls.composer.anyMelee") },
+      { value: "ranged", label: game.i18n.localize("ask-for-rolls.composer.anyRanged") },
+      ...this.#namedWeapons(roll).map(({ id, name }) => ({ value: id, label: name, group })),
+    ];
+  }
+
+  /**
+   * The weapons the GM may name: those a single Participant holds, Unarmed included. A weapon already named stays on
+   * offer, so that adding a Participant never changes the Requested Roll: the others are marked if they don't hold it.
+   */
+  #namedWeapons({ item }: RequestedRoll): NamedItem[] {
+    const [only, ...others] = this.#participants;
+    const offered = only && !others.length ? namedWeapons(only) : [];
+    return item && !offered.some(({ id }) => id === item.id) ? [...offered, item] : offered;
   }
 
   /** The Roll Request as the composer would send it. */
@@ -346,7 +418,7 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
   #readForm(formData = new FormDataExtended(this.element as HTMLFormElement)): ComposerForm {
     const form = foundry.utils.expandObject(formData.object) as ComposerForm;
     const { rolls, completion, visibility, playersMayChange, skipDialog, allowUntrained, note } = form;
-    this.#rolls = this.#rolls.map((roll) => ({ ...roll, ...rolls?.[roll.id] }));
+    this.#rolls = this.#rolls.map((roll) => this.#readRoll(roll, rolls?.[roll.id]));
     if (completion) this.#completion = completion;
     if (visibility) this.#visibility = visibility;
     // A locked option is disabled, so the form leaves it out: it keeps its value.
@@ -359,13 +431,24 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
     return form;
   }
 
+  /** A Requested Roll as the form has it. A named weapon replaces the attack, and an attack the named weapon. */
+  #readRoll(roll: RequestedRoll, { weapon, ...fields }: RollForm = {}): RequestedRoll {
+    const read = { ...roll, ...fields };
+    if (weapon === undefined) return read;
+    const { attack, item, ...rest } = read;
+    const named = this.#namedWeapons(roll).find(({ id }) => id === weapon);
+    return named ? { ...rest, item: named } : { ...rest, attack: weapon as Attack };
+  }
+
   static async #send(
     this: Composer,
-    _event: Event | SubmitEvent,
+    event: Event | SubmitEvent,
     _form: HTMLFormElement,
     formData: FormDataExtended,
   ): Promise<void> {
-    if (!this.#participants.length) return;
+    const toDraft = event instanceof SubmitEvent && event.submitter?.getAttribute("name") === "draft";
+    // A Draft may wait for its Participants to be chosen.
+    if (!toDraft && !this.#participants.length) return;
     // Disabled fields are not submitted, so the form holds Requested Rolls only if it let the GM change them.
     const rollsOffered = this.#readForm(formData).rolls !== undefined;
     // A thrown error keeps the composer open and shows as a notification (application.mjs:2159-2175).
@@ -373,11 +456,19 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
     if (invalid !== -1) {
       throw new Error(game.i18n.format("ask-for-rolls.composer.formulaRefused", { number: invalid + 1 }));
     }
+    if (toDraft) {
+      // Once saved, the composer holds that Draft, so a second click updates it rather than saving a copy.
+      this.#draft ??= foundry.utils.randomID();
+      await saveDraft({ id: this.#draft, request: await this.#request() });
+      ui.notifications.info("ask-for-rolls.composer.draftSaved", { localize: true });
+      return;
+    }
     if (this.#card) {
       await this.#save(this.#card, rollsOffered);
       return;
     }
     await postCard(await this.#request(), this.#whisper());
+    if (this.#draft) await deleteDraft(this.#draft);
   }
 
   /** Writes the edit to its card. The rules apply only what may still change, so the GM is told what was not saved. */
@@ -480,19 +571,24 @@ function checkMark(entry: RollView): CheckMark | undefined {
   return { ...mark, text: game.i18n.format("ask-for-rolls.composer.check", { test: rollName(entry.roll), check: mark.text }) };
 }
 
+/** The actors of the Participants that a composer can show and send to: an actor deleted since is left out. */
+export function actorsOf(participants: readonly Participant[]): ActorDocument[] {
+  return participants.flatMap(({ uuid }) => {
+    const actor = fromUuidSync(uuid);
+    return actor instanceof Actor ? [actor] : [];
+  });
+}
+
 function toParticipant(actor: ActorDocument, checks: RollChecks): Participant {
   // World and token actors always have a uuid; only unsaved documents lack one.
   return { uuid: actor.uuid!, name: actor.name, npc: !playerOwners(actor).length, checks };
 }
 
-/** What the can-roll checks need to know of an actor. */
-function snapshot(actor: ActorDocument): ActorSnapshot {
-  return { skills: skillNames(actor) };
-}
-
-function skillNames(actor: ActorDocument): string[] {
-  // fvtt-types knows none of the system's item types.
-  return actor.items.filter((item) => (item.type as string) === "skill").map((skill) => skill.name);
+/** The weapons an actor holds, by name, and the built-in Unarmed that every actor has. */
+function namedWeapons(actor: ActorDocument): NamedItem[] {
+  // An embedded Item always has an id.
+  const own = heldWeapons(actor).map((weapon) => ({ id: weapon.id!, name: weapon.name }));
+  return [...own, { id: unarmed, name: game.wfrp4e.config.systemItems.unarmed.name }];
 }
 
 /** The skills the Requested Rolls ask for, as the system finds them for an actor that lacks one. */

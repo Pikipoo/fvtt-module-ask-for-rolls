@@ -66,6 +66,29 @@ export function readOutcome(message: ChatMessage.Implementation): Outcome | unde
   };
 }
 
+/**
+ * The update that shows a roll message to everyone, or undefined if it already does. A Test re-renders its card in
+ * the roll mode it stores, after "add SL" or an edit, so that mode turns public too: 4e reads
+ * `context.chatOptions.rollMode` (wfrp4e.js:8753, 8774), 5e `context.rollMode` (:12332).
+ */
+export function revealUpdate(message: ChatMessage.Implementation): object | undefined {
+  if (!message.whisper.length && !message.blind) return undefined;
+  const update = { _id: message.id, whisper: [], blind: false };
+  // fvtt-types knows none of the system's message types.
+  switch (message.type as string) {
+    case "test":
+      return {
+        ...update,
+        "system.testData.context.rollMode": "publicroll",
+        "system.testData.context.chatOptions.rollMode": "publicroll",
+      };
+    case "test5e":
+      return { ...update, "system.context.rollMode": "publicroll" };
+    default:
+      return update;
+  }
+}
+
 /** A Dice Roll comes to its roll's total, rounded as the roll message shows it (Foundry 14.371 dice/roll.mjs:909). */
 function readTotal(message: ChatMessage.Implementation): DiceOutcome | undefined {
   const total = message.rolls[0]?.total;

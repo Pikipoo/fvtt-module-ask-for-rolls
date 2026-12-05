@@ -200,6 +200,16 @@
     align-items: center;
     gap: 0.5rem;
   }
+
+  // A Draft: what it asks for, as the card's title would say it, then its note and Participants, over its buttons.
+  .manager-entry > p {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .draft-rolls {
+    font-weight: bold;
+  }
 }
 
 // The fields a Roll Request locks in the system's dialog. The system draws a disabled field like an enabled one, so
@@ -266,7 +276,7 @@
   }
 
   // The GM's actions: Remind and Excuse act on the whole Participant, so they close its row. Remind all, Edit,
-  // Duplicate and Cancel act on the whole card, under the summary.
+  // Duplicate, Reveal now and Cancel act on the whole card, under the summary.
   .row-actions,
   .card-actions {
     display: flex;

@@ -5,16 +5,24 @@ import {
   checkRolls,
   dialogFields,
   editable,
+  holdsWeapon,
+  itemChoices,
   lockedFields,
   lostReason,
   messageMode,
   notices,
   refusal,
+  revealedMessages,
   rollMode,
+  rollVisibility,
   skillList,
+  unarmed,
   view,
+  withDraft,
+  withoutDraft,
   type ActorSnapshot,
   type CompletionRule,
+  type Draft,
   type Outcomes,
   type RequestedRoll,
   type RollRequest,
@@ -75,6 +83,11 @@ function excuse(state: RollRequest, participant: string): RollRequest {
 
 function cancel(state: RollRequest): RollRequest {
   return apply(state, { type: "rollRequestCancelled" });
+}
+
+/** A GM's "Reveal now". */
+function reveal(state: RollRequest): RollRequest {
+  return apply(state, { type: "rollRequestRevealed" });
 }
 
 /** A system reroll (Fortune, Dark Deal or a GM's) of the roll message `previous`. */
@@ -697,6 +710,35 @@ describe("the Edit control", () => {
   });
 });
 
+describe("the Reveal now control", () => {
+  const sealed: RollRequest = { ...request, visibility: "sealed" };
+  const ingridDone = respond(sealed, "Actor.ingrid", "msgIngrid");
+
+  test("is offered to a GM once a Sealed Outcome is in, while the Roll Request is Open", () => {
+    expect(view(ingridDone, gm, outcomes).canReveal).toBe(true);
+  });
+
+  test("is not offered before there is an Outcome to reveal", () => {
+    expect(view(sealed, gm, {}).canReveal).toBe(false);
+  });
+
+  test("is never offered to a player", () => {
+    expect(view(ingridDone, ingridsPlayer, outcomes).canReveal).toBe(false);
+  });
+
+  test("is gone once the Outcomes are revealed", () => {
+    expect(view(reveal(ingridDone), gm, outcomes).canReveal).toBe(false);
+  });
+
+  test("is gone once the Roll Request is Cancelled", () => {
+    expect(view(cancel(ingridDone), gm, outcomes).canReveal).toBe(false);
+  });
+
+  test("is not offered when no Outcome is Sealed", () => {
+    expect(view(respond(request, "Actor.ingrid", "msgIngrid"), gm, outcomes).canReveal).toBe(false);
+  });
+});
+
 describe("the Duplicate control", () => {
   test("is offered to a GM whatever the Roll Request's status", () => {
     const complete = respond(respond(request, "Actor.ingrid", "msgIngrid"), "Actor.bruno", "msgBruno");
@@ -1069,6 +1111,112 @@ describe("under GM-only Outcome Visibility", () => {
   });
 });
 
+describe("under Sealed Outcome Visibility, until the Reveal", () => {
+  // Ingrid has rolled; Bruno has not, so the Roll Request is still Open.
+  const ingridDone = respond({ ...request, visibility: "sealed" }, "Actor.ingrid", "msgIngrid");
+
+  test("the Responder sees its own Outcome, so that it can still decide to spend Fortune", () => {
+    expect(view(ingridDone, ingridsPlayer, outcomes).rows[0]?.rolls[0]?.outcome).toEqual({
+      succeeded: true,
+      label: "Success, +2 SL",
+    });
+  });
+
+  test("another player sees the Response as rolled, without its Outcome", () => {
+    const entry = view(ingridDone, brunosPlayer, outcomes).rows[0]?.rolls[0];
+    expect(entry).toMatchObject({ rolled: true });
+    expect(entry?.outcome).toBeUndefined();
+  });
+
+  test("another player's tally counts no Outcome it can't see", () => {
+    expect(view(ingridDone, brunosPlayer, outcomes).tally).toEqual({ succeeded: 0, responded: 0 });
+  });
+});
+
+describe("the Reveal of a Sealed Roll Request", () => {
+  const sealed: RollRequest = { ...request, visibility: "sealed" };
+  const ingridDone = respond(sealed, "Actor.ingrid", "msgIngrid");
+
+  function outcomesSeenBy(state: RollRequest, viewer: Viewer) {
+    return view(state, viewer, outcomes).rows.map((row) => row.rolls[0]?.outcome?.label);
+  }
+
+  test("happens once the last Participant is Done: every player sees every Outcome", () => {
+    const bothDone = respond(ingridDone, "Actor.bruno", "msgBruno");
+    expect(outcomesSeenBy(bothDone, brunosPlayer)).toEqual(["Success, +2 SL", "Failure, -1 SL"]);
+  });
+
+  test("happens once the last Pending Participant is Excused", () => {
+    expect(outcomesSeenBy(excuse(ingridDone, "Actor.bruno"), brunosPlayer)).toEqual(["Success, +2 SL", undefined]);
+  });
+
+  test("happens early when a GM presses Reveal now, while the Roll Request is Open", () => {
+    const revealed = reveal(ingridDone);
+    expect(view(revealed, gm, outcomes).status).toBe("open");
+    expect(outcomesSeenBy(revealed, brunosPlayer)).toEqual(["Success, +2 SL", undefined]);
+  });
+
+  test("shows everyone the Outcomes of the Responses made after it", () => {
+    const hilde = { uuid: "Actor.hilde", name: "Hilde", npc: false };
+    const withHilde: RollRequest = { ...sealed, participants: [...sealed.participants, hilde] };
+    const brunoAfter = respond(reveal(respond(withHilde, "Actor.ingrid", "msgIngrid")), "Actor.bruno", "msgBruno");
+    expect(view(brunoAfter, gm, outcomes).status).toBe("open");
+    expect(outcomesSeenBy(brunoAfter, ingridsPlayer)).toEqual(["Success, +2 SL", "Failure, -1 SL", undefined]);
+  });
+
+  test("makes the rolls still to come in the public roll mode, where they were made in the private one", () => {
+    expect(rollMode(rollVisibility(ingridDone))).toBe("gmroll");
+    expect(rollMode(rollVisibility(reveal(ingridDone)))).toBe("publicroll");
+  });
+
+  // The system rerolls in the roll mode of the roll it replaces.
+  test("waits for a reroll made before it: the new Outcome stays sealed", () => {
+    const rerolled = reroll(ingridDone, "Actor.ingrid", "msgIngridDodge", "msgIngrid");
+    expect(view(rerolled, brunosPlayer, outcomes).rows[0]?.rolls[0]).toEqual({ roll: request.rolls[0], rolled: true });
+  });
+
+  test("lasts through a GM's edit of the Roll Request", () => {
+    const edited = edit(reveal(ingridDone), { note: "The bridge creaks." });
+    expect(outcomesSeenBy(edited, brunosPlayer)).toEqual(["Success, +2 SL", undefined]);
+  });
+
+  test("lasts when a Reset reopens the Roll Request: the roll made again is public", () => {
+    const reopened = reset(respond(ingridDone, "Actor.bruno", "msgBruno"), "Actor.bruno");
+    const again = { msgBrunoAgain: { succeeded: true, label: "Success, +1 SL" } };
+    const shown = view(respond(reopened, "Actor.bruno", "msgBrunoAgain"), ingridsPlayer, again);
+    expect(rollVisibility(reopened)).toBe("public");
+    expect(shown.rows[1]?.rolls[0]?.outcome?.label).toBe("Success, +1 SL");
+  });
+
+  test("does not happen to a Cancelled Roll Request, whose Outcomes stay sealed", () => {
+    const cancelled = cancel(ingridDone);
+    expect(reveal(cancelled)).toEqual(cancelled);
+    expect(outcomesSeenBy(cancelled, brunosPlayer)).toEqual([undefined, undefined]);
+  });
+
+  test("has no roll message to make public before it happens", () => {
+    expect(revealedMessages(ingridDone)).toEqual([]);
+  });
+
+  // A dialog opened before the Reveal still rolls in the private roll mode.
+  test("makes public the roll message of a Response recorded after it", () => {
+    expect(revealedMessages(respond(reveal(ingridDone), "Actor.bruno", "msgBruno"))).toEqual(["msgIngrid", "msgBruno"]);
+  });
+
+  describe("of a Roll Request made Sealed after a Private Response", () => {
+    const brunoPrivately = respond({ ...request, visibility: "private" }, "Actor.bruno", "msgBruno");
+    const bothDone = respond(edit(brunoPrivately, { visibility: "sealed" }), "Actor.ingrid", "msgIngrid");
+
+    test("leaves the Private Outcome hidden from other players", () => {
+      expect(outcomesSeenBy(bothDone, ingridsPlayer)).toEqual(["Success, +2 SL", undefined]);
+    });
+
+    test("makes public in chat only the Sealed Responses' roll messages", () => {
+      expect(revealedMessages(bothDone)).toEqual(["msgIngrid"]);
+    });
+  });
+});
+
 describe("an NPC Participant", () => {
   const withNpc: RollRequest = {
     ...request,
@@ -1098,6 +1246,7 @@ describe("an NPC Participant", () => {
 describe("the Outcome Visibility", () => {
   test.each([
     ["public", "publicroll"],
+    ["sealed", "gmroll"],
     ["private", "gmroll"],
     ["gmOnly", "blindroll"],
   ] as const)("%s makes the Responses' rolls in the %s mode", (visibility, mode) => {
@@ -1106,14 +1255,15 @@ describe("the Outcome Visibility", () => {
 
   test.each([
     ["public", "public"],
+    ["sealed", "gm"],
     ["private", "gm"],
     ["gmOnly", "blind"],
   ] as const)("%s posts a Dice Roll's message in the %s mode", (visibility, mode) => {
     expect(messageMode(visibility)).toBe(mode);
   });
 
-  test("public whispers the card to no one, so that everyone sees it", () => {
-    expect(cardWhisper("public", ["gm"], ["player1"])).toEqual([]);
+  test.each(["public", "sealed"] as const)("%s whispers the card to no one, so that everyone sees it", (visibility) => {
+    expect(cardWhisper(visibility, ["gm"], ["player1"])).toEqual([]);
   });
 
   test.each(["private", "gmOnly"] as const)(
@@ -1385,8 +1535,8 @@ const skills: SkillLookup = {
   Perception: { advanced: false, characteristic: "i" },
   "Gossip (Taverns)": null,
 };
-const wizard: ActorSnapshot = { skills: ["Lore (Magic)", "Perception"] };
-const novice: ActorSnapshot = { skills: [] };
+const wizard: ActorSnapshot = { skills: ["Lore (Magic)", "Perception"], weapons: [{ id: "sling", attack: "ranged" }] };
+const novice: ActorSnapshot = { skills: [], weapons: [] };
 
 describe("the can-roll checks", () => {
   test("mark an advanced skill the actor lacks as untrained, rolled on the skill's characteristic", () => {
@@ -1394,7 +1544,7 @@ describe("the can-roll checks", () => {
   });
 
   test("find the actor's skill whatever its case, as the system does", () => {
-    expect(checkRolls([loreMagic], { skills: ["lore (magic)"] }, skills)).toEqual({});
+    expect(checkRolls([loreMagic], { skills: ["lore (magic)"], weapons: [] }, skills)).toEqual({});
   });
 
   test("leave unmarked a basic skill the actor lacks, which anyone rolls on its characteristic", () => {
@@ -1414,11 +1564,14 @@ describe("the can-roll checks", () => {
   test("refuse a skill that the actor lacks and the system cannot find, since the Test would fail", () => {
     const gossip: RequestedRoll = { ...perception, id: "gossip", skill: "Gossip (Taverns)" };
     expect(checkRolls([gossip], novice, skills)).toEqual({ gossip: { cannot: "unknownSkill" } });
-    expect(checkRolls([gossip], { skills: ["Gossip (Taverns)"] }, skills)).toEqual({});
+    expect(checkRolls([gossip], { skills: ["Gossip (Taverns)"], weapons: [] }, skills)).toEqual({});
   });
 });
 
-/** Ingrid holds Lore (Magic) and Perception; Bruno holds neither. Each is checked against the given Requested Rolls. */
+/**
+ * Ingrid holds Lore (Magic), Perception and a ranged weapon; Bruno holds none of them. Each is checked against the given
+ * Requested Rolls.
+ */
 function checked(rolls: RequestedRoll[], completion: CompletionRule = "any", allowUntrained = false): RollRequest {
   return {
     ...request,
@@ -1523,5 +1676,106 @@ describe("an edit of the Requested Rolls", () => {
   test("can turn Allow untrained on, so that the untrained may roll", () => {
     const edited = edit(checked([loreMagic]), { allowUntrained: true });
     expect(view(edited, gm, {}).rows.map((row) => row.status)).toEqual(["pending", "pending"]);
+  });
+});
+
+const meleeAttack: RequestedRoll = { id: "strike", kind: "weapon", attack: "melee", characteristic: "", difficulty: "challenging" };
+const rangedAttack: RequestedRoll = { ...meleeAttack, id: "shoot", attack: "ranged" };
+/** A Weapon Test of one weapon, which the GM names for a single Participant. */
+function named(id: string, name: string): RequestedRoll {
+  return { id: "named", kind: "weapon", item: { id, name }, characteristic: "", difficulty: "challenging" };
+}
+// Equipped: a sword and a dagger for melee, and a bow.
+const fighter: ActorSnapshot = {
+  skills: [],
+  weapons: [
+    { id: "sword", attack: "melee" },
+    { id: "bow", attack: "ranged" },
+    { id: "dagger", attack: "melee" },
+  ],
+};
+
+describe("the weapons an actor holds", () => {
+  test("are a character's equipped ones", () => {
+    expect(holdsWeapon("character", true)).toBe(true);
+    expect(holdsWeapon("character", false)).toBe(false);
+  });
+
+  test("are every weapon of an NPC or a creature, which the system means to equip as it gets one", () => {
+    expect(holdsWeapon("npc", false)).toBe(true);
+    expect(holdsWeapon("creature", false)).toBe(true);
+  });
+
+  test("are a vehicle's equipped ones, as the system leaves a vehicle's weapons as they come", () => {
+    expect(holdsWeapon("vehicle", false)).toBe(false);
+  });
+});
+
+describe("the weapons a Responder may pick", () => {
+  test("for a melee attack are its melee weapons, Unarmed included", () => {
+    expect(itemChoices(meleeAttack, fighter)).toEqual(["sword", "dagger", unarmed]);
+  });
+
+  test("for a ranged attack are its ranged weapons, never Unarmed", () => {
+    expect(itemChoices(rangedAttack, fighter)).toEqual(["bow"]);
+  });
+
+  test("for a weapon the GM named are that weapon only", () => {
+    expect(itemChoices(named("dagger", "Dagger"), fighter)).toEqual(["dagger"]);
+  });
+});
+
+describe("the can-roll checks of a Weapon Test", () => {
+  test("refuse a ranged attack to an actor with no ranged weapon equipped", () => {
+    expect(checkRolls([rangedAttack], novice, skills)).toEqual({ shoot: { cannot: "noRangedWeapon" } });
+    expect(checkRolls([rangedAttack], fighter, skills)).toEqual({});
+  });
+
+  test("leave a melee attack unmarked, even for an actor with no weapon, since every actor has Unarmed", () => {
+    expect(checkRolls([meleeAttack], novice, skills)).toEqual({});
+  });
+
+  test("refuse a weapon the GM named to an actor without it equipped, such as a Participant added later", () => {
+    expect(checkRolls([named("dagger", "Dagger")], novice, skills)).toEqual({ named: { cannot: "missingWeapon" } });
+    expect(checkRolls([named("dagger", "Dagger")], fighter, skills)).toEqual({});
+  });
+
+  test("let any actor roll Unarmed when the GM names it", () => {
+    expect(checkRolls([named(unarmed, "Unarmed")], novice, skills)).toEqual({});
+  });
+});
+
+// Bruno has no ranged weapon equipped; Ingrid has one.
+describe("a Participant with no ranged weapon", () => {
+  test("starts Excused when asked for a ranged attack, with the reason on the roll", () => {
+    const row = view(checked([rangedAttack]), gm, {}).rows[1];
+    expect(row).toMatchObject({ status: "excused", rolls: [{ cannot: "noRangedWeapon", prompt: { enabled: false } }] });
+  });
+
+  test("stays Pending under any when it can make a melee attack instead, with only that Prompt enabled", () => {
+    const row = view(checked([rangedAttack, meleeAttack]), brunosPlayer, {}).rows[1];
+    expect(row?.status).toBe("pending");
+    expect(row?.rolls.map((entry) => entry.prompt)).toEqual([{ enabled: false }, { enabled: true }]);
+  });
+});
+
+const coolTest: Draft = { id: "draft1", request };
+const fright: Draft = { id: "draft2", request: { ...request, note: "After the fright" } };
+
+describe("saving a Draft", () => {
+  test("puts a new one after those saved before", () => {
+    expect(withDraft([coolTest], fright)).toEqual([coolTest, fright]);
+  });
+
+  test("of one opened again updates it in its place, rather than adding a copy", () => {
+    const harder: Draft = { id: "draft1", request: { ...request, note: "In the dark" } };
+    expect(withDraft([coolTest, fright], harder)).toEqual([harder, fright]);
+  });
+});
+
+describe("deleting or sending a Draft", () => {
+  test("takes it out of the Drafts, leaving the others in order", () => {
+    const ambush: Draft = { id: "draft3", request: { ...request, note: "Ambush" } };
+    expect(withoutDraft([coolTest, fright, ambush], "draft2")).toEqual([coolTest, ambush]);
   });
 });

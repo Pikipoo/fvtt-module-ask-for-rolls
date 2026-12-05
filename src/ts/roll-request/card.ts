@@ -76,7 +76,13 @@ export function drawCard(message: ChatMessage.Implementation, element: HTMLEleme
     ?.addEventListener("click", () => updateCard(message.id!, { type: "rollRequestReminded", at: Date.now() }));
   const cancelButton = element.querySelector<HTMLButtonElement>("button.cancel");
   cancelButton?.addEventListener("click", () => void cancel(message.id!, cancelButton));
-  element.querySelector("button.edit")?.addEventListener("click", () => Composer.openWith(request, message.id!));
+  // As Foundry's "Reveal to Everyone" on a chat message, it acts at once.
+  element
+    .querySelector("button.reveal")
+    ?.addEventListener("click", () => updateCard(message.id!, { type: "rollRequestRevealed" }));
+  element
+    .querySelector("button.edit")
+    ?.addEventListener("click", () => Composer.openWith(request, { card: message.id! }));
   element.querySelector("button.duplicate")?.addEventListener("click", () => Composer.openWith(request));
   return true;
 }
@@ -165,6 +171,7 @@ function cardContext(request: RollRequest) {
     canEdit: shown.canEdit,
     canDuplicate: shown.canDuplicate,
     canRemindAll: shown.canRemindAll,
+    canReveal: shown.canReveal,
     ...displayStatus(shown.status),
     // One line for the Tests, then one per Dice Roll: "Initiative (1d10): 9, 7, 4".
     tally: [
@@ -225,8 +232,9 @@ function describeRoll(roll: RequestedRoll): string {
   });
 }
 
-/** What a Requested Roll tests: the skill, or the characteristic. */
-export function rollName({ kind, characteristic, skill }: RequestedRoll): string {
+/** What a Requested Roll tests: the weapon the GM named or the kind of attack, the skill, or the characteristic. */
+export function rollName({ kind, characteristic, skill, attack, item }: RequestedRoll): string {
+  if (kind === "weapon") return item?.name ?? game.i18n.localize(`ask-for-rolls.attack.${attack}`);
   return kind === "skill" && skill ? skill : (game.wfrp4e.config.characteristics[characteristic] ?? characteristic);
 }
 
