@@ -28,6 +28,12 @@ Your settings are locked and dimmed in the Test dialog: the roller can't change 
 
 The Roll Request shows Complete when every Participant is Done or Excused.
 
+Once a roll is in, the Participant can't roll that Requested Roll again unless a GM resets it. The system's own changes to a roll still count:
+
+- A reroll from the roll card's right-click menu replaces the roll on the card, and the row marks it **Rerolled**. That is a Fortune point (4e Test Rules only), a Dark Deal, or a GM's **Reroll**.
+- A Fortune point's +1 SL and a GM's **Edit Test** change the roll card in place, and the card's Outcome and count follow.
+- A reroll keeps the roll mode of the roll it replaces, so its Outcome stays exactly as visible as before.
+
 The Outcome Visibility decides who sees the card, and the roll mode of each roll:
 
 | Outcome Visibility | Who sees the card | Roll mode | Outcomes a player sees on the card |
@@ -44,6 +50,7 @@ The Outcome Visibility decides who sees the card, and the roll mode of each roll
 As GM, you also see buttons that players never see:
 
 - **Excuse**, on each Pending row, stops waiting for that Participant. Its row shows Excused and its buttons are disabled.
+- **Reset**, beside each roll made, takes that roll off the Roll Request. Its **Roll** button works again, its owners are notified as for a new Roll Request, and the next roll is recorded. The old roll card stays in chat. A Reset reopens a Complete Roll Request. It isn't offered on Excused rows or Cancelled cards.
 - **Edit**, under the summary while the Roll Request is Open, opens it in the composer. Add or remove Participants, or change the note or the Outcome Visibility, then press **Save changes**. An added Participant gets a row, and its owners see the card and are notified. A removed one leaves the card, Outcomes included. A new Outcome Visibility applies only to rolls not made yet: Outcomes already in stay shown or hidden as before. The Requested Rolls, the Completion Rule and the two options can change only until the first roll is in. After that, cancel the Roll Request and duplicate it. A Test dialog that is already open keeps the settings and roll mode it opened with.
 - **Duplicate** opens a new composer filled from the card, Participants, Requested Rolls and options included, ready to send as a new Roll Request. It works on Complete and Cancelled cards too.
 - **Cancel Roll Request**, at the bottom of the card, ends the Roll Request after you confirm. The card shows Cancelled, keeps the Outcomes already in, and disables every button. A roll made after that, such as from a Test dialog that was already open, still posts its roll card but is not recorded on the Roll Request.
