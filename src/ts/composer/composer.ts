@@ -1,6 +1,6 @@
 import { moduleId } from "../constants";
 import { postCard } from "../roll-request/card";
-import type { CompletionRule, RequestedRoll } from "../roll-request/rules";
+import { skillList, type CompletionRule, type RequestedRoll } from "../roll-request/rules";
 import ApplicationV2 = foundry.applications.api.ApplicationV2;
 import FormDataExtended = foundry.applications.ux.FormDataExtended;
 
@@ -14,19 +14,21 @@ type ActorDocument = Actor.Implementation;
 
 interface ComposerContext {
   participants: ReturnType<typeof participantRow>[];
-  rolls: (RequestedRoll & { number: number; removeLabel: string })[];
+  rolls: (RequestedRoll & { number: number; removeLabel: string; isSkill: boolean })[];
   several: boolean;
   completion: CompletionRule;
   completionChoices: Record<CompletionRule, string>;
   note: string;
+  kinds: Record<NonNullable<RequestedRoll["kind"]>, string>;
   characteristics: Record<string, string>;
+  skills: Record<string, string>;
   difficulties: Record<string, string>;
   buttons: object[];
 }
 
 /** The composer's form, once its `rolls.<id>.<field>` names are expanded. */
 interface ComposerForm {
-  rolls?: Record<string, Pick<RequestedRoll, "characteristic" | "difficulty">>;
+  rolls?: Record<string, Pick<RequestedRoll, "kind" | "characteristic" | "skill" | "difficulty">>;
   completion?: CompletionRule;
   note?: string;
 }
@@ -69,12 +71,15 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
         ...roll,
         number: index + 1,
         removeLabel: game.i18n.format("ask-for-rolls.composer.removeRoll", { number: index + 1 }),
+        isSkill: roll.kind === "skill",
       })),
       several: this.#rolls.length > 1,
       completion: this.#completion,
       completionChoices: { any: "ask-for-rolls.composer.any", all: "ask-for-rolls.composer.all" },
       note: this.#note,
+      kinds: { characteristic: "ask-for-rolls.composer.characteristicTest", skill: "ask-for-rolls.composer.skillTest" },
       characteristics,
+      skills: Object.fromEntries((await this.#skills()).map((name) => [name, name])),
       difficulties: difficultyLabels,
       buttons: [
         {
@@ -86,6 +91,27 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
         },
       ],
     };
+  }
+
+  /** The kind decides a Requested Roll's next field, so changing it redraws the request. */
+  override _onChangeForm(formConfig: ApplicationV2.FormConfiguration, event: Event): void {
+    super._onChangeForm(formConfig, event);
+    if (!(event.target instanceof HTMLSelectElement) || !event.target.name.endsWith(".kind")) return;
+    this.#readForm();
+    void this.render({ parts: ["request"] });
+  }
+
+  async #skills(): Promise<string[]> {
+    // `warhammer-lib` 3.5.2 warhammer-lib.js:498-524: the world's skill items and the compendiums' skill entries.
+    const found = await warhammer.utility.findAllItems("skill", "", true);
+    return skillList({
+      // fvtt-types knows none of the system's item types.
+      participants: this.#participants.flatMap((actor) =>
+        actor.items.filter((item) => (item.type as string) === "skill").map((skill) => skill.name),
+      ),
+      compendiums: found.map((skill) => skill.name),
+      chosen: this.#rolls.flatMap((roll) => (roll.skill ? [roll.skill] : [])),
+    });
   }
 
   override _attachFrameListeners(): void {
@@ -111,7 +137,13 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
 
   async #addParticipants(actors: ActorDocument[]): Promise<void> {
     this.#participants = uniqueByUuid([...this.#participants, ...actors]);
-    await this.render({ parts: ["participants", "footer"] });
+    await this.#renderParticipants();
+  }
+
+  /** The skill list holds the Participants' skills, so the request is redrawn with them. */
+  async #renderParticipants(): Promise<void> {
+    this.#readForm();
+    await this.render({ parts: ["participants", "request", "footer"] });
   }
 
   static async #addSelected(this: Composer): Promise<void> {
@@ -146,7 +178,7 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
   static async #remove(this: Composer, _event: PointerEvent, target: HTMLElement): Promise<void> {
     const index = this.#participants.findIndex((p) => p.uuid === target.dataset.uuid);
     this.#participants = this.#participants.filter((p) => p.uuid !== target.dataset.uuid);
-    await this.render({ parts: ["participants", "footer"] });
+    await this.#renderParticipants();
     // The focused button is gone: keep keyboard users in the list rather than dropping focus to the page.
     const removeButtons = this.element.querySelectorAll<HTMLElement>("[data-action=remove]");
     const next = removeButtons[Math.min(index, removeButtons.length - 1)];
@@ -158,7 +190,7 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
     const roll = newRoll();
     this.#rolls = [...this.#rolls, roll];
     await this.render({ parts: ["request"] });
-    this.element.querySelector<HTMLElement>(`[name="rolls.${roll.id}.characteristic"]`)?.focus();
+    this.element.querySelector<HTMLElement>(`[name="rolls.${roll.id}.kind"]`)?.focus();
   }
 
   static async #removeRoll(this: Composer, _event: PointerEvent, target: HTMLElement): Promise<void> {
@@ -199,9 +231,9 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 }
 
-/** An empty characteristic shows the list's first option, and the form then supplies it. */
+/** An empty characteristic or skill shows the list's first option, and the form then supplies it. */
 function newRoll(): RequestedRoll {
-  return { id: foundry.utils.randomID(), characteristic: "", difficulty: "challenging" };
+  return { id: foundry.utils.randomID(), kind: "characteristic", characteristic: "", difficulty: "challenging" };
 }
 
 export function openComposer(): void {

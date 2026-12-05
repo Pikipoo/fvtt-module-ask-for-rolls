@@ -9,7 +9,12 @@ export interface Participant {
 
 export interface RequestedRoll {
   id: string;
+  /** What the Responder rolls. Absent means a Characteristic Test. */
+  kind?: "characteristic" | "skill";
+  /** The characteristic's key, such as "ws". */
   characteristic: string;
+  /** For a Skill Test: the skill's name, such as "Lore (Reikland)". */
+  skill?: string;
   difficulty: string;
 }
 
@@ -70,6 +75,23 @@ export interface RollRequestView {
   rows: RowView[];
   tally: { succeeded: number; responded: number };
   status: "open" | "complete";
+}
+
+/** Where the skills a GM may ask for come from, by name. */
+export interface SkillSources {
+  /** Every skill on the Participants, specialisations included. */
+  participants: readonly string[];
+  /** Every skill in the compendiums and the world's items. */
+  compendiums: readonly string[];
+  /** The skills the GM has already chosen, which stay on offer. */
+  chosen?: readonly string[];
+}
+
+/** The skills the composer offers. The system fails a Test of a skill it cannot find, so it offers nothing else. */
+export function skillList({ participants, compendiums, chosen = [] }: SkillSources): string[] {
+  // A blank specialisation such as "Lore ()" is a template that actors specialise when they learn it.
+  const named = [...participants, ...compendiums, ...chosen].filter((name) => !/\(\s*\)$/.test(name));
+  return [...new Set(named)].sort((a, b) => a.localeCompare(b));
 }
 
 export function apply(state: RollRequest, event: RollRequestEvent): RollRequest {

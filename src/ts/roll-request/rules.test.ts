@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { apply, view, type CompletionRule, type Outcomes, type RollRequest, type Viewer } from "./rules";
+import { apply, skillList, view, type CompletionRule, type Outcomes, type RollRequest, type Viewer } from "./rules";
 
 const request: RollRequest = {
   participants: [
@@ -205,5 +205,27 @@ describe("the Completion Rule all", () => {
 
   test("counts each Requested Roll a Participant made in the tally", () => {
     expect(view(ingridMadeBoth, gm, outcomes).tally).toEqual({ succeeded: 1, responded: 2 });
+  });
+});
+
+describe("the skill list", () => {
+  test("offers the Participants' skills, specialisations included, and the compendium skills", () => {
+    const skills = skillList({ participants: ["Lore (Reikland)", "Melee (Basic)"], compendiums: ["Athletics", "Cool"] });
+    expect(skills).toEqual(["Athletics", "Cool", "Lore (Reikland)", "Melee (Basic)"]);
+  });
+
+  test("names once a skill that several Participants or compendiums hold", () => {
+    const skills = skillList({ participants: ["Cool", "Athletics", "Cool"], compendiums: ["Athletics", "Cool"] });
+    expect(skills).toEqual(["Athletics", "Cool"]);
+  });
+
+  test("leaves out a compendium's blank specialisation, such as Lore (), which names no skill to roll", () => {
+    const skills = skillList({ participants: [], compendiums: ["Lore ()", "Lore (History)", "Stealth ()"] });
+    expect(skills).toEqual(["Lore (History)"]);
+  });
+
+  test("keeps the skills already chosen, so that removing a Participant never changes a Requested Roll", () => {
+    const skills = skillList({ participants: ["Cool"], compendiums: [], chosen: ["Lore (Reikland)"] });
+    expect(skills).toEqual(["Cool", "Lore (Reikland)"]);
   });
 });

@@ -6,9 +6,14 @@ interface Test {
   roll(): Promise<unknown>;
 }
 
-// `wfrp4e` 10.2.1 wfrp4e.js:21877: picks the dialog and Test class for the world's Test Rules.
+// `wfrp4e` 10.2.1 wfrp4e.js:21877-21906: each picks the dialog and Test class for the world's Test Rules.
 interface TestActor {
   setupCharacteristic(characteristic: string, context: object): Promise<Test | undefined>;
+  /**
+   * Finds the skill on the actor by name. One the actor lacks rolls its characteristic, read from the
+   * compendiums by the 4e and 5e dialogs (wfrp4e.js:21887-21906, 20675-20689, 19350-19364).
+   */
+  setupSkill(skill: string, context: object): Promise<Test | undefined>;
 }
 
 /**
@@ -21,9 +26,10 @@ export async function launch(mark: Mark, roll: RequestedRoll): Promise<void> {
     ui.notifications.warn("ask-for-rolls.card.actorMissing", { localize: true });
     return;
   }
-  const test = await actor.setupCharacteristic(roll.characteristic, {
-    fields: { difficulty: roll.difficulty },
-    flags: { [moduleId]: mark },
-  });
+  const context = { fields: { difficulty: roll.difficulty }, flags: { [moduleId]: mark } };
+  const test =
+    roll.kind === "skill" && roll.skill
+      ? await actor.setupSkill(roll.skill, context)
+      : await actor.setupCharacteristic(roll.characteristic, context);
   await test?.roll();
 }
