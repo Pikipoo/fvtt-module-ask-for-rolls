@@ -38,6 +38,7 @@ type RequestOptions = Pick<RollRequest, "playersMayChange" | "skipDialog" | "all
 
 const visibilities = {
   public: "ask-for-rolls.visibility.public",
+  sealed: "ask-for-rolls.visibility.sealed",
   private: "ask-for-rolls.visibility.private",
   gmOnly: "ask-for-rolls.visibility.gmOnly",
 } satisfies Record<OutcomeVisibility, string>;

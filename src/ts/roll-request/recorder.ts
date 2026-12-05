@@ -1,7 +1,15 @@
 import { playerOwners } from "../composer/composer";
 import { moduleId } from "../constants";
-import { readMark, readRerolled } from "./roll-message";
-import { apply, lostReason, refusal, type ResponseEvent, type RollRequest, type RollRequestEvent } from "./rules";
+import { readMark, readRerolled, revealUpdate } from "./roll-message";
+import {
+  apply,
+  lostReason,
+  refusal,
+  revealedMessages,
+  type ResponseEvent,
+  type RollRequest,
+  type RollRequestEvent,
+} from "./rules";
 
 let writes = Promise.resolve();
 
@@ -83,6 +91,16 @@ async function write(cardId: string, event: RollRequestEvent, whisper?: string[]
   if (next === request) return;
   await card.update({ flags: { [moduleId]: { request: next } }, ...(whisper && { whisper }) });
   if ("response" in event) tellRefused(request, event);
+  await reveal(next);
+}
+
+/** Shows everyone the roll messages whose Outcomes the card has revealed, in one update, so they show at once. */
+async function reveal(request: RollRequest): Promise<void> {
+  const updates = revealedMessages(request).flatMap((id) => {
+    const message = game.messages.get(id);
+    return (message && revealUpdate(message)) ?? [];
+  });
+  if (updates.length) await ChatMessage.implementation.updateDocuments(updates);
 }
 
 /** Tells the Responder of a roll the card did not record that it was not, and why. */

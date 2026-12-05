@@ -85,6 +85,7 @@
   "ask-for-rolls.manager.showInChat": "Show in chat",
 
   "ask-for-rolls.visibility.public": "Public",
+  "ask-for-rolls.visibility.sealed": "Sealed",
   "ask-for-rolls.visibility.private": "Private",
   "ask-for-rolls.visibility.gmOnly": "GM-only",
 
@@ -112,6 +113,7 @@
   "ask-for-rolls.card.editLabel": "Edit Roll Request",
   "ask-for-rolls.card.duplicate": "Duplicate",
   "ask-for-rolls.card.duplicateLabel": "Duplicate Roll Request",
+  "ask-for-rolls.card.reveal": "Reveal now",
   "ask-for-rolls.card.cancel": "Cancel Roll Request",
   "ask-for-rolls.card.cancelQuestion": "Cancel this Roll Request? The Responses already made stay on the card, and no more rolls are recorded.",
   "ask-for-rolls.card.outcome": "{description}, {sl} SL",
