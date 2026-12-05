@@ -2,20 +2,24 @@ import { describe, expect, test } from "vitest";
 import {
   apply,
   cardWhisper,
+  checkRolls,
   dialogFields,
   editable,
   lockedFields,
   lostReason,
+  messageMode,
   notices,
   refusal,
   rollMode,
   skillList,
   view,
+  type ActorSnapshot,
   type CompletionRule,
   type Outcomes,
   type RequestedRoll,
   type RollRequest,
   type RollRequestEdit,
+  type SkillLookup,
   type Viewer,
 } from "./rules";
 
@@ -90,7 +94,7 @@ function edit(state: RollRequest, changes: Partial<RollRequestEdit>): RollReques
   const { note, visibility, rolls, completion } = state;
   return apply(state, {
     type: "rollRequestEdited",
-    edit: { added: [], removed: [], note, visibility, rolls, completion, ...changes },
+    edit: { added: [], removed: [], checks: {}, note, visibility, rolls, completion, ...changes },
   });
 }
 
@@ -576,11 +580,17 @@ describe("editing an Open Roll Request", () => {
 
   test("changes the Requested Rolls, the Completion Rule and the options until the first Response", () => {
     const { rolls } = twoRolls("all");
-    const edited = edit(request, { rolls, completion: "all", playersMayChange: true, skipDialog: true });
+    const edited = edit(request, {
+      rolls,
+      completion: "all",
+      playersMayChange: true,
+      skipDialog: true,
+      allowUntrained: true,
+    });
     const row = view(edited, gm, {}).rows[0];
     expect(row?.rolls.map((entry) => entry.roll)).toEqual(rolls);
     expect(row?.progress).toEqual({ answered: 0, total: 2 });
-    expect(edited).toMatchObject({ playersMayChange: true, skipDialog: true });
+    expect(edited).toMatchObject({ playersMayChange: true, skipDialog: true, allowUntrained: true });
   });
 
   test("keeps the Requested Rolls, the Completion Rule and the options once a Response exists, and applies the rest", () => {
@@ -723,6 +733,96 @@ describe("the tally", () => {
   test("does not count as a success a Response whose roll message is gone", () => {
     const answered = respond(request, "Actor.ingrid", "msgDeleted");
     expect(view(answered, gm, outcomes).tally).toEqual({ succeeded: 0, responded: 1 });
+  });
+});
+
+describe("a Dice Roll", () => {
+  const initiative: RequestedRoll = {
+    id: "initiative",
+    kind: "dice",
+    formula: "1d10",
+    label: "Initiative",
+    characteristic: "",
+    difficulty: "",
+  };
+  const climb: RequestedRoll = { id: "climb", characteristic: "s", difficulty: "challenging" };
+  const initiativeOnly: RollRequest = { ...request, rolls: [initiative] };
+  const rolled: Outcomes = {
+    ...outcomes,
+    msgIngridInitiative: { total: 4, label: "4" },
+    msgBrunoInitiative: { total: 9, label: "9" },
+  };
+
+  /** Initiative beside a Strength Test, under the given Completion Rule. */
+  function withClimb(completion: CompletionRule): RollRequest {
+    return { ...request, rolls: [climb, initiative], completion };
+  }
+
+  test("counts in the tally neither as a success nor as a failure", () => {
+    const climbed = respond(withClimb("all"), "Actor.ingrid", "msgIngrid", "climb");
+    const answered = respond(climbed, "Actor.ingrid", "msgIngridInitiative", "initiative");
+    expect(view(answered, gm, rolled).tally).toEqual({ succeeded: 1, responded: 1 });
+  });
+
+  test("lists its totals in the Summary, highest first", () => {
+    const ingridRolled = respond(initiativeOnly, "Actor.ingrid", "msgIngridInitiative", "initiative");
+    const answered = respond(ingridRolled, "Actor.bruno", "msgBrunoInitiative", "initiative");
+    expect(view(answered, gm, rolled).totals).toEqual([
+      { roll: initiative, outcomes: [rolled.msgBrunoInitiative, rolled.msgIngridInitiative] },
+    ]);
+  });
+
+  test("lists no totals until it is rolled, nor for a Test", () => {
+    const climbed = respond(withClimb("all"), "Actor.ingrid", "msgIngrid", "climb");
+    expect(view(climbed, gm, rolled).totals).toEqual([]);
+  });
+
+  test("lists only the totals a player may see", () => {
+    const privately: RollRequest = { ...initiativeOnly, visibility: "private" };
+    const ingridRolled = respond(privately, "Actor.ingrid", "msgIngridInitiative", "initiative");
+    const answered = respond(ingridRolled, "Actor.bruno", "msgBrunoInitiative", "initiative");
+    expect(view(answered, ingridsPlayer, rolled).totals).toEqual([
+      { roll: initiative, outcomes: [rolled.msgIngridInitiative] },
+    ]);
+  });
+
+  test("shows its total as the Outcome on its Participant's row", () => {
+    const answered = respond(withClimb("any"), "Actor.ingrid", "msgIngridInitiative", "initiative");
+    expect(view(answered, ingridsPlayer, rolled).rows[0]?.rolls.map((entry) => entry.outcome)).toEqual([
+      undefined,
+      { total: 4, label: "4" },
+    ]);
+  });
+
+  test.each(["climb", "initiative"])("beside a Test under any, makes a Participant Done once it rolls %s", (roll) => {
+    const answered = respond(withClimb("any"), "Actor.ingrid", "msgFirst", roll);
+    expect(view(answered, gm, rolled).rows.map((row) => row.status)).toEqual(["done", "pending"]);
+  });
+
+  test.each([
+    ["climb", "initiative"],
+    ["initiative", "climb"],
+  ])("beside a Test under all, makes a Participant Done only after both, %s then %s", (first, second) => {
+    const once = respond(withClimb("all"), "Actor.ingrid", "msgFirst", first);
+    expect(view(once, gm, rolled).rows[0]).toMatchObject({ status: "pending", progress: { answered: 1, total: 2 } });
+    const answered = respond(once, "Actor.ingrid", "msgSecond", second);
+    expect(view(answered, gm, rolled).rows[0]?.status).toBe("done");
+  });
+});
+
+describe("the progress", () => {
+  test("counts the Participants Done out of all of them", () => {
+    const answered = respond(request, "Actor.ingrid", "msgIngrid");
+    expect(view(answered, gm, outcomes).progress).toEqual({ done: 1, total: 2 });
+  });
+
+  test("does not count an Excused Participant as Done", () => {
+    expect(view(excuse(request, "Actor.bruno"), gm, {}).progress).toEqual({ done: 0, total: 2 });
+  });
+
+  test("leaves out the NPCs a player does not see", () => {
+    const withNpc = edit(request, { added: [goblin] });
+    expect(view(withNpc, ingridsPlayer, {}).progress).toEqual({ done: 0, total: 2 });
   });
 });
 
@@ -998,6 +1098,14 @@ describe("the Outcome Visibility", () => {
     expect(rollMode(visibility)).toBe(mode);
   });
 
+  test.each([
+    ["public", "public"],
+    ["private", "gm"],
+    ["gmOnly", "blind"],
+  ] as const)("%s posts a Dice Roll's message in the %s mode", (visibility, mode) => {
+    expect(messageMode(visibility)).toBe(mode);
+  });
+
   test("public whispers the card to no one, so that everyone sees it", () => {
     expect(cardWhisper("public", ["gm"], ["player1"])).toEqual([]);
   });
@@ -1113,5 +1221,162 @@ describe("the skill list", () => {
   test("keeps the skills already chosen, so that removing a Participant never changes a Requested Roll", () => {
     const skills = skillList({ participants: ["Cool"], compendiums: [], chosen: ["Lore (Reikland)"] });
     expect(skills).toEqual(["Cool", "Lore (Reikland)"]);
+  });
+});
+
+// Lore (Magic) is advanced and rolls Int; Perception is basic. No compendium holds Gossip.
+const loreMagic: RequestedRoll = {
+  id: "lore",
+  kind: "skill",
+  skill: "Lore (Magic)",
+  characteristic: "",
+  difficulty: "challenging",
+};
+const perception: RequestedRoll = { id: "look", kind: "skill", skill: "Perception", characteristic: "", difficulty: "easy" };
+const skills: SkillLookup = {
+  "Lore (Magic)": { advanced: true, characteristic: "int" },
+  Perception: { advanced: false, characteristic: "i" },
+  "Gossip (Taverns)": null,
+};
+const wizard: ActorSnapshot = { skills: ["Lore (Magic)", "Perception"] };
+const novice: ActorSnapshot = { skills: [] };
+
+describe("the can-roll checks", () => {
+  test("mark an advanced skill the actor lacks as untrained, rolled on the skill's characteristic", () => {
+    expect(checkRolls([loreMagic], novice, skills)).toEqual({ lore: { untrained: "int" } });
+  });
+
+  test("find the actor's skill whatever its case, as the system does", () => {
+    expect(checkRolls([loreMagic], { skills: ["lore (magic)"] }, skills)).toEqual({});
+  });
+
+  test("leave unmarked a basic skill the actor lacks, which anyone rolls on its characteristic", () => {
+    expect(checkRolls([perception], novice, skills)).toEqual({});
+  });
+
+  test("leave unmarked a Characteristic Test, even one that kept a skill from the composer's form", () => {
+    const fellowship: RequestedRoll = { ...loreMagic, kind: "characteristic", characteristic: "fel" };
+    expect(checkRolls([fellowship], novice, skills)).toEqual({});
+  });
+
+  test("leave unmarked a Dice Roll, which any actor can make, even one that kept a skill from the composer's form", () => {
+    const initiative: RequestedRoll = { ...loreMagic, kind: "dice", formula: "1d10" };
+    expect(checkRolls([initiative], novice, skills)).toEqual({});
+  });
+
+  test("refuse a skill that the actor lacks and the system cannot find, since the Test would fail", () => {
+    const gossip: RequestedRoll = { ...perception, id: "gossip", skill: "Gossip (Taverns)" };
+    expect(checkRolls([gossip], novice, skills)).toEqual({ gossip: { cannot: "unknownSkill" } });
+    expect(checkRolls([gossip], { skills: ["Gossip (Taverns)"] }, skills)).toEqual({});
+  });
+});
+
+/** Ingrid holds Lore (Magic) and Perception; Bruno holds neither. Each is checked against the given Requested Rolls. */
+function checked(rolls: RequestedRoll[], completion: CompletionRule = "any", allowUntrained = false): RollRequest {
+  return {
+    ...request,
+    participants: [
+      { uuid: "Actor.ingrid", name: "Ingrid", npc: false, checks: checkRolls(rolls, wizard, skills) },
+      { uuid: "Actor.bruno", name: "Bruno", npc: false, checks: checkRolls(rolls, novice, skills) },
+    ],
+    rolls,
+    completion,
+    allowUntrained,
+  };
+}
+
+const brunosPlayer: Viewer = { isGM: false, owned: ["Actor.bruno"] };
+
+describe("an untrained advanced skill", () => {
+  test("can't be rolled while Allow untrained is off: its Prompt is disabled, with the reason", () => {
+    const entry = view(checked([loreMagic, perception]), brunosPlayer, {}).rows[1]?.rolls[0];
+    expect(entry).toMatchObject({ cannot: "untrained", prompt: { enabled: false } });
+  });
+
+  test("is marked untrained, with the characteristic rolled instead, and can be rolled under Allow untrained", () => {
+    const entry = view(checked([loreMagic], "any", true), brunosPlayer, {}).rows[1]?.rolls[0];
+    expect(entry).toMatchObject({ untrained: "int", prompt: { enabled: true } });
+    expect(entry?.cannot).toBeUndefined();
+  });
+
+  test("is no issue for a Participant that holds the skill", () => {
+    const entry = view(checked([loreMagic]), ingridsPlayer, {}).rows[0]?.rolls[0];
+    expect(entry).toEqual({ roll: loreMagic, prompt: { enabled: true } });
+  });
+});
+
+// Bruno can't roll Lore (Magic) while Allow untrained is off, and can roll Perception.
+describe("a Participant that can't roll, under the Completion Rule any", () => {
+  test("starts Excused when it can make none of the Requested Rolls", () => {
+    const shown = view(checked([loreMagic]), gm, {});
+    expect(shown.rows.map((row) => row.status)).toEqual(["pending", "excused"]);
+  });
+
+  test("stays Pending when it can make one of them, with only that one's Prompt enabled", () => {
+    const row = view(checked([loreMagic, perception]), brunosPlayer, {}).rows[1];
+    expect(row?.status).toBe("pending");
+    expect(row?.rolls.map((entry) => entry.prompt)).toEqual([{ enabled: false }, { enabled: true }]);
+  });
+});
+
+describe("a Participant that can't roll, under the Completion Rule all", () => {
+  test("starts Excused when it can't make one of the Requested Rolls", () => {
+    const shown = view(checked([loreMagic, perception], "all"), gm, {});
+    expect(shown.rows.map((row) => row.status)).toEqual(["pending", "excused"]);
+  });
+
+  test("shows the reason on the Requested Roll it can't make", () => {
+    const entries = view(checked([loreMagic, perception], "all"), gm, {}).rows[1]?.rolls;
+    expect(entries?.map((entry) => entry.cannot)).toEqual(["untrained", undefined]);
+  });
+
+  test("stays Pending when Allow untrained lets it make every one", () => {
+    const shown = view(checked([loreMagic, perception], "all", true), gm, {});
+    expect(shown.rows.map((row) => row.status)).toEqual(["pending", "pending"]);
+  });
+});
+
+describe("a Participant that starts Excused", () => {
+  const brunoCannot = checked([loreMagic]);
+
+  test("lets the Roll Request become Complete once the others are Done", () => {
+    const ingridDone = respond(brunoCannot, "Actor.ingrid", "msgIngrid", "lore");
+    expect(view(ingridDone, gm, outcomes).status).toBe("complete");
+  });
+
+  test("offers the GM no Excuse", () => {
+    expect(view(brunoCannot, gm, {}).rows[1]?.canExcuse).toBe(false);
+  });
+
+  test("is not announced to its owner", () => {
+    expect(notices(brunoCannot, brunosPlayer).prompts).toEqual([]);
+  });
+
+  test("has no later roll recorded for it", () => {
+    expect(respond(brunoCannot, "Actor.bruno", "msgBruno", "lore").responses).toEqual([]);
+  });
+});
+
+describe("an edit of the Requested Rolls", () => {
+  const brunoCan = checked([perception]);
+  const recheck = (rolls: RequestedRoll[]) => ({
+    "Actor.ingrid": checkRolls(rolls, wizard, skills),
+    "Actor.bruno": checkRolls(rolls, novice, skills),
+  });
+
+  test("checks the Participants already on the card again", () => {
+    const edited = edit(brunoCan, { rolls: [loreMagic], checks: recheck([loreMagic]) });
+    expect(view(edited, gm, {}).rows.map((row) => row.status)).toEqual(["pending", "excused"]);
+  });
+
+  test("keeps their checks once a Response exists, as it keeps the Requested Rolls", () => {
+    const answered = respond(brunoCan, "Actor.ingrid", "msgIngrid", "look");
+    const edited = edit(answered, { rolls: [loreMagic], checks: recheck([loreMagic]) });
+    expect(edited.participants).toEqual(answered.participants);
+  });
+
+  test("can turn Allow untrained on, so that the untrained may roll", () => {
+    const edited = edit(checked([loreMagic]), { allowUntrained: true });
+    expect(view(edited, gm, {}).rows.map((row) => row.status)).toEqual(["pending", "pending"]);
   });
 });

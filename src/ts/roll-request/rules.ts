@@ -11,6 +11,8 @@ export interface Participant {
   excused?: boolean;
   /** Why it was Excused, when no GM chose to: its actor is deleted, or no player owns it any more. */
   lost?: LostReason;
+  /** The Requested Rolls its actor could not make as asked when the GM sent them (`checkRolls`). */
+  checks?: RollChecks;
 }
 
 export type LostReason = "actorDeleted" | "ownerLost";
@@ -18,11 +20,15 @@ export type LostReason = "actorDeleted" | "ownerLost";
 export interface RequestedRoll {
   id: string;
   /** What the Responder rolls. Absent means a Characteristic Test. */
-  kind?: "characteristic" | "skill";
+  kind?: "characteristic" | "skill" | "dice";
   /** The characteristic's key, such as "ws". */
   characteristic: string;
   /** For a Skill Test: the skill's name, such as "Lore (Reikland)". */
   skill?: string;
+  /** For a Dice Roll: the formula Foundry rolls, such as "1d10". */
+  formula?: string;
+  /** For a Dice Roll: what the GM calls it, such as "Initiative". */
+  label?: string;
   difficulty: string;
   /** The GM's other settings, named as the system's dialog names its fields. Absent means 0. */
   modifier?: number;
@@ -54,6 +60,15 @@ const rollModes = {
   gmOnly: "blindroll",
 } as const satisfies Record<OutcomeVisibility, RollMode>;
 
+/** The message modes of Foundry 14 that those roll modes stand for, in which a Dice Roll posts its message. */
+export type MessageMode = "public" | "gm" | "blind";
+
+const messageModes = {
+  public: "public",
+  private: "gm",
+  gmOnly: "blind",
+} as const satisfies Record<OutcomeVisibility, MessageMode>;
+
 /** Links a Participant's answer to one Requested Roll to its roll message. */
 export interface Response {
   participant: string;
@@ -84,6 +99,8 @@ export interface RollRequest {
   playersMayChange?: boolean;
   /** "Skip dialog": the roll is made at once with the GM's settings. */
   skipDialog?: boolean;
+  /** "Allow untrained": a Participant may roll an advanced skill it lacks, on the skill's characteristic. */
+  allowUntrained?: boolean;
 }
 
 /** A GM's edit of an Open Roll Request: the Participants to add and remove, and the rest as the composer has it. */
@@ -91,6 +108,8 @@ export type RollRequestEdit = Omit<RollRequest, "participants" | "responses" | "
   added: Participant[];
   /** Uuids of the Participants to remove. */
   removed: string[];
+  /** The Participants' checks against the edited Requested Rolls, by uuid. */
+  checks: Readonly<Record<string, RollChecks>>;
 };
 
 export type RollRequestEvent =
@@ -114,16 +133,19 @@ export interface Viewer {
   owned: readonly string[];
 }
 
-export interface Outcome {
-  succeeded: boolean;
+/** What a Response came to: success or failure for a Test, a total for a Dice Roll. */
+export type Outcome = { succeeded: boolean; label: string } | DiceOutcome;
+
+export interface DiceOutcome {
+  total: number;
   label: string;
 }
 
 /** Outcomes read from the roll messages, by message id. */
 export type Outcomes = Readonly<Record<string, Outcome>>;
 
-/** One Requested Roll on a Participant's row. */
-export interface RollView {
+/** One Requested Roll on a Participant's row, with how the Participant stands against it if it can't make it as asked. */
+export interface RollView extends RollCheck {
   roll: RequestedRoll;
   outcome?: Outcome;
   /** Present when a system reroll made the Outcome, for viewers who may see the Outcome. */
@@ -151,7 +173,12 @@ export interface RowView {
 
 export interface RollRequestView {
   rows: RowView[];
+  /** How the Tests went. */
   tally: { succeeded: number; responded: number };
+  /** The totals of each Dice Roll the viewer sees one of, highest first. */
+  totals: { roll: RequestedRoll; outcomes: DiceOutcome[] }[];
+  /** How many of the rows are Done, out of all of them. */
+  progress: { done: number; total: number };
   status: "open" | "complete" | "cancelled";
   canCancel: boolean;
   canEdit: boolean;
@@ -179,6 +206,11 @@ export function lockedFields(request: RollRequest, rules: TestRules): string[] {
 /** The roll mode a Responder's roll is made in, so that its roll message hides the Outcome where it must. */
 export function rollMode(visibility: OutcomeVisibility): RollMode {
   return rollModes[visibility];
+}
+
+/** The mode a Dice Roll's message is posted in: a Dice Roll has no dialog, so it has no roll mode. */
+export function messageMode(visibility: OutcomeVisibility): MessageMode {
+  return messageModes[visibility];
 }
 
 /**
@@ -210,6 +242,59 @@ export function skillList({ participants, compendiums, chosen = [] }: SkillSourc
   return [...new Set(named)].sort((a, b) => a.localeCompare(b));
 }
 
+/** What an actor holds, as far as the can-roll checks need it. */
+export interface ActorSnapshot {
+  /** The names of its skills. */
+  skills: readonly string[];
+}
+
+/**
+ * The skills the Requested Rolls ask for, by name, as the system finds them for an actor that lacks one: whether the
+ * skill is advanced, and the characteristic it rolls. Null when the system finds no such skill.
+ */
+export type SkillLookup = Readonly<Record<string, { advanced: boolean; characteristic: string } | null>>;
+
+/** Why an actor cannot make a Requested Roll. Each kind of Test adds its own reasons. */
+export type CannotRoll = "untrained" | "unknownSkill";
+
+/** How an actor stands against a Requested Roll it cannot make as asked. */
+export interface RollCheck {
+  /** It lacks this advanced skill, so it rolls this characteristic instead. */
+  untrained?: string;
+  cannot?: CannotRoll;
+}
+
+/** The checks of the Requested Rolls an actor cannot make as asked, by Requested Roll id. */
+export type RollChecks = Readonly<Record<string, RollCheck>>;
+
+export function checkRolls(rolls: readonly RequestedRoll[], actor: ActorSnapshot, skills: SkillLookup): RollChecks {
+  const checks: Record<string, RollCheck> = {};
+  for (const roll of rolls) {
+    const check = checkRoll(roll, actor, skills);
+    if (check) checks[roll.id] = check;
+  }
+  return checks;
+}
+
+/** Each kind of Test checks what the actor needs for it. Every actor can make a Characteristic Test. */
+function checkRoll(roll: RequestedRoll, actor: ActorSnapshot, skills: SkillLookup): RollCheck | undefined {
+  switch (roll.kind) {
+    case "skill":
+      return roll.skill ? checkSkill(roll.skill, actor, skills) : undefined;
+    default:
+      return undefined;
+  }
+}
+
+function checkSkill(name: string, actor: ActorSnapshot, skills: SkillLookup): RollCheck | undefined {
+  // The system finds an actor's skill by its name, whatever the case (`setupSkill`, wfrp4e.js:21887-21890).
+  if (actor.skills.some((skill) => skill.toLowerCase() === name.toLowerCase())) return undefined;
+  const found = skills[name];
+  // The skill dialogs read its characteristic from the compendiums, and 4e's Test then fails without one (:18420-18433).
+  if (!found) return { cannot: "unknownSkill" };
+  return found.advanced ? { untrained: found.characteristic } : undefined;
+}
+
 export function apply(state: RollRequest, event: RollRequestEvent): RollRequest {
   // A Cancelled card still takes roll messages, so that each late roll's Responder is told once.
   if (state.cancelled && !("response" in event)) return state;
@@ -239,8 +324,11 @@ export function editable(state: RollRequest): { request: boolean; rolls: boolean
 function edit(state: RollRequest, change: RollRequestEdit): RollRequest {
   const allowed = editable(state);
   if (!allowed.request) return state;
-  const { added, removed, note, visibility, ...settings } = change;
-  const kept = state.participants.filter((p) => !removed.includes(p.uuid));
+  const { added, removed, checks, note, visibility, ...settings } = change;
+  // The checks hold for the Requested Rolls they were taken against, so they change with them.
+  const kept = state.participants
+    .filter((p) => !removed.includes(p.uuid))
+    .map((p) => (allowed.rolls && checks[p.uuid] ? { ...p, checks: checks[p.uuid] } : p));
   const joined = added.filter((p) => !kept.some((q) => q.uuid === p.uuid));
   return {
     ...state,
@@ -324,17 +412,21 @@ function excuse(state: RollRequest, uuid: string, lost?: LostReason): RollReques
 export function view(state: RollRequest, viewer: Viewer, outcomes: Outcomes): RollRequestView {
   const rows = state.participants.filter((p) => seesRow(viewer, p)).map((p) => rowView(state, p, viewer, outcomes));
   const shown = rows.map((row) => row.uuid);
-  const results = state.responses
-    .filter((r) => shown.includes(r.participant) && seesOutcome(viewer, r))
-    .map((r) => outcomes[r.message]);
+  const seen = state.responses.filter((r) => shown.includes(r.participant) && seesOutcome(viewer, r));
+  // A Dice Roll comes to a total, with no success or failure, so the tally counts the Tests alone.
+  const tests = seen.filter((r) => !isDiceRoll(state, r.roll)).map((r) => outcomes[r.message]);
   // Counts every Participant, including those whose row the viewer does not see.
   const status = requestStatus(state);
   return {
     rows,
     tally: {
-      succeeded: results.filter((o) => o?.succeeded).length,
-      responded: results.length,
+      succeeded: tests.filter((o) => o && "succeeded" in o && o.succeeded).length,
+      responded: tests.length,
     },
+    totals: state.rolls
+      .map((roll) => ({ roll, outcomes: totalsOf(roll, seen, outcomes) }))
+      .filter((entry) => entry.outcomes.length),
+    progress: { done: rows.filter((row) => row.status === "done").length, total: rows.length },
     status,
     canCancel: viewer.isGM && status === "open",
     canEdit: viewer.isGM && status === "open",
@@ -386,13 +478,13 @@ function rowView(state: RollRequest, participant: Participant, viewer: Viewer, o
   const resettable = viewer.isGM && status !== "excused" && !state.cancelled;
   const responder = viewer.isGM || viewer.owned.includes(uuid);
   const rolls = answers.map(({ roll, response }) => {
-    const entry: RollView = { roll };
+    const entry: RollView = { roll, ...rollCheck(state, participant, roll) };
     const seen = response && seesOutcome(viewer, response);
     const outcome = response && outcomes[response.message];
     if (outcome && seen) entry.outcome = outcome;
     if (response?.rerolled && seen) entry.rerolled = true;
     if (response && !seen && responder) entry.rolled = true;
-    if (responder) entry.prompt = { enabled: awaited && !response };
+    if (responder) entry.prompt = { enabled: awaited && !response && !entry.cannot };
     if (response && resettable) entry.canReset = true;
     return entry;
   });
@@ -402,6 +494,21 @@ function rowView(state: RollRequest, participant: Participant, viewer: Viewer, o
     row.progress = { answered: countAnswered(answers), total: answers.length };
   }
   return row;
+}
+
+/**
+ * Whether a Participant can make what the Completion Rule asks of it: one of the Requested Rolls under *any*, every
+ * one under *all*. One that can't starts Excused.
+ */
+function canAnswer(state: RollRequest, participant: Participant): boolean {
+  const possible = (roll: RequestedRoll) => !rollCheck(state, participant, roll).cannot;
+  return state.completion === "any" ? state.rolls.some(possible) : state.rolls.every(possible);
+}
+
+/** A Participant's stored check of a Requested Roll, under the request's "Allow untrained". */
+function rollCheck(state: RollRequest, participant: Participant, roll: RequestedRoll): RollCheck {
+  const check = participant.checks?.[roll.id] ?? {};
+  return check.untrained && !state.allowUntrained ? { cannot: "untrained" } : check;
 }
 
 /** Whether the viewer sees a Participant's row: players never see an NPC's. */
@@ -416,10 +523,25 @@ function seesOutcome(viewer: Viewer, { visibility, participant }: Response): boo
 }
 
 function participantStatus(state: RollRequest, participant: Participant): RowView["status"] {
-  if (participant.excused) return "excused";
+  if (participant.excused || !canAnswer(state, participant)) return "excused";
   const answered = countAnswered(answersOf(state, participant.uuid));
   const done = state.completion === "any" ? answered > 0 : answered === state.rolls.length;
   return done ? "done" : "pending";
+}
+
+function isDiceRoll(state: RollRequest, id: string): boolean {
+  return state.rolls.find((roll) => roll.id === id)?.kind === "dice";
+}
+
+/** The totals that Responses to a Requested Roll came to, highest first. A Test has none. */
+function totalsOf(roll: RequestedRoll, responses: readonly Response[], outcomes: Outcomes): DiceOutcome[] {
+  return responses
+    .filter((response) => response.roll === roll.id)
+    .flatMap((response) => {
+      const outcome = outcomes[response.message];
+      return outcome && "total" in outcome ? [outcome] : [];
+    })
+    .sort((a, b) => b.total - a.total);
 }
 
 /** Each Requested Roll, with the Participant's Response to it if there is one. */

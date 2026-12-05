@@ -1,6 +1,14 @@
 import { moduleId } from "../constants";
 import type { Mark } from "./roll-message";
-import { dialogFields, rollMode, type RequestedRoll, type RollRequest, type TestRules } from "./rules";
+import {
+  dialogFields,
+  messageMode,
+  rollMode,
+  type OutcomeVisibility,
+  type RequestedRoll,
+  type RollRequest,
+  type TestRules,
+} from "./rules";
 
 interface Test {
   roll(): Promise<unknown>;
@@ -27,9 +35,13 @@ export function worldTestRules(): TestRules {
  * Closing the dialog never resolves the setup (warhammer-lib.js:14949-14957), so nothing is posted.
  */
 export async function launch(mark: Mark, roll: RequestedRoll, request: RollRequest): Promise<void> {
-  const actor = fromUuidSync(mark.participant) as TestActor | null;
+  const actor = fromUuidSync(mark.participant) as (Actor.Stored & TestActor) | null;
   if (!actor) {
     ui.notifications.warn("ask-for-rolls.card.actorMissing", { localize: true });
+    return;
+  }
+  if (roll.kind === "dice") {
+    await rollDice(actor, mark, roll, request.visibility);
     return;
   }
   // `fields.rollMode` pre-selects the dialog's roll mode, as the system does for extended Tests (wfrp4e.js:22043).
@@ -43,4 +55,25 @@ export async function launch(mark: Mark, roll: RequestedRoll, request: RollReque
       ? await actor.setupSkill(roll.skill, context)
       : await actor.setupCharacteristic(roll.characteristic, context);
   await test?.roll();
+}
+
+/**
+ * A Dice Roll has no system dialog: it posts its own roll message as the Participant, in the mode the Outcome
+ * Visibility asks for, with the mark in the message's flags. `@` data in the formula is read from the actor.
+ */
+async function rollDice(
+  actor: Actor.Stored,
+  mark: Mark,
+  { formula = "", label }: RequestedRoll,
+  visibility: OutcomeVisibility,
+): Promise<void> {
+  await new Roll(formula, actor.getRollData()).toMessage(
+    {
+      speaker: ChatMessage.getSpeaker({ actor }),
+      // Foundry draws a message's flavor as HTML (templates/sidebar/chat-message.hbs:24).
+      flavor: label && foundry.utils.escapeHTML(label),
+      flags: { [moduleId]: { mark } },
+    },
+    { messageMode: messageMode(visibility) },
+  );
 }

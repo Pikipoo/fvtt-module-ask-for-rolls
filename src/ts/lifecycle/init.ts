@@ -1,5 +1,6 @@
 import { openComposer } from "../composer/composer";
 import { moduleId } from "../constants";
+import { openManager, refreshManager } from "../manager/manager";
 import { loadCardTemplate, refreshCard, renderCard } from "../roll-request/card";
 import { lockDialog } from "../roll-request/dialog-lock";
 import { notifyCreated, notifyNotRecorded, notifyUpdated, passPreviousState } from "../roll-request/notifications";
@@ -17,18 +18,38 @@ export function onInit(): void {
       return true;
     },
   });
+  // On the Token layer Tab cycles tokens instead of moving focus (tokens.mjs:636-644), so keyboard users need a key.
+  game.keybindings.register(moduleId, "openManager", {
+    name: "ask-for-rolls.keybinding.openManager",
+    editable: [],
+    restricted: true,
+    onDown: () => {
+      openManager();
+      return true;
+    },
+  });
 
   Hooks.on("getSceneControlButtons", (controls) => {
     const tools = controls.tokens?.tools;
     if (!tools) return;
+    const order = Object.keys(tools).length;
     tools[moduleId] = {
       name: moduleId,
       title: "ask-for-rolls.composer.open",
       icon: "fa-solid fa-dice-d10",
-      order: Object.keys(tools).length,
+      order,
       button: true,
       visible: game.user.isGM,
       onChange: openComposer,
+    };
+    tools[`${moduleId}-manager`] = {
+      name: `${moduleId}-manager`,
+      title: "ask-for-rolls.manager.open",
+      icon: "fa-solid fa-list-check",
+      order: order + 1,
+      button: true,
+      visible: game.user.isGM,
+      onChange: openManager,
     };
   });
 
@@ -47,6 +68,9 @@ export function onInit(): void {
   Hooks.on("preUpdateChatMessage", passPreviousState);
   Hooks.on("updateChatMessage", notifyUpdated);
   Hooks.on("updateChatMessage", refreshCard);
+  Hooks.on("createChatMessage", refreshManager);
+  Hooks.on("updateChatMessage", refreshManager);
+  Hooks.on("deleteChatMessage", refreshManager);
   Hooks.on("wfrp4e:createRollDialog", lockDialog);
   Hooks.on("userConnected", onUserConnected);
   Hooks.on("deleteActor", excuseLost);
