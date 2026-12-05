@@ -36,6 +36,14 @@ All notable changes to this project will be documented in this file.
 - An **Ask for Rolls** button on the token HUD, for GMs. It opens the composer with that token, or with every selected token when that token is one of them. With the composer already open, it adds them as Participants.
 - Remembered choices. Each **Send** in the composer remembers the GM's Requested Rolls with their settings, the Completion Rule, the options, the Outcome Visibility and the note, and the next composer starts from them with fresh Participants. Each GM's choices are their own and survive a reload. **Save as Draft**, an edit's **Save changes** and **Send** in the Roll Requests window leave them as they were.
 - **Roll for NPCs**, on the card for GMs only. One click rolls for every Pending NPC Participant, with no dialog and the GM's settings: under **All of them** each Requested Roll it hasn't made yet, under **One of them** the first one it can make. A Test of any weapon, trait, spell or prayer takes the first one the NPC's **Roll** would offer, instead of asking. Each roll is recorded as one made from the card. The button shows on cards with NPC Participants, and is disabled once none is Pending.
+- Accessibility, to WCAG 2.2 AA in both themes:
+  - On a card, Tab moves between the buttons and Space presses one, even with the Token layer active, where Foundry's Tab cycles the tokens and Space pauses the game.
+  - The composer, the Roll Requests window, the module's dialogs and the system's Test dialog opened from **Roll** keep Tab inside them and take the focus when they open. Used from the keyboard, they give it back to what opened them once they close. The composer's key, or the token HUD's button, puts the focus in a composer already open.
+  - When a card redraws, after a roll, an Excuse or a Reset, the keyboard focus stays on it: on the same button, the one that replaced it, the next one to press, or else the Participant's row, which a screen reader reads with its Outcome. A button pressed with the mouse doesn't get the focus back, so Space still pauses the game.
+  - **Send** with a formula Foundry can't read takes the focus to that formula.
+  - Screen readers read the module's notifications, from a live region of the module's own.
+  - With reduced motion requested, the module's windows and dialogs close, minimize and maximize without animation.
+  - The composer scrolls when it is taller than its window, as with large text.
 - Works under both the 4e and 5e Test Rules.
 
 ## [v0.3.0] - 2026-12-03
