@@ -42,25 +42,31 @@ export async function postCard(request: RollRequest, whisper: string[]): Promise
 
 /** Draws the card for the current user from its stored state. Called from renderChatMessageHTML. */
 export function renderCard(message: ChatMessage.Implementation, html: HTMLElement): void {
-  const request = message.getFlag(moduleId, "request");
-  const content = html.querySelector(".message-content");
-  if (!request || !content) return;
+  const content = html.querySelector<HTMLElement>(".message-content");
+  if (!content || !message.getFlag(moduleId, "request")) return;
   // renderChatMessageHTML is not awaited (chat-message.mjs:449), so the template must already be compiled.
+  if (!drawCard(message, content)) void loadCardTemplate().then(() => ui.chat.updateMessage(message));
+}
+
+/**
+ * Draws a card's state for the current user into an element, with its buttons working: in the chat log, and in the
+ * Manager window. False until the card's template is compiled.
+ */
+export function drawCard(message: ChatMessage.Implementation, element: HTMLElement): boolean {
+  const request = message.getFlag(moduleId, "request");
   const render = Handlebars.partials[template];
-  if (typeof render !== "function") {
-    void loadCardTemplate().then(() => ui.chat.updateMessage(message));
-    return;
-  }
-  content.innerHTML = render(cardContext(request));
-  for (const button of content.querySelectorAll<HTMLButtonElement>("button.prompt")) {
+  if (!request || typeof render !== "function") return false;
+  element.innerHTML = render(cardContext(request));
+  for (const button of element.querySelectorAll<HTMLButtonElement>("button.prompt")) {
     button.addEventListener("click", () => prompt(message.id!, request, button.dataset));
   }
-  for (const button of content.querySelectorAll<HTMLButtonElement>("button.excuse")) {
+  for (const button of element.querySelectorAll<HTMLButtonElement>("button.excuse")) {
     button.addEventListener("click", () => excuse(message.id!, button.dataset));
   }
-  content.querySelector("button.cancel")?.addEventListener("click", () => void cancel(message.id!));
-  content.querySelector("button.edit")?.addEventListener("click", () => Composer.openWith(request, message.id!));
-  content.querySelector("button.duplicate")?.addEventListener("click", () => Composer.openWith(request));
+  element.querySelector("button.cancel")?.addEventListener("click", () => void cancel(message.id!));
+  element.querySelector("button.edit")?.addEventListener("click", () => Composer.openWith(request, message.id!));
+  element.querySelector("button.duplicate")?.addEventListener("click", () => Composer.openWith(request));
+  return true;
 }
 
 function prompt(card: string, request: RollRequest, { participant, roll }: DOMStringMap): void {

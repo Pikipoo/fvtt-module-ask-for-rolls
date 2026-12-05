@@ -1,6 +1,7 @@
 {
   "ask-for-rolls.title": "Ask for Rolls",
   "ask-for-rolls.keybinding.openComposer": "Open the composer",
+  "ask-for-rolls.keybinding.openManager": "Open the Roll Requests window",
 
   "ask-for-rolls.composer.open": "Ask for Rolls",
   "ask-for-rolls.composer.title": "Ask for Rolls",
@@ -48,6 +49,13 @@
   "ask-for-rolls.composer.visibilityKept": "The Responses already in keep the Outcome Visibility they were made under.",
   "ask-for-rolls.composer.rollsKept": "A Response came in while you were editing, so the Requested Rolls and their options did not change. Your other changes were saved.",
   "ask-for-rolls.composer.notOpen": "This Roll Request is no longer Open, so your changes were not saved.",
+
+  "ask-for-rolls.manager.open": "Manage Roll Requests",
+  "ask-for-rolls.manager.title": "Roll Requests",
+  "ask-for-rolls.manager.openRequests": "Open Roll Requests",
+  "ask-for-rolls.manager.empty": "No Roll Request is Open. Send one with Ask for Rolls, in the token controls.",
+  "ask-for-rolls.manager.progress": "{done} of {total} Done",
+  "ask-for-rolls.manager.showInChat": "Show in chat",
 
   "ask-for-rolls.visibility.public": "Public",
   "ask-for-rolls.visibility.private": "Private",

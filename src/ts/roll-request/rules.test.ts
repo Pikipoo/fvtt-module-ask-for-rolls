@@ -412,6 +412,22 @@ describe("the tally", () => {
   });
 });
 
+describe("the progress", () => {
+  test("counts the Participants Done out of all of them", () => {
+    const answered = respond(request, "Actor.ingrid", "msgIngrid");
+    expect(view(answered, gm, outcomes).progress).toEqual({ done: 1, total: 2 });
+  });
+
+  test("does not count an Excused Participant as Done", () => {
+    expect(view(excuse(request, "Actor.bruno"), gm, {}).progress).toEqual({ done: 0, total: 2 });
+  });
+
+  test("leaves out the NPCs a player does not see", () => {
+    const withNpc = edit(request, { added: [goblin] });
+    expect(view(withNpc, ingridsPlayer, {}).progress).toEqual({ done: 0, total: 2 });
+  });
+});
+
 describe("the Prompt", () => {
   test("is offered to a GM for every Participant", () => {
     const prompts = view(request, gm, {}).rows.map((row) => row.rolls[0]?.prompt);

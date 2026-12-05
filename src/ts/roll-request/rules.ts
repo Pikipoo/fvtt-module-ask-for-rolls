@@ -129,6 +129,8 @@ export interface RowView {
 export interface RollRequestView {
   rows: RowView[];
   tally: { succeeded: number; responded: number };
+  /** How many of the rows are Done, out of all of them. */
+  progress: { done: number; total: number };
   status: "open" | "complete" | "cancelled";
   canCancel: boolean;
   canEdit: boolean;
@@ -253,6 +255,7 @@ export function view(state: RollRequest, viewer: Viewer, outcomes: Outcomes): Ro
       succeeded: results.filter((o) => o?.succeeded).length,
       responded: results.length,
     },
+    progress: { done: rows.filter((row) => row.status === "done").length, total: rows.length },
     status,
     canCancel: viewer.isGM && status === "open",
     canEdit: viewer.isGM && status === "open",
