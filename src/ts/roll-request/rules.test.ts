@@ -6,6 +6,7 @@ import {
   dialogFields,
   editable,
   holdsWeapon,
+  hudTokens,
   itemChoices,
   lockedFields,
   lostReason,
@@ -1608,5 +1609,19 @@ describe("a Participant with no ranged weapon", () => {
     const row = view(checked([rangedAttack, meleeAttack]), brunosPlayer, {}).rows[1];
     expect(row?.status).toBe("pending");
     expect(row?.rolls.map((entry) => entry.prompt)).toEqual([{ enabled: false }, { enabled: true }]);
+  });
+});
+
+describe("the token HUD's button", () => {
+  test("asks the HUD's token when it is the only one selected", () => {
+    expect(hudTokens("ingrid", ["ingrid"])).toEqual(["ingrid"]);
+  });
+
+  test("asks every selected token when the HUD's token is one of several selected", () => {
+    expect(hudTokens("bruno", ["ingrid", "bruno", "goblin"])).toEqual(["ingrid", "bruno", "goblin"]);
+  });
+
+  test("asks the HUD's token alone when it is not one of the selected tokens", () => {
+    expect(hudTokens("goblin", ["ingrid", "bruno"])).toEqual(["goblin"]);
   });
 });

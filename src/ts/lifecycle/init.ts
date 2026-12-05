@@ -1,4 +1,4 @@
-import { openComposer } from "../composer/composer";
+import { addHudButton, Composer } from "../composer/composer";
 import { moduleId } from "../constants";
 import { openManager, refreshManager } from "../manager/manager";
 import { loadCardTemplate, refreshCard, renderCard } from "../roll-request/card";
@@ -14,7 +14,7 @@ export function onInit(): void {
     editable: [],
     restricted: true,
     onDown: () => {
-      openComposer();
+      Composer.open();
       return true;
     },
   });
@@ -40,7 +40,7 @@ export function onInit(): void {
       order,
       button: true,
       visible: game.user.isGM,
-      onChange: openComposer,
+      onChange: () => Composer.open(),
     };
     tools[`${moduleId}-manager`] = {
       name: `${moduleId}-manager`,
@@ -61,7 +61,10 @@ export function onInit(): void {
     type: Boolean,
     default: true,
   });
+  // Each GM's own: a user-scoped setting is stored per user in the world (client-settings.mjs:215, 293).
+  game.settings.register(moduleId, "choices", { scope: "user", config: false, type: Object, default: null });
 
+  Hooks.on("renderTokenHUD", addHudButton);
   Hooks.on("renderChatMessageHTML", renderCard);
   Hooks.on("createChatMessage", recordResponse);
   Hooks.on("createChatMessage", notifyCreated);
