@@ -123,6 +123,24 @@ export interface RollRequest {
   allowUntrained?: boolean;
 }
 
+/** A Roll Request a GM prepared but has not sent. */
+export interface Draft {
+  id: string;
+  /** As the composer would have sent it on saving. Opening or sending it checks the Participants' actors again. */
+  request: RollRequest;
+}
+
+/** The Drafts with this one saved: in place of an earlier save of it, else after the others. */
+export function withDraft(drafts: readonly Draft[], draft: Draft): Draft[] {
+  if (!drafts.some((saved) => saved.id === draft.id)) return [...drafts, draft];
+  return drafts.map((saved) => (saved.id === draft.id ? draft : saved));
+}
+
+/** The Drafts without this one, once it is deleted or sent. */
+export function withoutDraft(drafts: readonly Draft[], id: string): Draft[] {
+  return drafts.filter((saved) => saved.id !== id);
+}
+
 /** A GM's edit of an Open Roll Request: the Participants to add and remove, and the rest as the composer has it. */
 export type RollRequestEdit = Omit<RollRequest, "participants" | "responses" | "handled" | "cancelled" | "revealed"> & {
   added: Participant[];

@@ -74,7 +74,9 @@ export function drawCard(message: ChatMessage.Implementation, element: HTMLEleme
   element
     .querySelector("button.reveal")
     ?.addEventListener("click", () => updateCard(message.id!, { type: "rollRequestRevealed" }));
-  element.querySelector("button.edit")?.addEventListener("click", () => Composer.openWith(request, message.id!));
+  element
+    .querySelector("button.edit")
+    ?.addEventListener("click", () => Composer.openWith(request, { card: message.id! }));
   element.querySelector("button.duplicate")?.addEventListener("click", () => Composer.openWith(request));
   return true;
 }

@@ -18,8 +18,11 @@ import {
   skillList,
   unarmed,
   view,
+  withDraft,
+  withoutDraft,
   type ActorSnapshot,
   type CompletionRule,
+  type Draft,
   type Outcomes,
   type RequestedRoll,
   type RollRequest,
@@ -1608,5 +1611,26 @@ describe("a Participant with no ranged weapon", () => {
     const row = view(checked([rangedAttack, meleeAttack]), brunosPlayer, {}).rows[1];
     expect(row?.status).toBe("pending");
     expect(row?.rolls.map((entry) => entry.prompt)).toEqual([{ enabled: false }, { enabled: true }]);
+  });
+});
+
+const coolTest: Draft = { id: "draft1", request };
+const fright: Draft = { id: "draft2", request: { ...request, note: "After the fright" } };
+
+describe("saving a Draft", () => {
+  test("puts a new one after those saved before", () => {
+    expect(withDraft([coolTest], fright)).toEqual([coolTest, fright]);
+  });
+
+  test("of one opened again updates it in its place, rather than adding a copy", () => {
+    const harder: Draft = { id: "draft1", request: { ...request, note: "In the dark" } };
+    expect(withDraft([coolTest, fright], harder)).toEqual([harder, fright]);
+  });
+});
+
+describe("deleting or sending a Draft", () => {
+  test("takes it out of the Drafts, leaving the others in order", () => {
+    const ambush: Draft = { id: "draft3", request: { ...request, note: "Ambush" } };
+    expect(withoutDraft([coolTest, fright, ambush], "draft2")).toEqual([coolTest, ambush]);
   });
 });
