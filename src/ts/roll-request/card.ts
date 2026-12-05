@@ -63,6 +63,10 @@ export function renderCard(message: ChatMessage.Implementation, html: HTMLElemen
     button.addEventListener("click", () => excuse(message.id!, button.dataset));
   }
   content.querySelector("button.cancel")?.addEventListener("click", () => void cancel(message.id!));
+  // As Foundry's "Reveal to Everyone" on a chat message, it acts at once.
+  content
+    .querySelector("button.reveal")
+    ?.addEventListener("click", () => updateCard(message.id!, { type: "rollRequestRevealed" }));
   content.querySelector("button.edit")?.addEventListener("click", () => Composer.openWith(request, message.id!));
   content.querySelector("button.duplicate")?.addEventListener("click", () => Composer.openWith(request));
 }
@@ -134,6 +138,7 @@ function cardContext(request: RollRequest) {
     canCancel: shown.canCancel,
     canEdit: shown.canEdit,
     canDuplicate: shown.canDuplicate,
+    canReveal: shown.canReveal,
     ...displayStatus(shown.status),
     // One line for the Tests, then one per Dice Roll: "Initiative (1d10): 9, 7, 4".
     tally: [

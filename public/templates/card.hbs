@@ -69,6 +69,11 @@
     <button type="button" class="chat-button duplicate" aria-label="{{localize 'ask-for-rolls.card.duplicateLabel'}}">
       <i class="fa-solid fa-copy" inert></i> {{localize "ask-for-rolls.card.duplicate"}}
     </button>
+    {{#if canReveal}}
+    <button type="button" class="chat-button reveal">
+      <i class="fa-solid fa-eye" inert></i> {{localize "ask-for-rolls.card.reveal"}}
+    </button>
+    {{/if}}
     {{#if canCancel}}
     <button type="button" class="chat-button cancel">
       <i class="fa-solid fa-ban" inert></i> {{localize "ask-for-rolls.card.cancel"}}
