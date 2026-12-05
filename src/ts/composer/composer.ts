@@ -1,13 +1,20 @@
 import { moduleId } from "../constants";
-import { postCard } from "../roll-request/card";
+import { describeCheck, postCard, rollName, type CheckMark } from "../roll-request/card";
 import {
   cardWhisper,
+  checkRolls,
   skillList,
+  view,
+  type ActorSnapshot,
   type CompletionRule,
   type OutcomeVisibility,
   type Participant,
   type RequestedRoll,
+  type RollChecks,
   type RollRequest,
+  type RollView,
+  type RowView,
+  type SkillLookup,
 } from "../roll-request/rules";
 import ApplicationV2 = foundry.applications.api.ApplicationV2;
 import FormDataExtended = foundry.applications.ux.FormDataExtended;
@@ -32,6 +39,7 @@ interface ComposerContext {
   several: boolean;
   completion: CompletionRule;
   completionChoices: Record<CompletionRule, string>;
+  allowUntrained: boolean;
   note: string;
   kinds: Record<NonNullable<RequestedRoll["kind"]>, string>;
   characteristics: Record<string, string>;
@@ -47,6 +55,7 @@ interface ComposerForm {
   rolls?: Record<string, Pick<RequestedRoll, "kind" | "characteristic" | "skill" | "difficulty">>;
   completion?: CompletionRule;
   visibility?: OutcomeVisibility;
+  allowUntrained?: boolean;
   note?: string;
 }
 
@@ -69,7 +78,8 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
   };
 
   static override PARTS = {
-    participants: { template: `${templates}/composer-participants.hbs` },
+    // Every change redraws the Participants' marks, so the list keeps its scroll position.
+    participants: { template: `${templates}/composer-participants.hbs`, scrollable: [".participant-list"] },
     request: { template: `${templates}/composer-request.hbs` },
     footer: { template: "templates/generic/form-footer.hbs" },
   };
@@ -78,13 +88,19 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
   #rolls = [newRoll()];
   #completion: CompletionRule = "any";
   #visibility: OutcomeVisibility = "public";
+  #allowUntrained = false;
   #note = "";
 
   override async _prepareContext(): Promise<ApplicationV2.RenderContext & ComposerContext> {
     const count = this.#participants.length;
     const { characteristics, difficultyLabels } = game.wfrp4e.config;
+    const skills = await this.#skills();
+    // A Skill Test shows the list's first skill until the GM picks one, and the form then submits it.
+    this.#rolls = this.#rolls.map((roll) => (roll.kind === "skill" && !roll.skill ? { ...roll, skill: skills[0] } : roll));
+    // Each Participant's marks are those of its row on the card a GM would see once it is sent.
+    const { rows } = view(await this.#request(), { isGM: true, owned: [] }, {});
     return {
-      participants: this.#participants.map(participantRow),
+      participants: this.#participants.map((actor) => participantRow(actor, rows.find((row) => row.uuid === actor.uuid))),
       rolls: this.#rolls.map((roll, index) => ({
         ...roll,
         number: index + 1,
@@ -94,10 +110,11 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
       several: this.#rolls.length > 1,
       completion: this.#completion,
       completionChoices: { any: "ask-for-rolls.composer.any", all: "ask-for-rolls.composer.all" },
+      allowUntrained: this.#allowUntrained,
       note: this.#note,
       kinds: { characteristic: "ask-for-rolls.composer.characteristicTest", skill: "ask-for-rolls.composer.skillTest" },
       characteristics,
-      skills: Object.fromEntries((await this.#skills()).map((name) => [name, name])),
+      skills: Object.fromEntries(skills.map((name) => [name, name])),
       difficulties: difficultyLabels,
       visibilities,
       visibility: this.#visibility,
@@ -113,25 +130,36 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
     };
   }
 
-  /** The kind decides a Requested Roll's next field, so changing it redraws the request. */
+  /** The Participants' marks follow every change. A Requested Roll's kind also decides its next field. */
   override _onChangeForm(formConfig: ApplicationV2.FormConfiguration, event: Event): void {
     super._onChangeForm(formConfig, event);
-    if (!(event.target instanceof HTMLSelectElement) || !event.target.name.endsWith(".kind")) return;
     this.#readForm();
-    void this.render({ parts: ["request"] });
+    const kind = event.target instanceof HTMLSelectElement && event.target.name.endsWith(".kind");
+    void this.render({ parts: kind ? ["participants", "request"] : ["participants"] });
   }
 
   async #skills(): Promise<string[]> {
     // `warhammer-lib` 3.5.2 warhammer-lib.js:498-524: the world's skill items and the compendiums' skill entries.
     const found = await warhammer.utility.findAllItems("skill", "", true);
     return skillList({
-      // fvtt-types knows none of the system's item types.
-      participants: this.#participants.flatMap((actor) =>
-        actor.items.filter((item) => (item.type as string) === "skill").map((skill) => skill.name),
-      ),
+      participants: this.#participants.flatMap(skillNames),
       compendiums: found.map((skill) => skill.name),
       chosen: this.#rolls.flatMap((roll) => (roll.skill ? [roll.skill] : [])),
     });
+  }
+
+  /** The Roll Request as the composer would send it, with each Participant checked against the Requested Rolls. */
+  async #request(): Promise<RollRequest> {
+    const skills = await lookUpSkills(this.#rolls);
+    return {
+      participants: this.#participants.map((actor) => toParticipant(actor, checkRolls(this.#rolls, snapshot(actor), skills))),
+      rolls: this.#rolls,
+      completion: this.#completion,
+      allowUntrained: this.#allowUntrained,
+      note: this.#note.trim(),
+      visibility: this.#visibility,
+      responses: [],
+    };
   }
 
   override _attachFrameListeners(): void {
@@ -209,7 +237,7 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
     this.#readForm();
     const roll = newRoll();
     this.#rolls = [...this.#rolls, roll];
-    await this.render({ parts: ["request"] });
+    await this.render({ parts: ["participants", "request"] });
     this.element.querySelector<HTMLElement>(`[name="rolls.${roll.id}.kind"]`)?.focus();
   }
 
@@ -217,7 +245,7 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
     this.#readForm();
     const index = this.#rolls.findIndex((roll) => roll.id === target.dataset.id);
     this.#rolls = this.#rolls.filter((roll) => roll.id !== target.dataset.id);
-    await this.render({ parts: ["request"] });
+    await this.render({ parts: ["participants", "request"] });
     // As for Participants: keep keyboard users on a Remove button, or else on the Add button.
     const removeButtons = this.element.querySelectorAll<HTMLElement>("[data-action=removeRoll]");
     const next = removeButtons[Math.min(index, removeButtons.length - 1)];
@@ -226,10 +254,13 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
 
   /** Keeps what the GM has entered, since rendering the request part redraws its fields. */
   #readForm(formData = new FormDataExtended(this.element as HTMLFormElement)): void {
-    const { rolls, completion, visibility, note } = foundry.utils.expandObject(formData.object) as ComposerForm;
+    const { rolls, completion, visibility, allowUntrained, note } = foundry.utils.expandObject(
+      formData.object,
+    ) as ComposerForm;
     this.#rolls = this.#rolls.map((roll) => ({ ...roll, ...rolls?.[roll.id] }));
     if (completion) this.#completion = completion;
     if (visibility) this.#visibility = visibility;
+    if (allowUntrained !== undefined) this.#allowUntrained = allowUntrained;
     this.#note = note ?? "";
   }
 
@@ -241,14 +272,7 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
   ): Promise<void> {
     if (!this.#participants.length) return;
     this.#readForm(formData);
-    const request: RollRequest = {
-      participants: this.#participants.map(toParticipant),
-      rolls: this.#rolls,
-      completion: this.#completion,
-      note: this.#note.trim(),
-      visibility: this.#visibility,
-      responses: [],
-    };
+    const request = await this.#request();
     const gms = game.users.filter((user) => user.isGM).map((user) => user.id!);
     const owners = this.#participants.flatMap((actor) => playerOwners(actor).map((user) => user.id!));
     await postCard(request, cardWhisper(request.visibility, gms, owners));
@@ -270,7 +294,8 @@ function pluralCategory(count: number): Intl.LDMLPluralRule {
   return new Intl.PluralRules(game.i18n.lang).select(count);
 }
 
-function participantRow(actor: ActorDocument) {
+/** A Participant in the list, with the marks of its row on the card: the rolls it can't make as asked. */
+function participantRow(actor: ActorDocument, row?: RowView) {
   const owners = playerOwners(actor).map((user) => user.name);
   return {
     uuid: actor.uuid,
@@ -278,12 +303,48 @@ function participantRow(actor: ActorDocument) {
     img: actor.img,
     owners: owners.join(", ") || game.i18n.localize("ask-for-rolls.composer.noOwner"),
     removeLabel: game.i18n.format("ask-for-rolls.composer.remove", { name: actor.name }),
+    checks: row?.rolls.flatMap((entry) => checkMark(entry) ?? []) ?? [],
+    startsExcused: row?.status === "excused",
   };
 }
 
-function toParticipant(actor: ActorDocument): Participant {
+/** The card's mark, named after its Requested Roll: "Lore (Magic): Untrained, rolls Int". */
+function checkMark(entry: RollView): CheckMark | undefined {
+  const mark = describeCheck(entry);
+  if (!mark) return undefined;
+  return { ...mark, text: game.i18n.format("ask-for-rolls.composer.check", { test: rollName(entry.roll), check: mark.text }) };
+}
+
+function toParticipant(actor: ActorDocument, checks: RollChecks): Participant {
   // World and token actors always have a uuid; only unsaved documents lack one.
-  return { uuid: actor.uuid!, name: actor.name, npc: !playerOwners(actor).length };
+  return { uuid: actor.uuid!, name: actor.name, npc: !playerOwners(actor).length, checks };
+}
+
+/** What the can-roll checks need to know of an actor. */
+function snapshot(actor: ActorDocument): ActorSnapshot {
+  return { skills: skillNames(actor) };
+}
+
+function skillNames(actor: ActorDocument): string[] {
+  // fvtt-types knows none of the system's item types.
+  return actor.items.filter((item) => (item.type as string) === "skill").map((skill) => skill.name);
+}
+
+/** The skills the Requested Rolls ask for, as the system finds them for an actor that lacks one. */
+async function lookUpSkills(rolls: readonly RequestedRoll[]): Promise<SkillLookup> {
+  const names = new Set(rolls.flatMap((roll) => (roll.kind === "skill" && roll.skill ? [roll.skill] : [])));
+  return Object.fromEntries(await Promise.all([...names].map(async (name) => [name, await findSkill(name)])));
+}
+
+/** As the skill dialogs find a skill the actor lacks (`wfrp4e` 10.2.1 wfrp4e.js:20675-20689, 19350-19364). */
+async function findSkill(name: string): Promise<SkillLookup[string]> {
+  try {
+    const { system } = await game.wfrp4e.utility.findSkill(name);
+    return { advanced: system.advanced.value === "adv", characteristic: system.characteristic.value };
+  } catch {
+    // It throws when no skill has the name, even without its specialisation.
+    return null;
+  }
 }
 
 /** The players who own an actor. An actor with none is an NPC. */

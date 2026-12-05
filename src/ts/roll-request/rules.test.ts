@@ -2,13 +2,17 @@ import { describe, expect, test } from "vitest";
 import {
   apply,
   cardWhisper,
+  checkRolls,
   notices,
   rollMode,
   skillList,
   view,
+  type ActorSnapshot,
   type CompletionRule,
   type Outcomes,
+  type RequestedRoll,
   type RollRequest,
+  type SkillLookup,
   type Viewer,
 } from "./rules";
 
@@ -556,5 +560,133 @@ describe("the skill list", () => {
   test("keeps the skills already chosen, so that removing a Participant never changes a Requested Roll", () => {
     const skills = skillList({ participants: ["Cool"], compendiums: [], chosen: ["Lore (Reikland)"] });
     expect(skills).toEqual(["Cool", "Lore (Reikland)"]);
+  });
+});
+
+// Lore (Magic) is advanced and rolls Int; Perception is basic. No compendium holds Gossip.
+const loreMagic: RequestedRoll = {
+  id: "lore",
+  kind: "skill",
+  skill: "Lore (Magic)",
+  characteristic: "",
+  difficulty: "challenging",
+};
+const perception: RequestedRoll = { id: "look", kind: "skill", skill: "Perception", characteristic: "", difficulty: "easy" };
+const skills: SkillLookup = {
+  "Lore (Magic)": { advanced: true, characteristic: "int" },
+  Perception: { advanced: false, characteristic: "i" },
+  "Gossip (Taverns)": null,
+};
+const wizard: ActorSnapshot = { skills: ["Lore (Magic)", "Perception"] };
+const goblin: ActorSnapshot = { skills: [] };
+
+describe("the can-roll checks", () => {
+  test("mark an advanced skill the actor lacks as untrained, rolled on the skill's characteristic", () => {
+    expect(checkRolls([loreMagic], goblin, skills)).toEqual({ lore: { untrained: "int" } });
+  });
+
+  test("find the actor's skill whatever its case, as the system does", () => {
+    expect(checkRolls([loreMagic], { skills: ["lore (magic)"] }, skills)).toEqual({});
+  });
+
+  test("leave unmarked a basic skill the actor lacks, which anyone rolls on its characteristic", () => {
+    expect(checkRolls([perception], goblin, skills)).toEqual({});
+  });
+
+  test("leave unmarked a Characteristic Test, even one that kept a skill from the composer's form", () => {
+    const fellowship: RequestedRoll = { ...loreMagic, kind: "characteristic", characteristic: "fel" };
+    expect(checkRolls([fellowship], goblin, skills)).toEqual({});
+  });
+
+  test("refuse a skill that the actor lacks and the system cannot find, since the Test would fail", () => {
+    const gossip: RequestedRoll = { ...perception, id: "gossip", skill: "Gossip (Taverns)" };
+    expect(checkRolls([gossip], goblin, skills)).toEqual({ gossip: { cannot: "unknownSkill" } });
+    expect(checkRolls([gossip], { skills: ["Gossip (Taverns)"] }, skills)).toEqual({});
+  });
+});
+
+/** Ingrid holds Lore (Magic) and Perception; Bruno holds neither. Each is checked against the given Requested Rolls. */
+function checked(rolls: RequestedRoll[], completion: CompletionRule = "any", allowUntrained = false): RollRequest {
+  return {
+    ...request,
+    participants: [
+      { uuid: "Actor.ingrid", name: "Ingrid", npc: false, checks: checkRolls(rolls, wizard, skills) },
+      { uuid: "Actor.bruno", name: "Bruno", npc: false, checks: checkRolls(rolls, goblin, skills) },
+    ],
+    rolls,
+    completion,
+    allowUntrained,
+  };
+}
+
+const brunosPlayer: Viewer = { isGM: false, owned: ["Actor.bruno"] };
+
+describe("an untrained advanced skill", () => {
+  test("can't be rolled while Allow untrained is off: its Prompt is disabled, with the reason", () => {
+    const entry = view(checked([loreMagic, perception]), brunosPlayer, {}).rows[1]?.rolls[0];
+    expect(entry).toMatchObject({ cannot: "untrained", prompt: { enabled: false } });
+  });
+
+  test("is marked untrained, with the characteristic rolled instead, and can be rolled under Allow untrained", () => {
+    const entry = view(checked([loreMagic], "any", true), brunosPlayer, {}).rows[1]?.rolls[0];
+    expect(entry).toMatchObject({ untrained: "int", prompt: { enabled: true } });
+    expect(entry?.cannot).toBeUndefined();
+  });
+
+  test("is no issue for a Participant that holds the skill", () => {
+    const entry = view(checked([loreMagic]), ingridsPlayer, {}).rows[0]?.rolls[0];
+    expect(entry).toEqual({ roll: loreMagic, prompt: { enabled: true } });
+  });
+});
+
+// Bruno can't roll Lore (Magic) while Allow untrained is off, and can roll Perception.
+describe("a Participant that can't roll, under the Completion Rule any", () => {
+  test("starts Excused when it can make none of the Requested Rolls", () => {
+    const shown = view(checked([loreMagic]), gm, {});
+    expect(shown.rows.map((row) => row.status)).toEqual(["pending", "excused"]);
+  });
+
+  test("stays Pending when it can make one of them, with only that one's Prompt enabled", () => {
+    const row = view(checked([loreMagic, perception]), brunosPlayer, {}).rows[1];
+    expect(row?.status).toBe("pending");
+    expect(row?.rolls.map((entry) => entry.prompt)).toEqual([{ enabled: false }, { enabled: true }]);
+  });
+});
+
+describe("a Participant that can't roll, under the Completion Rule all", () => {
+  test("starts Excused when it can't make one of the Requested Rolls", () => {
+    const shown = view(checked([loreMagic, perception], "all"), gm, {});
+    expect(shown.rows.map((row) => row.status)).toEqual(["pending", "excused"]);
+  });
+
+  test("shows the reason on the Requested Roll it can't make", () => {
+    const entries = view(checked([loreMagic, perception], "all"), gm, {}).rows[1]?.rolls;
+    expect(entries?.map((entry) => entry.cannot)).toEqual(["untrained", undefined]);
+  });
+
+  test("stays Pending when Allow untrained lets it make every one", () => {
+    const shown = view(checked([loreMagic, perception], "all", true), gm, {});
+    expect(shown.rows.map((row) => row.status)).toEqual(["pending", "pending"]);
+  });
+});
+
+describe("a Participant that starts Excused", () => {
+  const brunoCannot = checked([loreMagic]);
+
+  test("lets the Roll Request become Complete once the others are Done", () => {
+    const ingridDone = respond(brunoCannot, "Actor.ingrid", "msgIngrid", "lore");
+    expect(view(ingridDone, gm, outcomes).status).toBe("complete");
+  });
+
+  test("offers the GM no Excuse", () => {
+    expect(view(brunoCannot, gm, {}).rows[1]?.canExcuse).toBe(false);
+  });
+
+  test("is not announced to its owner", () => {
+    expect(notices(brunoCannot, brunosPlayer).prompts).toEqual([]);
+  });
+
+  test("has no later roll recorded for it", () => {
+    expect(respond(brunoCannot, "Actor.bruno", "msgBruno", "lore")).toEqual(brunoCannot);
   });
 });

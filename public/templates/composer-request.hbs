@@ -49,6 +49,13 @@
   </fieldset>
   {{/if}}
 
+  <div class="request-options">
+    <label class="checkbox">
+      <input type="checkbox" name="allowUntrained" {{checked allowUntrained}}>
+      {{localize "ask-for-rolls.composer.allowUntrained"}}
+    </label>
+  </div>
+
   <div class="form-group stacked">
     <label for="ask-for-rolls-visibility">{{localize "ask-for-rolls.composer.visibility"}}</label>
     <select id="ask-for-rolls-visibility" name="visibility">
