@@ -1,8 +1,16 @@
+import { playerOwners } from "../composer/composer";
 import { moduleId } from "../constants";
 import { readMark, readRerolled } from "./roll-message";
-import { apply, type RollRequestEvent } from "./rules";
+import { apply, lostReason, refusal, type ResponseEvent, type RollRequest, type RollRequestEvent } from "./rules";
 
 let writes = Promise.resolve();
+
+/** A change to a card, sent by another GM's client to the active GM's, the only client that writes cards. */
+export interface CardUpdate {
+  cardId: string;
+  event: RollRequestEvent;
+  whisper?: string[];
+}
 
 /** Links a marked roll message to its card. Runs on the active GM's client only. */
 export function recordResponse(message: ChatMessage.Implementation): void {
@@ -18,14 +26,53 @@ export function recordResponse(message: ChatMessage.Implementation): void {
 }
 
 /**
- * Applies an event to a card's stored state. Only GMs can write to a card.
- * One write at a time, so two events arriving together cannot overwrite each other.
- * An edit passes the card's new `whisper` (from `cardWhisper`), written only if the rules apply the edit.
+ * Takes over on the client that has become the active GM: the rolls made while no GM recorded them, and the
+ * Participants lost meanwhile. The rules take each roll message once, so rolls already taken change nothing.
+ */
+export function catchUp(): void {
+  if (!game.users.activeGM?.isSelf) return;
+  for (const message of game.messages) recordResponse(message);
+  excuseLost();
+}
+
+/** A GM who leaves may leave rolls unrecorded, so the next active GM catches up. */
+export function onUserConnected(user: User.Implementation, connected: boolean): void {
+  if (user.isGM && !connected) catchUp();
+}
+
+/** Excuses every Participant whose actor is deleted, or whose last player owner is gone. */
+export function excuseLost(): void {
+  if (!game.users.activeGM?.isSelf) return;
+  for (const card of game.messages) {
+    for (const participant of card.getFlag(moduleId, "request")?.participants ?? []) {
+      const actor = fromUuidSync(participant.uuid) as Actor.Implementation | null;
+      const lost = lostReason(participant, actor && { playerOwned: playerOwners(actor).length > 0 });
+      if (lost) updateCard(card.id!, { type: "participantExcused", participant: participant.uuid, lost });
+    }
+  }
+}
+
+/**
+ * Applies an event to a card's stored state. Only the active GM writes cards (ADR-0001), so another GM's action is
+ * sent to it. An edit passes the card's new `whisper` (from `cardWhisper`), written only if the rules apply the edit.
  */
 export function updateCard(cardId: string, event: RollRequestEvent, whisper?: string[]): void {
-  writes = writes
-    .then(() => write(cardId, event, whisper))
-    .catch((error: unknown) => console.error(`${moduleId} | Could not update a Roll Request`, error));
+  const gm = game.users.activeGM;
+  if (gm && !gm.isSelf) {
+    gm.query(`${moduleId}.updateCard`, { cardId, event, whisper }).catch(logError);
+    return;
+  }
+  enqueue({ cardId, event, whisper });
+}
+
+/** A card change sent by another GM. Players never send one, and are refused. */
+export function onUpdateCardQuery(update: CardUpdate, { user }: CONFIG.QueryContext): void {
+  if (user.isGM) enqueue(update);
+}
+
+// One write at a time, so two events arriving together cannot overwrite each other.
+function enqueue({ cardId, event, whisper }: CardUpdate): void {
+  writes = writes.then(() => write(cardId, event, whisper)).catch(logError);
 }
 
 async function write(cardId: string, event: RollRequestEvent, whisper?: string[]): Promise<void> {
@@ -33,5 +80,21 @@ async function write(cardId: string, event: RollRequestEvent, whisper?: string[]
   const request = card?.getFlag(moduleId, "request");
   if (!card || !request) return;
   const next = apply(request, event);
-  if (next !== request) await card.update({ flags: { [moduleId]: { request: next } }, ...(whisper && { whisper }) });
+  if (next === request) return;
+  await card.update({ flags: { [moduleId]: { request: next } }, ...(whisper && { whisper }) });
+  if ("response" in event) tellRefused(request, event);
+}
+
+/** Tells the Responder of a roll the card did not record that it was not, and why. */
+function tellRefused(request: RollRequest, event: ResponseEvent): void {
+  const reason = refusal(request, event);
+  const message = game.messages.get(event.response.message);
+  if (!reason || !message?.author?.active) return;
+  // A Participant removed from the card is named as its roll message names its speaker.
+  const name = request.participants.find((p) => p.uuid === event.response.participant)?.name ?? message.alias;
+  message.author.query(`${moduleId}.notRecorded`, { name, reason }).catch(logError);
+}
+
+function logError(error: unknown): void {
+  console.error(`${moduleId} | Could not update a Roll Request`, error);
 }

@@ -55,6 +55,8 @@ interface ComposerContext {
     /** The weapon select's value: the kind of attack, or the id of the weapon the GM names. */
     weapon?: string;
     weapons: SelectOption[];
+    isDice: boolean;
+    formulaInvalid: boolean;
     settings: SettingInput[];
   })[];
   /** Set when the card being edited has a Response: its Requested Rolls can no longer change. */
@@ -199,6 +201,9 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
         isWeapon: roll.kind === "weapon",
         weapon: roll.item?.id ?? roll.attack,
         weapons: this.#weaponOptions(roll),
+        isDice: roll.kind === "dice",
+        formula: roll.formula ?? defaultFormula,
+        formulaInvalid: !validFormula(roll),
         settings: fields.map((field) => ({
           field,
           label: game.i18n.localize(`ask-for-rolls.composer.${field}`),
@@ -215,6 +220,7 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
         characteristic: "ask-for-rolls.composer.characteristicTest",
         skill: "ask-for-rolls.composer.skillTest",
         weapon: "ask-for-rolls.composer.weaponTest",
+        dice: "ask-for-rolls.composer.diceRoll",
       },
       characteristics,
       skills: Object.fromEntries(skills.map((name) => [name, name])),
@@ -237,11 +243,16 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
     };
   }
 
-  /** The Participants' marks follow every change. A Requested Roll's kind also decides its next field. */
+  /**
+   * The Participants' marks follow every change. A Requested Roll's kind also decides its next fields, and a Dice
+   * Roll's formula whether it shows an error.
+   */
   override _onChangeForm(formConfig: ApplicationV2.FormConfiguration, event: Event): void {
     super._onChangeForm(formConfig, event);
     this.#readForm();
-    const kind = event.target instanceof HTMLSelectElement && event.target.name.endsWith(".kind");
+    const { target } = event;
+    if (target instanceof HTMLInputElement && target.name.endsWith(".formula")) markFormula(target);
+    const kind = target instanceof HTMLSelectElement && target.name.endsWith(".kind");
     void this.render({ parts: kind ? ["participants", "request"] : ["participants"] });
   }
 
@@ -411,6 +422,11 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
     if (!this.#participants.length) return;
     // Disabled fields are not submitted, so the form holds Requested Rolls only if it let the GM change them.
     const rollsOffered = this.#readForm(formData).rolls !== undefined;
+    // A thrown error keeps the composer open and shows as a notification (application.mjs:2159-2175).
+    const invalid = this.#rolls.findIndex((roll) => !validFormula(roll));
+    if (invalid !== -1) {
+      throw new Error(game.i18n.format("ask-for-rolls.composer.formulaRefused", { number: invalid + 1 }));
+    }
     if (this.#card) {
       await this.#save(this.#card, rollsOffered);
       return;
@@ -460,6 +476,31 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
 /** An empty characteristic or skill shows the list's first option, and the form then supplies it. */
 function newRoll(): RequestedRoll {
   return { id: foundry.utils.randomID(), kind: "characteristic", characteristic: "", difficulty: "challenging" };
+}
+
+/** A Dice Roll starts on this formula, so that choosing it never shows an error. */
+const defaultFormula = "1d10";
+
+/** A Dice Roll's formula must be one Foundry can roll. A Test has none. */
+function validFormula({ kind, formula = defaultFormula }: RequestedRoll): boolean {
+  return kind !== "dice" || Roll.validate(formula);
+}
+
+/**
+ * Shows or hides a formula's error in place. A redraw would replace the field while it loses focus: the focus would
+ * drop to the page, and a click on the next control would be lost.
+ */
+function markFormula(input: HTMLInputElement): void {
+  const error = document.getElementById(`${input.id}-error`);
+  if (!error) return;
+  error.hidden = Roll.validate(input.value);
+  if (error.hidden) {
+    input.removeAttribute("aria-invalid");
+    input.removeAttribute("aria-describedby");
+  } else {
+    input.setAttribute("aria-invalid", "true");
+    input.setAttribute("aria-describedby", error.id);
+  }
 }
 
 export function openComposer(): void {
@@ -523,7 +564,7 @@ async function findSkill(name: string): Promise<SkillLookup[string]> {
 }
 
 /** The players who own an actor. An actor with none is an NPC. */
-function playerOwners(actor: ActorDocument): User.Implementation[] {
+export function playerOwners(actor: ActorDocument): User.Implementation[] {
   return game.users.filter((user) => !user.isGM && actor.testUserPermission(user, "OWNER"));
 }
 
