@@ -909,7 +909,6 @@ function totalsOf(roll: RequestedRoll, responses: readonly Response[], outcomes:
     .sort((a, b) => b.total - a.total);
 }
 
-/** Each Requested Roll, with the Participant's Response to it if there is one. */
 /** A Requested Roll, with a Participant's Response to it if there is one. */
 interface Answer {
   roll: RequestedRoll;

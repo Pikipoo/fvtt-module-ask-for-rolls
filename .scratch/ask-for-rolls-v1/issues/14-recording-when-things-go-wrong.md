@@ -67,7 +67,7 @@ Verified live on 2026-12-04 in `fvtt-dev-world-1` (Foundry 14.371, `wfrp4e` 10.2
 - **Only partly tested live:**
   - Deleting an unlinked token is hooked (`deleteToken`) but wasn't tested, because a test token would change a scene that players see.
   - `deleteUser` wasn't tested either.
-  - A deleted scene, or a player made GM, isn't hooked. Both are caught at the next catch-up.
+  - A player made GM isn't hooked. It is caught at the next catch-up. A deleted scene is hooked since the audit below.
 - **When the active GM changes,** the old active GM's client may still finish its queued writes while the new one starts. Both write the whole `request` flag, so one change can be lost in that moment.
 - **Cards sent before `handled` existed** hold only their Responses. At catch-up, they could record again a roll that a Reset cleared. v1 is unreleased, so no migration was added.
 - **Who receives a whispered card doesn't follow ownership changes (ticket 09).** A Private or GM-only card stays whispered to a player who lost ownership.
@@ -79,3 +79,8 @@ Verified live on 2026-12-04 in `fvtt-dev-world-1` (Foundry 14.371, `wfrp4e` 10.2
 **Code review, 2026-12-05.**
 - **A roll whose card was deleted is announced.** When a GM deletes the card while a Responder's dialog is open, the active GM now tells the roll's author that it wasn't recorded, as for any refused roll (`write`, `recorder.ts`). Catch-up still leaves such rolls alone.
 - **Only a GM's card counts.** Every reader of a card goes through `readRequest` (`card-message.ts`), which honours only a message a GM posted, so a player can't forge a Roll Request that clients draw and the active GM records into. A roll message is recorded only when its author is a GM or an owner of the Participant's actor (`mayAnswer`, `recorder.ts`).
+
+**Audit, 2026-12-05.**
+- **A deleted scene Excuses its token Participants.** Foundry fires no `deleteToken` for the tokens of a deleted scene (Foundry 14.371 client-backend.mjs:432-477), so `deleteScene` now runs `excuseLost` too. Live: a card asking two unlinked NPC tokens on a test scene; deleting the scene Excused the Pending one as "Excused, actor deleted", and the card became Complete.
+- **A card follows a deleted roll message.** `refreshCard` now also runs on `deleteChatMessage`, so the card drops that Outcome and its total at once; before, only the Roll Requests window did. It redraws only a card the log has drawn (`logged`), as `refreshCards` does, so an old card no longer jumps to the bottom of the log when one of its roll messages changes. Live: both, on a Dice Roll.
+- **Tests for the write queue, the roll message reader and Draft sending** (`recorder.test.ts`, `roll-message.test.ts`, `drafts.test.ts`). Each failed when the code it guards was broken by hand: unqueued card writes lost a roll, a missing owner check recorded a non-owner's roll, and unqueued Draft changes sent a Draft twice.

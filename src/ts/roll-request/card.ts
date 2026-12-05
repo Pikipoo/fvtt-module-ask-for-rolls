@@ -99,11 +99,15 @@ export function refreshCards(user: User.Implementation): void {
   }
 }
 
-/** "Add SL" and edits change a roll message in place, so the card it answers draws its Outcome again. */
+/**
+ * "Add SL" and edits change a roll message in place, and a GM may delete one, so the card it answers draws its Outcome
+ * again. A card deleted in the same batch is already gone from `game.messages` (Foundry 14.371 client-backend.mjs:462-465).
+ */
 export function refreshCard(message: ChatMessage.Implementation): void {
   const mark = readMark(message);
   const card = mark && game.messages.get(mark.card);
-  if (card && readRequest(card)) void ui.chat.updateMessage(card);
+  // As in `refreshCards`: redrawing a card the log has not drawn would add it to the log.
+  if (card?.logged && readRequest(card)) void ui.chat.updateMessage(card);
 }
 
 function prompt(card: string, request: RollRequest, { participant, roll }: DOMStringMap): void {

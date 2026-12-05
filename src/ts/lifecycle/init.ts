@@ -88,6 +88,7 @@ function registerHooks(): void {
   Hooks.on("preUpdateChatMessage", passPreviousState);
   Hooks.on("updateChatMessage", notifyUpdated);
   Hooks.on("updateChatMessage", refreshCard);
+  Hooks.on("deleteChatMessage", refreshCard);
   Hooks.on("createChatMessage", refreshManager);
   Hooks.on("updateChatMessage", refreshManager);
   Hooks.on("deleteChatMessage", refreshManager);
@@ -97,6 +98,8 @@ function registerHooks(): void {
   Hooks.on("userConnected", redrawManager);
   Hooks.on("deleteActor", excuseLost);
   Hooks.on("deleteToken", excuseLost);
+  // Deleting a scene fires no deleteToken for its tokens (Foundry 14.371 client-backend.mjs:432-477).
+  Hooks.on("deleteScene", excuseLost);
   Hooks.on("deleteUser", excuseLost);
   Hooks.on("updateActor", (_actor, changed) => {
     if ("ownership" in changed) excuseLost();
