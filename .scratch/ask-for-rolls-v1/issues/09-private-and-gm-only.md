@@ -71,3 +71,7 @@ The error persisted with the module's render hook removed, so any blind Test tri
 - **Open shows that hidden Participants exist.** A player whose rows are all Done still sees Open while an NPC is Pending. The Roll Request is not Complete, so this is correct, but it reveals that hidden Participants exist.
 - **Co-owners:** under Private, every player who owns a Participant sees its Outcomes.
 - **Not verified live: Assistant GMs.** `User#isGM` includes them, so the card is whispered to them and they see every Outcome. The world has no Assistant GM user, and this ticket did not need one.
+
+**Code review, 2026-12-05.**
+- **An NPC's rolls are GM-only under every Outcome Visibility.** The user decided that story 62 wins over the visibility table: an NPC Participant's roll is a blind roll whispered to the GMs, whatever the card's Outcome Visibility, and the Reveal leaves it hidden. Its Responses take the visibility `gmOnly` (`visibilityFor`, `rules.ts`), and the spec's visibility mapping says so.
+- **A Private Outcome shows only to its Responder and the GMs** (stories 52, 54 and 61). The Responder is the user whose roll message answered. A co-owner, or an owner whose roll a GM made, sees "Rolled", as chat shows that roll message to the GMs and its roller alone. This replaces the "Co-owners" note above.

@@ -75,3 +75,7 @@ Verified live on 2026-12-04 in `fvtt-dev-world-1` (Foundry 14.371, `wfrp4e` 10.2
 - **Not from this module:**
   - Creating the test actors threw `Cannot read properties of undefined (reading 'toLowerCase')` in another package's `createActor` hook.
   - Each load logs `Class WFRP4eActiveEffectModel must define a changes field in its schema`.
+
+**Code review, 2026-12-05.**
+- **A roll whose card was deleted is announced.** When a GM deletes the card while a Responder's dialog is open, the active GM now tells the roll's author that it wasn't recorded, as for any refused roll (`write`, `recorder.ts`). Catch-up still leaves such rolls alone.
+- **Only a GM's card counts.** Every reader of a card goes through `readRequest` (`card-message.ts`), which honours only a message a GM posted, so a player can't forge a Roll Request that clients draw and the active GM records into. A roll message is recorded only when its author is a GM or an owner of the Participant's actor (`mayAnswer`, `recorder.ts`).

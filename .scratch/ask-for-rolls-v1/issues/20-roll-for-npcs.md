@@ -46,3 +46,5 @@ Verified live on 2026-12-05 in `fvtt-dev-world-1` (Foundry 14.371, `wfrp4e` 10.2
 - **The guard is per client and ends with the batch.** Two GMs pressing at once, or a click between the last roll's message and its Response, would roll an NPC twice. The second roll card stays in chat, and first Response wins (ticket 14) refuses it with the "not recorded" toast. Not seen live: the button came back disabled each time.
 - **A roll that throws** is logged, and the other NPCs still roll. Not seen live.
 - **In the chat log, each redraw drops the focus**, as after any **Roll**. Left to ticket 21's keyboard pass. Not checked live.
+
+**Code review, 2026-12-05.** An NPC's rolls are now blind rolls whispered to the GMs under every Outcome Visibility (ticket 09's review note), from **Roll for NPCs** and from its own **Roll** alike. The window's roll above, on the Private card `mPkyjyZWjzJSyZVv`, would now be `blindroll` rather than `gmroll`.

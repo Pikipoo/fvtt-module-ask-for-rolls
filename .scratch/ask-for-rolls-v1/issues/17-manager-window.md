@@ -63,3 +63,5 @@ So `openManager`, unbound and restricted to GMs like the composer's, is the only
 - **The progress counts Done only.** An Excused Participant counts in the total but not as Done, so an Open Roll Request with one Pending and one Excused Participant reads "0 of 2 Done".
 - **Show in chat can't show a card the chat log hides.** A Private or GM-only card is whispered to the users who were GMs when it was sent (`composer.ts` `cardWhisper`). A user made GM later sees it in the window, but not in the chat log (`client/documents/chat-message.mjs:101-107`).
 - **Ticket 18:** `_onRender` touches only `[data-card]` entries, so a `drafts` part can go beside `requests`.
+
+**Code review, 2026-12-05.** The user decided to keep `openManager`. PRODUCT.md and the spec's Settings line now list both key bindings, and so does the README's Configuration table.
