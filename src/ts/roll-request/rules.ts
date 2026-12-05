@@ -13,6 +13,8 @@ export interface Participant {
   lost?: LostReason;
   /** The Requested Rolls its actor could not make as asked when the GM sent them (`checkRolls`). */
   checks?: RollChecks;
+  /** When a GM last reminded its owners, in milliseconds since the epoch. Its owners' clients notice the change. */
+  remindedAt?: number;
 }
 
 export type LostReason = "actorDeleted" | "ownerLost";
@@ -118,6 +120,10 @@ export type RollRequestEvent =
   | { type: "responseRerolled"; response: Omit<Response, "visibility">; previous: string }
   | { type: "responseReset"; participant: string; roll: string }
   | { type: "participantExcused"; participant: string; lost?: LostReason }
+  /** `at` is when the GM reminded it, in milliseconds since the epoch. */
+  | { type: "participantReminded"; participant: string; at: number }
+  /** "Remind all": every Pending Participant. */
+  | { type: "rollRequestReminded"; at: number }
   | { type: "rollRequestCancelled" }
   | { type: "rollRequestEdited"; edit: RollRequestEdit };
 
@@ -167,6 +173,10 @@ export interface RowView {
   /** One per Requested Roll, in the card's order. */
   rolls: RollView[];
   canExcuse: boolean;
+  /** A GM may remind its owners: it is Pending, and one of its owners is connected to hear it. */
+  canRemind: boolean;
+  /** Present only for a GM, while it is Pending and none of its owners is connected to roll for it. */
+  offline?: true;
   /** Why it was Excused, when no GM chose to. */
   lost?: LostReason;
 }
@@ -183,6 +193,8 @@ export interface RollRequestView {
   canCancel: boolean;
   canEdit: boolean;
   canDuplicate: boolean;
+  /** "Remind all": a GM may remind the owners of every Pending Participant, since one of them can be reminded. */
+  canRemindAll: boolean;
 }
 
 /** The system dialog's initial fields for a Requested Roll: the GM's settings under the world's Test Rules. */
@@ -306,6 +318,10 @@ export function apply(state: RollRequest, event: RollRequestEvent): RollRequest 
       return reset(state, event.participant, event.roll);
     case "participantExcused":
       return excuse(state, event.participant, event.lost);
+    case "participantReminded":
+      return remind(state, [event.participant], event.at);
+    case "rollRequestReminded":
+      return remind(state, state.participants.map((p) => p.uuid), event.at);
     case "rollRequestCancelled":
       return requestStatus(state) === "open" ? { ...state, cancelled: true } : state;
     case "rollRequestEdited":
@@ -409,8 +425,34 @@ function excuse(state: RollRequest, uuid: string, lost?: LostReason): RollReques
   return { ...state, participants: state.participants.map((p) => (p === participant ? excused : p)) };
 }
 
-export function view(state: RollRequest, viewer: Viewer, outcomes: Outcomes): RollRequestView {
-  const rows = state.participants.filter((p) => seesRow(viewer, p)).map((p) => rowView(state, p, viewer, outcomes));
+/**
+ * Marks when a GM reminded the owners of these Participants, so that their clients notify them (`notices`). Only a
+ * Pending Participant is waited on, and an NPC has no player to remind.
+ */
+function remind(state: RollRequest, uuids: readonly string[], at: number): RollRequest {
+  const reminded = (p: Participant) => uuids.includes(p.uuid) && remindable(state, p);
+  if (!state.participants.some(reminded)) return state;
+  return { ...state, participants: state.participants.map((p) => (reminded(p) ? { ...p, remindedAt: at } : p)) };
+}
+
+/** Whether a GM waits on a Participant's player owners to roll for it. An NPC is the GM's to roll. */
+function remindable(state: RollRequest, participant: Participant): boolean {
+  return !state.cancelled && !participant.npc && participantStatus(state, participant) === "pending";
+}
+
+/**
+ * What a viewer sees of a card, given the Outcomes read from its roll messages and the Participants none of whose
+ * player owners is connected.
+ */
+export function view(
+  state: RollRequest,
+  viewer: Viewer,
+  outcomes: Outcomes,
+  offline: readonly string[] = [],
+): RollRequestView {
+  const rows = state.participants
+    .filter((p) => seesRow(viewer, p))
+    .map((p) => rowView(state, p, viewer, outcomes, offline));
   const shown = rows.map((row) => row.uuid);
   const seen = state.responses.filter((r) => shown.includes(r.participant) && seesOutcome(viewer, r));
   // A Dice Roll comes to a total, with no success or failure, so the tally counts the Tests alone.
@@ -432,6 +474,7 @@ export function view(state: RollRequest, viewer: Viewer, outcomes: Outcomes): Ro
     canEdit: viewer.isGM && status === "open",
     // Duplicate re-asks in a new Roll Request, so it suits a finished one too.
     canDuplicate: viewer.isGM,
+    canRemindAll: rows.some((row) => row.canRemind),
   };
 }
 
@@ -439,6 +482,8 @@ export function view(state: RollRequest, viewer: Viewer, outcomes: Outcomes): Ro
 export interface Notices {
   /** Names of the Participants newly waiting on the viewer's roll. A GM is never prompted. */
   prompts: string[];
+  /** Names of the Participants still waiting on the viewer's roll that a GM has just reminded. */
+  reminders: string[];
   /** The Roll Request has just become Complete. Only a GM is told. */
   complete: boolean;
 }
@@ -447,16 +492,22 @@ export function notices(state: RollRequest, viewer: Viewer, previous?: RollReque
   if (viewer.isGM) {
     return {
       prompts: [],
+      reminders: [],
       complete: previous !== undefined && requestStatus(previous) === "open" && requestStatus(state) === "complete",
     };
   }
   const waited = new Set(previous && waitingOn(previous, viewer).map((row) => row.uuid));
+  const waiting = waitingOn(state, viewer);
+  const reminded = (uuid: string) => remindedAt(state, uuid) !== remindedAt(previous, uuid);
   return {
-    prompts: waitingOn(state, viewer)
-      .filter((row) => !waited.has(row.uuid))
-      .map((row) => row.name),
+    prompts: waiting.filter((row) => !waited.has(row.uuid)).map((row) => row.name),
+    reminders: waiting.filter((row) => waited.has(row.uuid) && reminded(row.uuid)).map((row) => row.name),
     complete: false,
   };
+}
+
+function remindedAt(state: RollRequest | undefined, uuid: string): number | undefined {
+  return state?.participants.find((p) => p.uuid === uuid)?.remindedAt;
 }
 
 /** The rows with a Prompt still enabled for the viewer. */
@@ -469,7 +520,13 @@ function requestStatus(state: RollRequest): RollRequestView["status"] {
   return state.participants.every((p) => participantStatus(state, p) !== "pending") ? "complete" : "open";
 }
 
-function rowView(state: RollRequest, participant: Participant, viewer: Viewer, outcomes: Outcomes): RowView {
+function rowView(
+  state: RollRequest,
+  participant: Participant,
+  viewer: Viewer,
+  outcomes: Outcomes,
+  offline: readonly string[],
+): RowView {
   const { uuid, name } = participant;
   const answers = answersOf(state, uuid);
   const status = participantStatus(state, participant);
@@ -488,7 +545,12 @@ function rowView(state: RollRequest, participant: Participant, viewer: Viewer, o
     if (response && resettable) entry.canReset = true;
     return entry;
   });
-  const row: RowView = { uuid, name, status, rolls, canExcuse: viewer.isGM && awaited };
+  const row: RowView = { uuid, name, status, rolls, canExcuse: viewer.isGM && awaited, canRemind: false };
+  // A GM waits on the owners of a Pending player Participant, and can remind them while one of them is connected.
+  if (viewer.isGM && remindable(state, participant)) {
+    if (offline.includes(uuid)) row.offline = true;
+    else row.canRemind = true;
+  }
   if (participant.lost) row.lost = participant.lost;
   if (state.completion === "all" && answers.length > 1 && status === "pending") {
     row.progress = { answered: countAnswered(answers), total: answers.length };

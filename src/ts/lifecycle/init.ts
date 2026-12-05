@@ -1,7 +1,7 @@
 import { openComposer } from "../composer/composer";
 import { moduleId } from "../constants";
-import { openManager, refreshManager } from "../manager/manager";
-import { loadCardTemplate, refreshCard, renderCard } from "../roll-request/card";
+import { openManager, redrawManager, refreshManager } from "../manager/manager";
+import { loadCardTemplate, refreshCard, refreshCards, renderCard } from "../roll-request/card";
 import { lockDialog } from "../roll-request/dialog-lock";
 import { notifyCreated, notifyNotRecorded, notifyUpdated, passPreviousState } from "../roll-request/notifications";
 import { excuseLost, onUpdateCardQuery, onUserConnected, recordResponse } from "../roll-request/recorder";
@@ -73,6 +73,8 @@ export function onInit(): void {
   Hooks.on("deleteChatMessage", refreshManager);
   Hooks.on("wfrp4e:createRollDialog", lockDialog);
   Hooks.on("userConnected", onUserConnected);
+  Hooks.on("userConnected", refreshCards);
+  Hooks.on("userConnected", redrawManager);
   Hooks.on("deleteActor", excuseLost);
   Hooks.on("deleteToken", excuseLost);
   Hooks.on("deleteUser", excuseLost);

@@ -265,18 +265,18 @@
     }
   }
 
-  // Excuse acts on the whole Participant, so it closes the row.
-  .excuse {
-    grid-column: 1 / -1;
-    justify-self: end;
-  }
-
-  // The GM's actions on the whole card: Edit, Duplicate and Cancel, under the summary.
+  // The GM's actions: Remind and Excuse act on the whole Participant, so they close its row. Remind all, Edit,
+  // Duplicate and Cancel act on the whole card, under the summary.
+  .row-actions,
   .card-actions {
     display: flex;
     flex-wrap: wrap;
     justify-content: flex-end;
     gap: 0.5rem;
+  }
+
+  .row-actions {
+    grid-column: 1 / -1;
   }
 
   .card-summary {

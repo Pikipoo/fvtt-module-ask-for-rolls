@@ -49,6 +49,7 @@ function twoRolls(completion: CompletionRule): RollRequest {
 
 const gm: Viewer = { isGM: true, owned: [] };
 const ingridsPlayer: Viewer = { isGM: false, owned: ["Actor.ingrid"] };
+const brunosPlayer: Viewer = { isGM: false, owned: ["Actor.bruno"] };
 
 const outcomes: Outcomes = {
   msgIngrid: { succeeded: true, label: "Success, +2 SL" },
@@ -87,6 +88,11 @@ function reroll(state: RollRequest, participant: string, message: string, previo
 
 function reset(state: RollRequest, participant: string, roll = "roll1"): RollRequest {
   return apply(state, { type: "responseReset", participant, roll });
+}
+
+/** A GM reminding one Participant's owners, at the given time. */
+function remind(state: RollRequest, participant: string, at = 1): RollRequest {
+  return apply(state, { type: "participantReminded", participant, at });
 }
 
 /** A GM's edit that changes only what `changes` names. */
@@ -1173,6 +1179,147 @@ describe("a player connecting", () => {
   });
 });
 
+describe("reminding a Participant", () => {
+  test("is announced to the player who owns it", () => {
+    expect(notices(remind(request, "Actor.ingrid"), ingridsPlayer, request).reminders).toEqual(["Ingrid"]);
+  });
+
+  test("is not announced to the owner of another Participant", () => {
+    expect(notices(remind(request, "Actor.ingrid"), brunosPlayer, request).reminders).toEqual([]);
+  });
+
+  test("is not announced to a GM", () => {
+    expect(notices(remind(request, "Actor.ingrid"), gm, request).reminders).toEqual([]);
+  });
+
+  test("is not announced as a new Prompt", () => {
+    expect(notices(remind(request, "Actor.ingrid"), ingridsPlayer, request).prompts).toEqual([]);
+  });
+
+  test("is not announced to a player who connects later, who hears of the Prompt waiting instead", () => {
+    const connecting = notices(remind(request, "Actor.ingrid"), ingridsPlayer);
+    expect(connecting).toMatchObject({ prompts: ["Ingrid"], reminders: [] });
+  });
+
+  test("is announced again at each reminder", () => {
+    const reminded = remind(request, "Actor.ingrid", 1);
+    expect(notices(remind(reminded, "Actor.ingrid", 2), ingridsPlayer, reminded).reminders).toEqual(["Ingrid"]);
+  });
+
+  test("once Done changes nothing", () => {
+    const ingridDone = respond(request, "Actor.ingrid", "msgIngrid");
+    expect(remind(ingridDone, "Actor.ingrid")).toBe(ingridDone);
+  });
+
+  test("that is an NPC changes nothing, since no player owns it", () => {
+    const withGoblin = { ...request, participants: [...request.participants, goblin] };
+    expect(remind(withGoblin, "Actor.goblin")).toBe(withGoblin);
+  });
+
+  test("of a Cancelled Roll Request changes nothing", () => {
+    const cancelled = cancel(request);
+    expect(remind(cancelled, "Actor.ingrid")).toBe(cancelled);
+  });
+});
+
+describe("reminding all Participants", () => {
+  const remindAll = (state: RollRequest) => apply(state, { type: "rollRequestReminded", at: 1 });
+
+  test("is announced to the owner of each Pending Participant", () => {
+    const reminded = remindAll(request);
+    expect(notices(reminded, ingridsPlayer, request).reminders).toEqual(["Ingrid"]);
+    expect(notices(reminded, brunosPlayer, request).reminders).toEqual(["Bruno"]);
+  });
+
+  test("names every Pending Participant a player owns in one notice", () => {
+    const both: Viewer = { isGM: false, owned: ["Actor.ingrid", "Actor.bruno"] };
+    expect(notices(remindAll(request), both, request).reminders).toEqual(["Ingrid", "Bruno"]);
+  });
+
+  test("is not announced to the owner of a Done Participant", () => {
+    const ingridDone = respond(request, "Actor.ingrid", "msgIngrid");
+    const reminded = remindAll(ingridDone);
+    expect(notices(reminded, ingridsPlayer, ingridDone).reminders).toEqual([]);
+    expect(notices(reminded, brunosPlayer, ingridDone).reminders).toEqual(["Bruno"]);
+  });
+
+  test("of a Complete Roll Request changes nothing", () => {
+    const complete = respond(respond(request, "Actor.ingrid", "msgIngrid"), "Actor.bruno", "msgBruno");
+    expect(remindAll(complete)).toBe(complete);
+  });
+});
+
+describe("the Remind control", () => {
+  test("is offered to a GM for each Pending Participant", () => {
+    const shown = view(respond(request, "Actor.ingrid", "msgIngrid"), gm, outcomes);
+    expect(shown.rows.map((row) => row.canRemind)).toEqual([false, true]);
+  });
+
+  test("is never offered to a player", () => {
+    expect(view(request, ingridsPlayer, {}).rows.map((row) => row.canRemind)).toEqual([false, false]);
+  });
+
+  test("is not offered for an NPC, which no player owns", () => {
+    const withGoblin = { ...request, participants: [...request.participants, goblin] };
+    expect(view(withGoblin, gm, {}).rows.map((row) => row.canRemind)).toEqual([true, true, false]);
+  });
+
+  test("is not offered for a Participant whose owners are all offline", () => {
+    expect(view(request, gm, {}, ["Actor.bruno"]).rows.map((row) => row.canRemind)).toEqual([true, false]);
+  });
+
+  test("is not offered once the Roll Request is Cancelled", () => {
+    expect(view(cancel(request), gm, {}).rows.map((row) => row.canRemind)).toEqual([false, false]);
+  });
+});
+
+describe("the Remind all control", () => {
+  test("is offered to a GM while a Participant can be reminded", () => {
+    expect(view(request, gm, {}, ["Actor.bruno"]).canRemindAll).toBe(true);
+  });
+
+  test("is not offered once no Pending Participant has an owner connected", () => {
+    expect(view(request, gm, {}, ["Actor.ingrid", "Actor.bruno"]).canRemindAll).toBe(false);
+  });
+
+  test("is not offered once the Roll Request is Complete", () => {
+    const complete = respond(respond(request, "Actor.ingrid", "msgIngrid"), "Actor.bruno", "msgBruno");
+    expect(view(complete, gm, outcomes).canRemindAll).toBe(false);
+  });
+
+  test("is never offered to a player", () => {
+    expect(view(request, ingridsPlayer, {}).canRemindAll).toBe(false);
+  });
+});
+
+describe("a Pending Participant whose owners are all offline", () => {
+  test("is marked on a GM's card", () => {
+    expect(view(request, gm, {}, ["Actor.bruno"]).rows.map((row) => row.offline)).toEqual([undefined, true]);
+  });
+
+  test("is no longer marked once one of its owners connects", () => {
+    expect(view(request, gm, {}, []).rows.map((row) => row.offline)).toEqual([undefined, undefined]);
+  });
+
+  test("is not marked for players", () => {
+    expect(view(request, ingridsPlayer, {}, ["Actor.bruno"]).rows[1]?.offline).toBeUndefined();
+  });
+
+  test("is not marked once Done", () => {
+    const brunoDone = respond(request, "Actor.bruno", "msgBruno");
+    expect(view(brunoDone, gm, outcomes, ["Actor.bruno"]).rows[1]?.offline).toBeUndefined();
+  });
+
+  test("is not marked when it is an NPC, which the GM rolls for", () => {
+    const withGoblin = { ...request, participants: [...request.participants, goblin] };
+    expect(view(withGoblin, gm, {}, ["Actor.goblin"]).rows[2]?.offline).toBeUndefined();
+  });
+
+  test("is not marked once the Roll Request is Cancelled", () => {
+    expect(view(cancel(request), gm, {}, ["Actor.bruno"]).rows[1]?.offline).toBeUndefined();
+  });
+});
+
 describe("completion", () => {
   const ingridDone = respond(request, "Actor.ingrid", "msgIngrid");
   const bothDone = respond(ingridDone, "Actor.bruno", "msgBruno");
@@ -1284,8 +1431,6 @@ function checked(rolls: RequestedRoll[], completion: CompletionRule = "any", all
     allowUntrained,
   };
 }
-
-const brunosPlayer: Viewer = { isGM: false, owned: ["Actor.bruno"] };
 
 describe("an untrained advanced skill", () => {
   test("can't be rolled while Allow untrained is off: its Prompt is disabled, with the reason", () => {

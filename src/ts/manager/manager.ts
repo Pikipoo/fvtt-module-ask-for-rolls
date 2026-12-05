@@ -125,6 +125,11 @@ export function refreshManager(message: ChatMessage.Implementation): void {
   if (message.getFlag(moduleId, "request") || readMark(message)) redraw();
 }
 
+/** Redraws the open window, whose cards mark the Participants whose owners are all offline. */
+export function redrawManager(): void {
+  redraw();
+}
+
 /**
  * Scrolls the chat log to a card. The log draws the newest messages, and older ones only as it is scrolled up
  * (Foundry 14.371 chat.mjs:293-332, 761), so it first draws the messages back to the card.
