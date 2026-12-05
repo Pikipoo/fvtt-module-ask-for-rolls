@@ -1,6 +1,6 @@
 <section class="ask-for-rolls card">
   <header class="card-header">
-    <h3 class="card-title">{{test}}</h3>
+    <h3 class="card-title">{{title}}</h3>
     {{#if note}}<p class="card-note">{{note}}</p>{{/if}}
   </header>
 
@@ -9,17 +9,31 @@
     <li class="card-row">
       <span class="card-name">{{name}}</span>
       <span class="status status-{{status}}"><i class="{{statusIcon}}" inert></i> {{statusLabel}}</span>
-      {{#if outcome}}
-      {{#if outcome.succeeded}}
-      <span class="outcome outcome-success"><i class="fa-solid fa-circle-check" inert></i> {{outcome.label}}</span>
-      {{else}}
-      <span class="outcome outcome-failure"><i class="fa-solid fa-circle-xmark" inert></i> {{outcome.label}}</span>
-      {{/if}}
-      {{/if}}
-      {{#if prompt}}
-      <button type="button" class="chat-button prompt" data-participant="{{uuid}}" data-roll="{{prompt.roll}}"
-              aria-label="{{promptLabel}}" {{#unless prompt.enabled}}disabled{{/unless}}>
-        <i class="fa-solid fa-dice-d10" inert></i> {{localize "ask-for-rolls.card.prompt"}}
+      {{#each rolls}}
+      <div class="card-roll">
+        <div class="card-result">
+          {{#if label}}<span class="roll-label">{{label}}</span>{{/if}}
+          {{#if outcome}}
+          {{#if outcome.succeeded}}
+          <span class="outcome outcome-success"><i class="fa-solid fa-circle-check" inert></i> {{outcome.label}}</span>
+          {{else}}
+          <span class="outcome outcome-failure"><i class="fa-solid fa-circle-xmark" inert></i> {{outcome.label}}</span>
+          {{/if}}
+          {{else if rolled}}
+          <span class="outcome outcome-hidden"><i class="fa-solid fa-eye-slash" inert></i> {{localize "ask-for-rolls.card.rolled"}}</span>
+          {{/if}}
+        </div>
+        {{#if prompt}}
+        <button type="button" class="chat-button prompt" data-participant="{{../uuid}}" data-roll="{{roll.id}}"
+                aria-label="{{promptLabel}}" {{#unless prompt.enabled}}disabled{{/unless}}>
+          <i class="fa-solid fa-dice-d10" inert></i> {{localize "ask-for-rolls.card.prompt"}}
+        </button>
+        {{/if}}
+      </div>
+      {{/each}}
+      {{#if canExcuse}}
+      <button type="button" class="chat-button excuse" data-participant="{{uuid}}" aria-label="{{excuseLabel}}">
+        <i class="fa-solid fa-user-slash" inert></i> {{localize "ask-for-rolls.card.excuse"}}
       </button>
       {{/if}}
     </li>
@@ -30,4 +44,10 @@
     <span class="status status-{{status}}"><i class="{{statusIcon}}" inert></i> {{statusLabel}}</span>
     {{#if tally}}<span class="card-tally">{{tally}}</span>{{/if}}
   </footer>
+
+  {{#if canCancel}}
+  <button type="button" class="chat-button cancel">
+    <i class="fa-solid fa-ban" inert></i> {{localize "ask-for-rolls.card.cancel"}}
+  </button>
+  {{/if}}
 </section>

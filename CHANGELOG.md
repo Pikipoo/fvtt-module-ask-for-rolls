@@ -6,8 +6,15 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
-- A composer for the GM, opened from the token controls or from a key you set in Configure Controls. The GM picks Participants, one characteristic Test and its difficulty, and adds an optional note.
+- A composer for the GM, opened from the token controls or from a key you set in Configure Controls. The GM picks Participants, one or more characteristic Tests with their difficulties, and adds an optional note.
 - A Roll Request chat card with a Roll button per Participant. Rolls go through the `wfrp4e` system's own dialog and roll card, and the card shows each Participant's status and Outcome, how many succeeded, and when the Roll Request is Complete.
+- With several Tests, a Completion Rule: each Participant rolls one of them, or all of them in any order. Each row shows every Outcome, and under *all* its progress, such as "Pending, 1 of 2".
+- Excuse and Cancel, on the card for GMs only. Excusing a Pending Participant stops waiting for it, and excusing the last one makes the Roll Request Complete. Cancelling asks first, then marks the card Cancelled: it keeps the Outcomes already in, disables every button, and records no later roll.
+- Outcome Visibility in the composer: Public, Private or GM-only.
+  - Private and GM-only whisper the card to the GMs and the Participants' owners. The Test dialog starts on a Private or Blind roll.
+  - Under Private, a player sees the Outcomes of its own actors. Under GM-only, it sees only "Rolled" on its own rows. Other players' rows show status only.
+  - Players never see NPC Participants' rows.
+  - The hiding is in Foundry's interface only: Foundry sends every chat message to every client.
 - Works under both the 4e and 5e Test Rules.
 
 ## [v0.3.0] - 2026-12-03

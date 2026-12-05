@@ -1,26 +1,39 @@
 import { moduleId } from "../constants";
 import { launch } from "./launcher";
+import { updateCard } from "./recorder";
 import { readOutcome } from "./roll-message";
-import { view, type Outcome, type Outcomes, type RequestedRoll, type RollRequest, type Viewer } from "./rules";
+import {
+  view,
+  type Outcome,
+  type Outcomes,
+  type RequestedRoll,
+  type RollRequest,
+  type RowView,
+  type Viewer,
+} from "./rules";
 
 const template = `modules/${moduleId}/templates/card.hbs`;
 
 const statusDisplay = {
   pending: { icon: "fa-solid fa-hourglass-half", label: "ask-for-rolls.card.pending" },
   done: { icon: "fa-solid fa-check", label: "ask-for-rolls.card.done" },
+  excused: { icon: "fa-solid fa-user-slash", label: "ask-for-rolls.card.excused" },
   open: { icon: "fa-solid fa-hourglass-half", label: "ask-for-rolls.card.open" },
   complete: { icon: "fa-solid fa-circle-check", label: "ask-for-rolls.card.complete" },
+  cancelled: { icon: "fa-solid fa-ban", label: "ask-for-rolls.card.cancelled" },
 } as const;
 
 export function loadCardTemplate(): Promise<unknown> {
   return foundry.applications.handlebars.getTemplate(template);
 }
 
-export async function postCard(request: RollRequest): Promise<void> {
+/** Posts the card, whispered to `whisper` (from `cardWhisper`), or to everyone when it is empty. */
+export async function postCard(request: RollRequest, whisper: string[]): Promise<void> {
   await ChatMessage.implementation.create({
     // Shown only where the module is not active: the card draws itself on render.
     content: `<p>${describeRolls(request)}</p>`,
     speaker: { alias: game.user.name },
+    whisper,
     flags: { [moduleId]: { request } },
   });
 }
@@ -40,12 +53,29 @@ export function renderCard(message: ChatMessage.Implementation, html: HTMLElemen
   for (const button of content.querySelectorAll<HTMLButtonElement>("button.prompt")) {
     button.addEventListener("click", () => prompt(message.id!, request, button.dataset));
   }
+  for (const button of content.querySelectorAll<HTMLButtonElement>("button.excuse")) {
+    button.addEventListener("click", () => excuse(message.id!, button.dataset));
+  }
+  content.querySelector("button.cancel")?.addEventListener("click", () => void cancel(message.id!));
 }
 
 function prompt(card: string, request: RollRequest, { participant, roll }: DOMStringMap): void {
   const requested = request.rolls.find((r) => r.id === roll);
   if (!participant || !requested) return;
-  void launch({ card, roll: requested.id, participant }, requested);
+  void launch({ card, roll: requested.id, participant }, requested, request.visibility);
+}
+
+function excuse(card: string, { participant }: DOMStringMap): void {
+  if (participant) updateCard(card, { type: "participantExcused", participant });
+}
+
+/** Cancelling is final, so it asks first. */
+async function cancel(card: string): Promise<void> {
+  const confirmed = await foundry.applications.api.DialogV2.confirm({
+    window: { title: "ask-for-rolls.card.cancel", icon: "fa-solid fa-ban" },
+    content: `<p>${game.i18n.localize("ask-for-rolls.card.cancelQuestion")}</p>`,
+  });
+  if (confirmed) updateCard(card, { type: "rollRequestCancelled" });
 }
 
 /** The current user as a viewer of a card: a GM, or a player with the Participants they own. */
@@ -57,25 +87,39 @@ export function currentViewer(request: RollRequest): Viewer {
 }
 
 function cardContext(request: RollRequest) {
+  // The roll messages reach every client (the server does not filter whispers): `view` decides what shows.
   const shown = view(request, currentViewer(request), readOutcomes(request));
-  const test = describeRolls(request);
+  const several = request.rolls.length > 1;
   return {
-    test,
+    // Several Requested Rolls are named on each row, so the title states the Completion Rule.
+    title: several ? game.i18n.localize(`ask-for-rolls.card.${request.completion}`) : describeRolls(request),
     note: request.note,
     rows: shown.rows.map((row) => ({
       ...row,
-      ...displayStatus(row.status),
-      promptLabel: game.i18n.format("ask-for-rolls.card.promptLabel", { test, name: row.name }),
+      ...displayStatus(row.status, row.progress),
+      rolls: row.rolls.map((entry) => {
+        const test = describeRoll(entry.roll);
+        return {
+          ...entry,
+          label: several ? test : "",
+          promptLabel: game.i18n.format("ask-for-rolls.card.promptLabel", { test, name: row.name }),
+        };
+      }),
+      excuseLabel: game.i18n.format("ask-for-rolls.card.excuseLabel", { name: row.name }),
     })),
     status: shown.status,
+    canCancel: shown.canCancel,
     ...displayStatus(shown.status),
     tally: shown.tally.responded ? game.i18n.format("ask-for-rolls.card.tally", shown.tally) : "",
   };
 }
 
-function displayStatus(status: keyof typeof statusDisplay) {
+function displayStatus(status: keyof typeof statusDisplay, progress?: RowView["progress"]) {
   const { icon, label } = statusDisplay[status];
-  return { statusIcon: icon, statusLabel: game.i18n.localize(label) };
+  const statusLabel = game.i18n.localize(label);
+  if (!progress) return { statusIcon: icon, statusLabel };
+  const withProgress = game.i18n.format("ask-for-rolls.card.progress", { status: statusLabel, ...progress });
+  return { statusIcon: icon, statusLabel: withProgress };
 }
 
 function readOutcomes(request: RollRequest): Outcomes {
@@ -88,8 +132,10 @@ function readOutcomes(request: RollRequest): Outcomes {
   return outcomes;
 }
 
+/** Names the Requested Rolls: "A or B" under *any*, "A and B" under *all*. */
 export function describeRolls(request: RollRequest): string {
-  return request.rolls.map(describeRoll).join(", ");
+  const type = request.completion === "any" ? "disjunction" : "conjunction";
+  return game.i18n.getListFormatter({ type }).format(request.rolls.map(describeRoll));
 }
 
 function describeRoll({ characteristic, difficulty }: RequestedRoll): string {
