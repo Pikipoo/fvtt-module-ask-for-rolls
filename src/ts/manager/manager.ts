@@ -4,6 +4,7 @@ import { deleteDraft, drafts, sendDraft } from "../drafts/drafts";
 import { askModal, controlSelector, loopFocus } from "../focus";
 import { readAloud } from "../read-aloud";
 import { currentViewer, describeRolls, drawCard, loadCardTemplate } from "../roll-request/card";
+import { readRequest } from "../roll-request/card-message";
 import { readMark } from "../roll-request/roll-message";
 import { view, type Draft } from "../roll-request/rules";
 import ApplicationV2 = foundry.applications.api.ApplicationV2;
@@ -60,7 +61,7 @@ export class Manager extends HandlebarsApplicationMixin(ApplicationV2) {
   override async _prepareContext(): Promise<ApplicationV2.RenderContext & ManagerContext> {
     await loadCardTemplate();
     const requests = game.messages.contents.flatMap((message) => {
-      const request = message.getFlag(moduleId, "request");
+      const request = readRequest(message);
       const shown = request && view(request, currentViewer(request), {});
       if (shown?.status !== "open") return [];
       return [{ id: message.id!, progress: game.i18n.format("ask-for-rolls.manager.progress", shown.progress) }];
@@ -166,7 +167,7 @@ const redraw = foundry.utils.debounce(() => void foundry.applications.instances.
 
 /** Keeps the open window live: a change to a card, or to a roll message that answers one, redraws it. */
 export function refreshManager(message: ChatMessage.Implementation): void {
-  if (message.getFlag(moduleId, "request") || readMark(message)) redraw();
+  if (readRequest(message) || readMark(message)) redraw();
 }
 
 /** Redraws the open window when its Drafts change, and as players come and go, which its cards mark. */

@@ -3,6 +3,7 @@ import { deleteDraft, saveDraft } from "../drafts/drafts";
 import { askModal, holdFocus, loopFocus } from "../focus";
 import { readAloud } from "../read-aloud";
 import { describeCheck, postCard, rollName, type CheckMark } from "../roll-request/card";
+import { cardRequest } from "../roll-request/card-message";
 import { heldItems, snapshot, worldTestRules } from "../roll-request/launcher";
 import { updateCard } from "../roll-request/recorder";
 import {
@@ -240,7 +241,7 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
   override async _prepareContext(): Promise<ApplicationV2.RenderContext & ComposerContext> {
     const count = this.#participants.length;
     const { characteristics, difficultyLabels } = game.wfrp4e.config;
-    const edited = this.#card ? game.messages.get(this.#card)?.getFlag(moduleId, "request") : undefined;
+    const edited = this.#card ? cardRequest(this.#card) : undefined;
     const rollsLocked = edited ? !editable(edited).rolls : false;
     // The settings follow the world's Test Rules, as the system's dialog does.
     const fields = settingFields[worldTestRules()];
@@ -548,7 +549,7 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
 
   /** Writes the edit to its card. The rules apply only what may still change, so the GM is told what was not saved. */
   async #save(card: string, rollsOffered: boolean): Promise<void> {
-    const request = game.messages.get(card)?.getFlag(moduleId, "request");
+    const request = cardRequest(card);
     const allowed = request && editable(request);
     if (!request || !allowed?.request) {
       readAloud(ui.notifications.warn("ask-for-rolls.composer.notOpen", { localize: true }));

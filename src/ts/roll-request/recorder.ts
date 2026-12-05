@@ -1,5 +1,7 @@
+import { actorOf } from "../actors";
 import { playerOwners } from "../composer/composer";
 import { moduleId } from "../constants";
+import { cardRequest, readRequest } from "./card-message";
 import { readMark, readRerolled, revealUpdate } from "./roll-message";
 import {
   apply,
@@ -24,14 +26,20 @@ export interface CardUpdate {
 export function recordResponse(message: ChatMessage.Implementation): void {
   if (!game.users.activeGM?.isSelf) return;
   const mark = readMark(message);
-  const responder = message.author?.id;
-  if (!mark || !responder) return;
-  const response = { participant: mark.participant, roll: mark.roll, message: message.id!, responder };
+  const author = message.author;
+  // The mark is data the roll's author writes, so only a GM or an owner of the Participant answers for it.
+  if (!mark || !author?.id || !mayAnswer(author, mark.participant)) return;
+  const response = { participant: mark.participant, roll: mark.roll, message: message.id!, responder: author.id };
   const previous = readRerolled(message);
   updateCard(
     mark.card,
     previous ? { type: "responseRerolled", response, previous } : { type: "responseRecorded", response },
   );
+}
+
+/** Whether a user may answer for a Participant: a GM, or an owner of its actor, as its Prompt shows to them. */
+function mayAnswer(user: User.Implementation, participant: string): boolean {
+  return user.isGM || !!actorOf(participant)?.testUserPermission(user, "OWNER");
 }
 
 /**
@@ -43,7 +51,7 @@ export function catchUp(): void {
   if (!game.users.activeGM?.isSelf) return;
   for (const message of game.messages) {
     const mark = readMark(message);
-    if (mark && game.messages.has(mark.card)) recordResponse(message);
+    if (mark && cardRequest(mark.card)) recordResponse(message);
   }
   excuseLost();
 }
@@ -57,7 +65,7 @@ export function onUserConnected(user: User.Implementation, connected: boolean): 
 export function excuseLost(): void {
   if (!game.users.activeGM?.isSelf) return;
   for (const card of game.messages) {
-    for (const participant of card.getFlag(moduleId, "request")?.participants ?? []) {
+    for (const participant of readRequest(card)?.participants ?? []) {
       const actor = fromUuidSync(participant.uuid) as Actor.Implementation | null;
       const lost = lostReason(participant, actor && { playerOwned: playerOwners(actor).length > 0 });
       if (lost) updateCard(card.id!, { type: "participantExcused", participant: participant.uuid, lost });
@@ -90,7 +98,7 @@ function enqueue({ cardId, event, whisper }: CardUpdate): void {
 
 async function write(cardId: string, event: RollRequestEvent, whisper?: string[]): Promise<void> {
   const card = game.messages.get(cardId);
-  const request = card?.getFlag(moduleId, "request");
+  const request = readRequest(card);
   if (!card || !request) {
     // A GM deleted the card while the Responder's dialog was open.
     if ("response" in event) tellRefused(undefined, event);

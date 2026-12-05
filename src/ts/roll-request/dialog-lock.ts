@@ -1,5 +1,6 @@
 import { moduleId } from "../constants";
 import { holdFocus, loopFocus } from "../focus";
+import { cardRequest } from "./card-message";
 import { worldTestRules } from "./launcher";
 import type { Mark } from "./roll-message";
 import { dialogFields, lockedFields } from "./rules";
@@ -20,7 +21,7 @@ export interface RollDialog {
 export function lockDialog(dialog: RollDialog): void {
   // Only the launcher puts the mark in a dialog's context.
   const mark = dialog.context.flags?.[moduleId] as Mark | undefined;
-  const request = mark && game.messages.get(mark.card)?.getFlag(moduleId, "request");
+  const request = mark && cardRequest(mark.card);
   if (!request) return;
   const rules = worldTestRules();
   const roll = request.rolls.find(({ id }) => id === mark.roll);

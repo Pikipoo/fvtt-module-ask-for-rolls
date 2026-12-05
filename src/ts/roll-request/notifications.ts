@@ -1,6 +1,7 @@
 import { moduleId } from "../constants";
 import { readAloud } from "../read-aloud";
 import { currentViewer, describeRolls } from "./card";
+import { readRequest } from "./card-message";
 import { notices, type Refusal, type RollRequest } from "./rules";
 
 // Every client reacts to card creation and updates, so notifications need no socket channel of their own.
@@ -15,17 +16,17 @@ interface CardUpdateOptions {
  * options goes to the server with the update (:275), which echoes it to every client's updateChatMessage (:314, :337).
  */
 export function passPreviousState(message: ChatMessage.Implementation, _changes: unknown, options: object): void {
-  const previous = message.getFlag(moduleId, "request");
+  const previous = readRequest(message);
   if (previous) (options as CardUpdateOptions)[moduleId] = { previous };
 }
 
 export function notifyCreated(message: ChatMessage.Implementation): void {
-  const request = message.getFlag(moduleId, "request");
+  const request = readRequest(message);
   if (request) notify(request);
 }
 
 export function notifyUpdated(message: ChatMessage.Implementation, _changed: unknown, options: object): void {
-  const request = message.getFlag(moduleId, "request");
+  const request = readRequest(message);
   const previous = (options as CardUpdateOptions)[moduleId]?.previous;
   if (request && previous) notify(request, previous);
 }
@@ -33,7 +34,7 @@ export function notifyUpdated(message: ChatMessage.Implementation, _changed: unk
 /** On connecting, one notification for every Prompt already waiting on the user. */
 export function notifyWaiting(): void {
   const names = game.messages.contents.flatMap((message) => {
-    const request = message.getFlag(moduleId, "request");
+    const request = readRequest(message);
     return request ? notices(request, currentViewer(request)).prompts : [];
   });
   if (names.length) {

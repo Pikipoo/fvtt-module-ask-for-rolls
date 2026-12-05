@@ -1,6 +1,7 @@
 import { Composer, playerOwners } from "../composer/composer";
 import { moduleId } from "../constants";
 import { askModal, holdFocus } from "../focus";
+import { readRequest } from "./card-message";
 import { launch } from "./launcher";
 import { updateCard } from "./recorder";
 import { readMark, readOutcome } from "./roll-message";
@@ -48,7 +49,7 @@ export async function postCard(request: RollRequest, whisper: string[]): Promise
 /** Draws the card for the current user from its stored state. Called from renderChatMessageHTML. */
 export function renderCard(message: ChatMessage.Implementation, html: HTMLElement): void {
   const content = html.querySelector<HTMLElement>(".message-content");
-  if (!content || !message.getFlag(moduleId, "request")) return;
+  if (!content || !readRequest(message)) return;
   // renderChatMessageHTML is not awaited (chat-message.mjs:449), so the template must already be compiled.
   if (!drawCard(message, content)) void loadCardTemplate().then(() => ui.chat.updateMessage(message));
   // The log puts the redrawn card in place of the old one once this hook returns (Foundry 14.371 chat.mjs:1140-1145).
@@ -60,7 +61,7 @@ export function renderCard(message: ChatMessage.Implementation, html: HTMLElemen
  * Manager window. False until the card's template is compiled.
  */
 export function drawCard(message: ChatMessage.Implementation, element: HTMLElement): boolean {
-  const request = message.getFlag(moduleId, "request");
+  const request = readRequest(message);
   const render = Handlebars.partials[template];
   if (!request || typeof render !== "function") return false;
   element.innerHTML = render(cardContext(request));
@@ -99,7 +100,7 @@ export function refreshCards(user: User.Implementation): void {
   if (!game.user.isGM || user.isGM) return;
   for (const message of game.messages) {
     // Redrawing a card that the log has not drawn would add it to the log (Foundry 14.371 chat.mjs:1395-1411).
-    if (message.logged && message.getFlag(moduleId, "request")) void ui.chat.updateMessage(message);
+    if (message.logged && readRequest(message)) void ui.chat.updateMessage(message);
   }
 }
 
@@ -107,7 +108,7 @@ export function refreshCards(user: User.Implementation): void {
 export function refreshCard(message: ChatMessage.Implementation): void {
   const mark = readMark(message);
   const card = mark && game.messages.get(mark.card);
-  if (card) void ui.chat.updateMessage(card);
+  if (card && readRequest(card)) void ui.chat.updateMessage(card);
 }
 
 function prompt(card: string, request: RollRequest, { participant, roll }: DOMStringMap): void {
