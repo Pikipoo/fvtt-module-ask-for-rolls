@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { apply, view, type Outcomes, type RollRequest, type Viewer } from "./rules";
+import { apply, view, type CompletionRule, type Outcomes, type RollRequest, type Viewer } from "./rules";
 
 const request: RollRequest = {
   participants: [
@@ -7,9 +7,22 @@ const request: RollRequest = {
     { uuid: "Actor.bruno", name: "Bruno" },
   ],
   rolls: [{ id: "roll1", characteristic: "ws", difficulty: "challenging" }],
+  completion: "any",
   note: "",
   responses: [],
 };
+
+/** Two Requested Rolls, a Strength Test and an Agility Test, under the given Completion Rule. */
+function twoRolls(completion: CompletionRule): RollRequest {
+  return {
+    ...request,
+    rolls: [
+      { id: "climb", characteristic: "s", difficulty: "challenging" },
+      { id: "dodge", characteristic: "ag", difficulty: "average" },
+    ],
+    completion,
+  };
+}
 
 const gm: Viewer = { isGM: true, owned: [] };
 const ingridsPlayer: Viewer = { isGM: false, owned: ["Actor.ingrid"] };
@@ -17,12 +30,13 @@ const ingridsPlayer: Viewer = { isGM: false, owned: ["Actor.ingrid"] };
 const outcomes: Outcomes = {
   msgIngrid: { succeeded: true, label: "Success, +2 SL" },
   msgBruno: { succeeded: false, label: "Failure, -1 SL" },
+  msgIngridDodge: { succeeded: false, label: "Failure, -3 SL" },
 };
 
-function respond(state: RollRequest, participant: string, message: string): RollRequest {
+function respond(state: RollRequest, participant: string, message: string, roll = "roll1"): RollRequest {
   return apply(state, {
     type: "responseRecorded",
-    response: { participant, roll: "roll1", message },
+    response: { participant, roll, message },
   });
 }
 
@@ -43,10 +57,10 @@ describe("recording a Response", () => {
     const shown = view(respond(request, "Actor.ingrid", "msgIngrid"), gm, outcomes);
     expect(shown.rows[0]).toMatchObject({
       status: "done",
-      outcome: { succeeded: true, label: "Success, +2 SL" },
+      rolls: [{ outcome: { succeeded: true, label: "Success, +2 SL" } }],
     });
     expect(shown.rows[1]).toMatchObject({ status: "pending" });
-    expect(shown.rows[1]?.outcome).toBeUndefined();
+    expect(shown.rows[1]?.rolls[0]?.outcome).toBeUndefined();
   });
 
   test("keeps the Roll Request Open while a Participant is Pending", () => {
@@ -90,20 +104,106 @@ describe("the tally", () => {
 
 describe("the Prompt", () => {
   test("is offered to a GM for every Participant", () => {
-    const prompts = view(request, gm, {}).rows.map((row) => row.prompt);
-    expect(prompts).toEqual([
-      { roll: "roll1", enabled: true },
-      { roll: "roll1", enabled: true },
-    ]);
+    const prompts = view(request, gm, {}).rows.map((row) => row.rolls[0]?.prompt);
+    expect(prompts).toEqual([{ enabled: true }, { enabled: true }]);
   });
 
   test("is offered to a player only for the Participants they own", () => {
-    const prompts = view(request, ingridsPlayer, {}).rows.map((row) => row.prompt);
-    expect(prompts).toEqual([{ roll: "roll1", enabled: true }, undefined]);
+    const prompts = view(request, ingridsPlayer, {}).rows.map((row) => row.rolls[0]?.prompt);
+    expect(prompts).toEqual([{ enabled: true }, undefined]);
   });
 
   test("is disabled once its Participant is Done", () => {
     const shown = view(respond(request, "Actor.ingrid", "msgIngrid"), ingridsPlayer, outcomes);
-    expect(shown.rows[0]?.prompt).toEqual({ roll: "roll1", enabled: false });
+    expect(shown.rows[0]?.rolls[0]?.prompt).toEqual({ enabled: false });
+  });
+
+  test("is offered for each Requested Roll", () => {
+    const entries = view(twoRolls("all"), ingridsPlayer, {}).rows[0]?.rolls;
+    expect(entries?.map((entry) => [entry.roll.id, entry.prompt])).toEqual([
+      ["climb", { enabled: true }],
+      ["dodge", { enabled: true }],
+    ]);
+  });
+});
+
+describe("the Completion Rule any", () => {
+  test("makes a Participant Done after one of the Requested Rolls", () => {
+    const answered = respond(twoRolls("any"), "Actor.ingrid", "msgIngridDodge", "dodge");
+    expect(view(answered, gm, outcomes).rows.map((row) => row.status)).toEqual(["done", "pending"]);
+  });
+
+  test("disables a Participant's other Prompts once it has rolled one", () => {
+    const answered = respond(twoRolls("any"), "Actor.ingrid", "msgIngridDodge", "dodge");
+    const prompts = view(answered, ingridsPlayer, outcomes).rows[0]?.rolls.map((entry) => entry.prompt);
+    expect(prompts).toEqual([{ enabled: false }, { enabled: false }]);
+  });
+
+  test("shows no progress, since one roll is enough", () => {
+    expect(view(twoRolls("any"), gm, {}).rows.map((row) => row.progress)).toEqual([undefined, undefined]);
+  });
+
+  test("makes the Roll Request Complete once every Participant has rolled one, whichever it chose", () => {
+    const ingridClimbed = respond(twoRolls("any"), "Actor.ingrid", "msgIngrid", "climb");
+    const answered = respond(ingridClimbed, "Actor.bruno", "msgBruno", "dodge");
+    expect(view(answered, gm, outcomes).status).toBe("complete");
+  });
+});
+
+describe("the Completion Rule all", () => {
+  // Ingrid makes her Strength Test, a success, then her Agility Test, a failure.
+  const ingridClimbed = respond(twoRolls("all"), "Actor.ingrid", "msgIngrid", "climb");
+  const ingridMadeBoth = respond(ingridClimbed, "Actor.ingrid", "msgIngridDodge", "dodge");
+
+  test("keeps a Participant Pending after one of the Requested Rolls", () => {
+    expect(view(ingridClimbed, gm, outcomes).rows[0]?.status).toBe("pending");
+  });
+
+  test("disables only the Prompt of the Requested Roll a Participant has made", () => {
+    const prompts = view(ingridClimbed, ingridsPlayer, outcomes).rows[0]?.rolls.map((entry) => entry.prompt);
+    expect(prompts).toEqual([{ enabled: false }, { enabled: true }]);
+  });
+
+  test.each([
+    ["climb", "dodge"],
+    ["dodge", "climb"],
+  ])("makes a Participant Done after its last Requested Roll, %s then %s", (first, second) => {
+    const once = respond(twoRolls("all"), "Actor.ingrid", "msgFirst", first);
+    const answered = respond(once, "Actor.ingrid", "msgSecond", second);
+    expect(view(answered, gm, outcomes).rows[0]?.status).toBe("done");
+  });
+
+  test("shows each Pending Participant's progress", () => {
+    expect(view(ingridClimbed, gm, outcomes).rows.map((row) => row.progress)).toEqual([
+      { answered: 1, total: 2 },
+      { answered: 0, total: 2 },
+    ]);
+  });
+
+  test("drops the progress once the Participant is Done", () => {
+    expect(view(ingridMadeBoth, gm, outcomes).rows[0]?.progress).toBeUndefined();
+  });
+
+  test("shows no progress for a single Requested Roll", () => {
+    expect(view({ ...request, completion: "all" }, gm, {}).rows[0]?.progress).toBeUndefined();
+  });
+
+  test("keeps the Roll Request Open until every Participant has made every Requested Roll", () => {
+    const brunoClimbed = respond(ingridMadeBoth, "Actor.bruno", "msgBruno", "climb");
+    expect(view(brunoClimbed, gm, outcomes).status).toBe("open");
+    const everyoneDone = respond(brunoClimbed, "Actor.bruno", "msgBrunoDodge", "dodge");
+    expect(view(everyoneDone, gm, outcomes).status).toBe("complete");
+  });
+
+  test("lists every Outcome of a Participant in the Summary", () => {
+    const shown = view(ingridMadeBoth, gm, outcomes).rows[0]?.rolls.map((entry) => entry.outcome);
+    expect(shown).toEqual([
+      { succeeded: true, label: "Success, +2 SL" },
+      { succeeded: false, label: "Failure, -3 SL" },
+    ]);
+  });
+
+  test("counts each Requested Roll a Participant made in the tally", () => {
+    expect(view(ingridMadeBoth, gm, outcomes).tally).toEqual({ succeeded: 1, responded: 2 });
   });
 });
