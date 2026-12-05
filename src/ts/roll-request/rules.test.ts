@@ -393,6 +393,18 @@ describe("cancelling a Roll Request", () => {
     expect(shown.tally).toEqual({ succeeded: 1, responded: 1 });
   });
 
+  test("shows the Participants it still waited for as cancelled, not Pending, so the record stays honest", () => {
+    const shown = view(cancel(respond(request, "Actor.ingrid", "msgIngrid")), ingridsPlayer, outcomes);
+    expect(shown.rows.map((row) => row.status)).toEqual(["done", "cancelled"]);
+  });
+
+  test("shows a Participant that made some of the Requested Rolls under all as cancelled, with its Outcomes", () => {
+    const climbed = cancel(respond(twoRolls("all"), "Actor.ingrid", "msgIngrid", "climb"));
+    const row = view(climbed, gm, outcomes).rows[0];
+    expect(row).toMatchObject({ status: "cancelled", rolls: [{ outcome: { label: "Success, +2 SL" } }, {}] });
+    expect(row?.progress).toBeUndefined();
+  });
+
   test("disables every Prompt", () => {
     const prompts = view(cancel(request), gm, {}).rows.map((row) => row.rolls[0]?.prompt);
     expect(prompts).toEqual([{ enabled: false }, { enabled: false }]);

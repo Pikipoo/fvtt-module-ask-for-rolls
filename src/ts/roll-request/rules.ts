@@ -235,10 +235,13 @@ export interface RollView extends RollCheck {
   canReset?: true;
 }
 
+type ParticipantStatus = "pending" | "done" | "excused";
+
 export interface RowView {
   uuid: string;
   name: string;
-  status: "pending" | "done" | "excused";
+  /** "cancelled" where the Participant was Pending when a GM cancelled the Roll Request. */
+  status: ParticipantStatus | "cancelled";
   /** Under *all*, while Pending: how many of the Requested Rolls it has made. */
   progress?: { answered: number; total: number };
   /** One per Requested Roll, in the card's order. */
@@ -756,14 +759,16 @@ function rowView(
     if (response && resettable) entry.canReset = true;
     return entry;
   });
-  const row: RowView = { uuid, name, status, rolls, canExcuse: viewer.isGM && awaited, canRemind: false };
+  // A Cancelled Roll Request no longer waits for anyone, so its record shows who it stopped waiting for.
+  const shownStatus = status === "pending" && state.cancelled ? "cancelled" : status;
+  const row: RowView = { uuid, name, status: shownStatus, rolls, canExcuse: viewer.isGM && awaited, canRemind: false };
   // A GM waits on the owners of a Pending player Participant, and can remind them while one of them is connected.
   if (viewer.isGM && remindable(state, participant)) {
     if (offline.includes(uuid)) row.offline = true;
     else row.canRemind = true;
   }
   if (participant.lost) row.lost = participant.lost;
-  if (state.completion === "all" && answers.length > 1 && status === "pending") {
+  if (state.completion === "all" && answers.length > 1 && awaited) {
     row.progress = { answered: countAnswered(answers), total: answers.length };
   }
   return row;
@@ -798,7 +803,7 @@ function seesOutcome(state: RollRequest, viewer: Viewer, { visibility, responder
   return visibility !== "gmOnly" && viewer.user === responder;
 }
 
-function participantStatus(state: RollRequest, participant: Participant): RowView["status"] {
+function participantStatus(state: RollRequest, participant: Participant): ParticipantStatus {
   if (participant.excused || !canAnswer(state, participant)) return "excused";
   const answered = countAnswered(answersOf(state, participant.uuid));
   const done = state.completion === "any" ? answered > 0 : answered === state.rolls.length;
