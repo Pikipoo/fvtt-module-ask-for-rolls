@@ -2,7 +2,15 @@ import { moduleId } from "../constants";
 import { launch } from "./launcher";
 import { updateCard } from "./recorder";
 import { readOutcome } from "./roll-message";
-import { view, type Outcome, type Outcomes, type RequestedRoll, type RollRequest, type RowView } from "./rules";
+import {
+  view,
+  type Outcome,
+  type Outcomes,
+  type RequestedRoll,
+  type RollRequest,
+  type RowView,
+  type Viewer,
+} from "./rules";
 
 const template = `modules/${moduleId}/templates/card.hbs`;
 
@@ -70,12 +78,17 @@ async function cancel(card: string): Promise<void> {
   if (confirmed) updateCard(card, { type: "rollRequestCancelled" });
 }
 
-function cardContext(request: RollRequest) {
+/** The current user as a viewer of a card: a GM, or a player with the Participants they own. */
+export function currentViewer(request: RollRequest): Viewer {
   const owned = request.participants
     .map((p) => p.uuid)
     .filter((uuid) => (fromUuidSync(uuid) as Actor.Implementation | null)?.isOwner);
+  return { isGM: game.user.isGM, owned };
+}
+
+function cardContext(request: RollRequest) {
   // The roll messages reach every client (the server does not filter whispers): `view` decides what shows.
-  const shown = view(request, { isGM: game.user.isGM, owned }, readOutcomes(request));
+  const shown = view(request, currentViewer(request), readOutcomes(request));
   const several = request.rolls.length > 1;
   return {
     // Several Requested Rolls are named on each row, so the title states the Completion Rule.
@@ -119,8 +132,10 @@ function readOutcomes(request: RollRequest): Outcomes {
   return outcomes;
 }
 
-function describeRolls(request: RollRequest): string {
-  return request.rolls.map(describeRoll).join(", ");
+/** Names the Requested Rolls: "A or B" under *any*, "A and B" under *all*. */
+export function describeRolls(request: RollRequest): string {
+  const type = request.completion === "any" ? "disjunction" : "conjunction";
+  return game.i18n.getListFormatter({ type }).format(request.rolls.map(describeRoll));
 }
 
 function describeRoll({ characteristic, difficulty }: RequestedRoll): string {

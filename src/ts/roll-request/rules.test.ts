@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import {
   apply,
   cardWhisper,
+  notices,
   rollMode,
   view,
   type CompletionRule,
@@ -460,4 +461,77 @@ describe("the Outcome Visibility", () => {
       ]);
     },
   );
+});
+
+describe("a new Prompt", () => {
+  test("is announced to the player who owns its Participant", () => {
+    expect(notices(request, ingridsPlayer).prompts).toEqual(["Ingrid"]);
+  });
+
+  test("is not announced to a player who owns none of its Participants", () => {
+    expect(notices(request, { isGM: false, owned: [] }).prompts).toEqual([]);
+  });
+
+  test("is not announced to a GM", () => {
+    expect(notices(request, gm).prompts).toEqual([]);
+  });
+
+  test("is not announced again when the card changes", () => {
+    const brunoDone = respond(request, "Actor.bruno", "msgBruno");
+    expect(notices(brunoDone, ingridsPlayer, request).prompts).toEqual([]);
+  });
+});
+
+describe("a player connecting", () => {
+  test("is told about the Prompts still waiting on their roll", () => {
+    const brunoDone = respond(request, "Actor.bruno", "msgBruno");
+    expect(notices(brunoDone, ingridsPlayer).prompts).toEqual(["Ingrid"]);
+  });
+
+  test("is told nothing once their Participants are Done", () => {
+    const ingridDone = respond(request, "Actor.ingrid", "msgIngrid");
+    expect(notices(ingridDone, ingridsPlayer).prompts).toEqual([]);
+  });
+
+  test("is told while the last of all the Requested Rolls is still waiting on them", () => {
+    const climbed = respond(twoRolls("all"), "Actor.ingrid", "msgIngrid", "climb");
+    expect(notices(climbed, ingridsPlayer).prompts).toEqual(["Ingrid"]);
+  });
+
+  test("is told nothing about an Excused Participant", () => {
+    expect(notices(excuse(request, "Actor.ingrid"), ingridsPlayer).prompts).toEqual([]);
+  });
+
+  test("is told nothing about a Cancelled Roll Request", () => {
+    expect(notices(cancel(request), ingridsPlayer).prompts).toEqual([]);
+  });
+});
+
+describe("completion", () => {
+  const ingridDone = respond(request, "Actor.ingrid", "msgIngrid");
+  const bothDone = respond(ingridDone, "Actor.bruno", "msgBruno");
+
+  test("is announced to a GM when the last Participant is Done", () => {
+    expect(notices(bothDone, gm, ingridDone).complete).toBe(true);
+  });
+
+  test("is not announced while a Participant is Pending", () => {
+    expect(notices(ingridDone, gm, request).complete).toBe(false);
+  });
+
+  test("is not announced again when a Complete card changes", () => {
+    expect(notices({ ...bothDone, note: "Edited" }, gm, bothDone).complete).toBe(false);
+  });
+
+  test("is not announced to players", () => {
+    expect(notices(bothDone, ingridsPlayer, ingridDone).complete).toBe(false);
+  });
+
+  test("is announced to a GM when the last Pending Participant is Excused", () => {
+    expect(notices(excuse(ingridDone, "Actor.bruno"), gm, ingridDone).complete).toBe(true);
+  });
+
+  test("is not announced when the Roll Request is Cancelled", () => {
+    expect(notices(cancel(ingridDone), gm, ingridDone).complete).toBe(false);
+  });
 });

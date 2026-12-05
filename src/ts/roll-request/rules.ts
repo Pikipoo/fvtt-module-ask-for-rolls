@@ -160,6 +160,35 @@ export function view(state: RollRequest, viewer: Viewer, outcomes: Outcomes): Ro
   };
 }
 
+/** What a viewer is told about a card, compared with its previous state if there is one. */
+export interface Notices {
+  /** Names of the Participants newly waiting on the viewer's roll. A GM is never prompted. */
+  prompts: string[];
+  /** The Roll Request has just become Complete. Only a GM is told. */
+  complete: boolean;
+}
+
+export function notices(state: RollRequest, viewer: Viewer, previous?: RollRequest): Notices {
+  if (viewer.isGM) {
+    return {
+      prompts: [],
+      complete: previous !== undefined && requestStatus(previous) === "open" && requestStatus(state) === "complete",
+    };
+  }
+  const waited = new Set(previous && waitingOn(previous, viewer).map((row) => row.uuid));
+  return {
+    prompts: waitingOn(state, viewer)
+      .filter((row) => !waited.has(row.uuid))
+      .map((row) => row.name),
+    complete: false,
+  };
+}
+
+/** The rows with a Prompt still enabled for the viewer. */
+function waitingOn(state: RollRequest, viewer: Viewer): RowView[] {
+  return view(state, viewer, {}).rows.filter((row) => row.rolls.some((entry) => entry.prompt?.enabled));
+}
+
 function requestStatus(state: RollRequest): RollRequestView["status"] {
   if (state.cancelled) return "cancelled";
   return state.participants.every((p) => participantStatus(state, p) !== "pending") ? "complete" : "open";

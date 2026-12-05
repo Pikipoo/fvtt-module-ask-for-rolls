@@ -54,5 +54,12 @@
   "ask-for-rolls.card.outcome": "{description}, {sl} SL",
   "ask-for-rolls.card.rolled": "Rolled",
   "ask-for-rolls.card.tally": "{succeeded} of {responded} succeeded",
-  "ask-for-rolls.card.actorMissing": "This Participant's actor no longer exists."
+  "ask-for-rolls.card.actorMissing": "This Participant's actor no longer exists.",
+
+  "ask-for-rolls.settings.promptSound.name": "Sound on new Prompt",
+  "ask-for-rolls.settings.promptSound.hint": "Play a sound when a Roll Request asks one of your characters to roll.",
+
+  "ask-for-rolls.notify.prompt": "New Roll Request for {names}: {test}.",
+  "ask-for-rolls.notify.waiting": "Waiting for your roll in the chat log: {names}.",
+  "ask-for-rolls.notify.complete": "Roll Request complete: {test}."
 }
