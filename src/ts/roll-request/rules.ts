@@ -34,6 +34,8 @@ export interface Response {
   participant: string;
   roll: string;
   message: string;
+  /** Set once a system reroll (Fortune, Dark Deal or a GM's) replaced the roll message. */
+  rerolled?: boolean;
 }
 
 /** Whether each Participant makes any one of the Requested Rolls, or all of them. */
@@ -53,6 +55,9 @@ export interface RollRequest {
 
 export type RollRequestEvent =
   | { type: "responseRecorded"; response: Response }
+  /** A system reroll posts a new roll message; `previous` is the one it rerolled. */
+  | { type: "responseRerolled"; response: Response; previous: string }
+  | { type: "responseReset"; participant: string; roll: string }
   | { type: "participantExcused"; participant: string }
   | { type: "rollRequestCancelled" };
 
@@ -74,10 +79,14 @@ export type Outcomes = Readonly<Record<string, Outcome>>;
 export interface RollView {
   roll: RequestedRoll;
   outcome?: Outcome;
+  /** Present when a system reroll made the Outcome, for viewers who may see the Outcome. */
+  rerolled?: true;
   /** Present only for a Responder whose own Outcome is hidden from it. */
   rolled?: true;
   /** Present only for a Responder. */
   prompt?: { enabled: boolean };
+  /** Present only for a GM, while the Participant's Response to this Requested Roll can be Reset. */
+  canReset?: true;
 }
 
 export interface RowView {
@@ -120,6 +129,10 @@ export function apply(state: RollRequest, event: RollRequestEvent): RollRequest 
   switch (event.type) {
     case "responseRecorded":
       return record(state, event.response);
+    case "responseRerolled":
+      return reroll(state, event.response, event.previous);
+    case "responseReset":
+      return reset(state, event.participant, event.roll);
     case "participantExcused":
       return excuse(state, event.participant);
     case "rollRequestCancelled":
@@ -133,6 +146,23 @@ function record(state: RollRequest, response: Response): RollRequest {
     state.rolls.some((r) => r.id === response.roll);
   if (!recordable) return state;
   return { ...state, responses: [...state.responses, response] };
+}
+
+/** A reroll of a Response's roll message replaces that message. A reroll of any other roll is a new roll. */
+function reroll(state: RollRequest, response: Response, previous: string): RollRequest {
+  const rerolled = state.responses.find(
+    (r) => r.participant === response.participant && r.roll === response.roll && r.message === previous,
+  );
+  if (!rerolled) return record(state, response);
+  const responses = state.responses.map((r) => (r === rerolled ? { ...response, rerolled: true } : r));
+  return { ...state, responses };
+}
+
+/** Clears a Participant's Response to a Requested Roll, so that it can make that roll again. */
+function reset(state: RollRequest, participant: string, roll: string): RollRequest {
+  if (state.participants.find((p) => p.uuid === participant)?.excused) return state;
+  const responses = state.responses.filter((r) => r.participant !== participant || r.roll !== roll);
+  return responses.length === state.responses.length ? state : { ...state, responses };
 }
 
 function excuse(state: RollRequest, uuid: string): RollRequest {
@@ -199,14 +229,18 @@ function rowView(state: RollRequest, participant: Participant, viewer: Viewer, o
   const answers = answersOf(state, uuid);
   const status = participantStatus(state, participant);
   const awaited = status === "pending" && !state.cancelled;
+  // A Reset reopens a Complete Roll Request, but an Excused Participant is no longer awaited.
+  const resettable = viewer.isGM && status !== "excused" && !state.cancelled;
   const responder = viewer.isGM || viewer.owned.includes(uuid);
   const seen = seesOutcome(state.visibility, viewer, uuid);
   const rolls = answers.map(({ roll, response }) => {
     const entry: RollView = { roll };
     const outcome = response && outcomes[response.message];
     if (outcome && seen) entry.outcome = outcome;
+    if (response?.rerolled && seen) entry.rerolled = true;
     if (response && !seen && responder) entry.rolled = true;
     if (responder) entry.prompt = { enabled: awaited && !response };
+    if (response && resettable) entry.canReset = true;
     return entry;
   });
   const row: RowView = { uuid, name, status, rolls, canExcuse: viewer.isGM && awaited };

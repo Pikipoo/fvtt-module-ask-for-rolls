@@ -16,13 +16,16 @@ interface TestResult {
 
 interface TestContext {
   flags?: Record<string, unknown>;
+  /** The roll message that a system reroll replaced (wfrp4e.js:7983, 12282). */
+  previousMessage?: unknown;
 }
 
 // How `wfrp4e` 10.2.1 stores a Test on its roll message, in ObjectFields that keep unknown keys:
-// 4e posts `system.testData = test.data`, holding the context in `preData.options` (wfrp4e.js:7883, 8786);
-// 5e posts `system = test.data`, holding it in `context` (wfrp4e.js:11674, 12341).
+// 4e posts `system.testData = test.data`, holding the setup context in `preData.options` and the Test's own in
+// `context` (wfrp4e.js:7882, 7895, 8785); 5e posts `system = test.data`, holding both in `context` (wfrp4e.js:11668,
+// 12343).
 interface StoredTest {
-  testData?: { preData?: { options?: TestContext }; result?: TestResult };
+  testData?: { preData?: { options?: TestContext }; context?: TestContext; result?: TestResult };
   context?: TestContext;
   result?: TestResult;
 }
@@ -35,6 +38,16 @@ export function readMark(message: ChatMessage.Implementation): Mark | undefined 
   const test = storedTest(message);
   const mark = (test.testData?.preData?.options?.flags ?? test.context?.flags)?.[moduleId];
   return isMark(mark) ? mark : undefined;
+}
+
+/**
+ * The id of the roll message this one rerolls. Fortune, Dark Deal and a GM's reroll post a new message from the
+ * same Test, so it keeps the mark; "add SL" and edits update the same message instead.
+ */
+export function readRerolled(message: ChatMessage.Implementation): string | undefined {
+  const test = storedTest(message);
+  const previous = (test.testData?.context ?? test.context)?.previousMessage;
+  return typeof previous === "string" ? previous : undefined;
 }
 
 export function readOutcome(message: ChatMessage.Implementation): Outcome | undefined {

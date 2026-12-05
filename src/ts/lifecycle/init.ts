@@ -1,6 +1,6 @@
 import { openComposer } from "../composer/composer";
 import { moduleId } from "../constants";
-import { loadCardTemplate, renderCard } from "../roll-request/card";
+import { loadCardTemplate, refreshCard, renderCard } from "../roll-request/card";
 import { notifyCreated, notifyUpdated, passPreviousState } from "../roll-request/notifications";
 import { recordResponse } from "../roll-request/recorder";
 
@@ -45,5 +45,6 @@ export function onInit(): void {
   Hooks.on("createChatMessage", notifyCreated);
   Hooks.on("preUpdateChatMessage", passPreviousState);
   Hooks.on("updateChatMessage", notifyUpdated);
+  Hooks.on("updateChatMessage", refreshCard);
   void loadCardTemplate();
 }
