@@ -1,6 +1,6 @@
 import { moduleId } from "../constants";
 import { describeCheck, postCard, rollName, type CheckMark } from "../roll-request/card";
-import { equippedWeapons, snapshot, worldTestRules } from "../roll-request/launcher";
+import { heldWeapons, snapshot, worldTestRules } from "../roll-request/launcher";
 import { updateCard } from "../roll-request/recorder";
 import {
   cardWhisper,
@@ -542,7 +542,7 @@ function toParticipant(actor: ActorDocument, checks: RollChecks): Participant {
 /** The weapons an actor holds, by name, and the built-in Unarmed that every actor has. */
 function namedWeapons(actor: ActorDocument): NamedItem[] {
   // An embedded Item always has an id.
-  const own = equippedWeapons(actor).map((weapon) => ({ id: weapon.id!, name: weapon.name }));
+  const own = heldWeapons(actor).map((weapon) => ({ id: weapon.id!, name: weapon.name }));
   return [...own, { id: unarmed, name: game.wfrp4e.config.systemItems.unarmed.name }];
 }
 

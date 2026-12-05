@@ -2,6 +2,7 @@ import { moduleId } from "../constants";
 import type { Mark } from "./roll-message";
 import {
   dialogFields,
+  holdsWeapon,
   itemChoices,
   messageMode,
   rollMode,
@@ -122,7 +123,7 @@ async function chooseItem(actor: ActorDocument, items: RollableItem[], label: st
 export function snapshot(actor: ActorDocument): ActorSnapshot {
   return {
     skills: itemsOfType(actor, "skill").map((skill) => skill.name),
-    weapons: equippedWeapons(actor).map((weapon) => ({
+    weapons: heldWeapons(actor).map((weapon) => ({
       // An embedded Item always has an id.
       id: weapon.id!,
       // `wfrp4e` 10.2.1 wfrp4e.js:37582-37584: its mode, or else its weapon group's.
@@ -132,11 +133,14 @@ export function snapshot(actor: ActorDocument): ActorSnapshot {
 }
 
 /**
- * The weapons an actor holds: its equipped ones, the only ones the system's combat tab lists under either Test Rules
- * (`wfrp4e` 10.2.1 templates/sheets/partials/melee-weapons.hbs:21, ranged-weapons.hbs:11; wfrp4e.js:33820-33822).
+ * The weapons an actor holds (`holdsWeapon`). Both Test Rules read "equipped" from the same field, and the combat tab
+ * lists only equipped weapons (`wfrp4e` 10.2.1 templates/sheets/partials/melee-weapons.hbs:21, ranged-weapons.hbs:11;
+ * wfrp4e.js:33820-33822).
  */
-export function equippedWeapons(actor: ActorDocument): Item.Implementation[] {
-  return itemsOfType(actor, "weapon").filter((weapon) => (weapon.system as { isEquipped?: boolean }).isEquipped);
+export function heldWeapons(actor: ActorDocument): Item.Implementation[] {
+  return itemsOfType(actor, "weapon").filter((weapon) =>
+    holdsWeapon(actor.type, Boolean((weapon.system as { isEquipped?: boolean }).isEquipped)),
+  );
 }
 
 /** An actor's items of one of the system's types, which fvtt-types does not know. */

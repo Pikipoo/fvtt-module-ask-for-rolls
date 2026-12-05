@@ -5,6 +5,7 @@ import {
   checkRolls,
   dialogFields,
   editable,
+  holdsWeapon,
   itemChoices,
   lockedFields,
   lostReason,
@@ -1401,6 +1402,22 @@ const fighter: ActorSnapshot = {
     { id: "dagger", attack: "melee" },
   ],
 };
+
+describe("the weapons an actor holds", () => {
+  test("are a character's equipped ones", () => {
+    expect(holdsWeapon("character", true)).toBe(true);
+    expect(holdsWeapon("character", false)).toBe(false);
+  });
+
+  test("are every weapon of an NPC or a creature, which the system means to equip as it gets one", () => {
+    expect(holdsWeapon("npc", false)).toBe(true);
+    expect(holdsWeapon("creature", false)).toBe(true);
+  });
+
+  test("are a vehicle's equipped ones, as the system leaves a vehicle's weapons as they come", () => {
+    expect(holdsWeapon("vehicle", false)).toBe(false);
+  });
+});
 
 describe("the weapons a Responder may pick", () => {
   test("for a melee attack are its melee weapons, Unarmed included", () => {

@@ -263,10 +263,19 @@ export interface ActorSnapshot {
   /** The names of its skills. */
   skills: readonly string[];
   /**
-   * The weapons it holds, which are its equipped ones, by id, with the kind of attack each makes if the system gives it
-   * one. The built-in Unarmed is not one of them.
+   * The weapons it holds (`holdsWeapon`), by id, with the kind of attack each makes if the system gives it one. The
+   * built-in Unarmed is not one of them.
    */
   weapons: readonly { id: string; attack?: Attack }[];
+}
+
+/**
+ * Whether an actor of a system actor type holds one of its weapons: an equipped one, as the system's combat tab lists.
+ * The system means to equip every weapon an NPC or a creature gets, but its own code for that never takes effect
+ * (`wfrp4e` 10.2.1 wfrp4e.js:37673-37679), so every weapon of theirs counts.
+ */
+export function holdsWeapon(actorType: string, equipped: boolean): boolean {
+  return equipped || !["character", "vehicle"].includes(actorType);
 }
 
 /**
