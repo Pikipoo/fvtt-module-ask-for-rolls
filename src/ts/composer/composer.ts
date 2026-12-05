@@ -1,5 +1,7 @@
 import { moduleId } from "../constants";
 import { deleteDraft, saveDraft } from "../drafts/drafts";
+import { askModal, holdFocus, loopFocus } from "../focus";
+import { readAloud } from "../read-aloud";
 import { describeCheck, postCard, rollName, type CheckMark } from "../roll-request/card";
 import { heldItems, snapshot, worldTestRules } from "../roll-request/launcher";
 import { updateCard } from "../roll-request/recorder";
@@ -151,6 +153,8 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
   #onCard: string[] = [];
   /** The id of the Draft opened: Save as Draft updates it, and Send removes it. */
   #draft?: string;
+  /** Gives the focus back to what opened the composer, once it closes. */
+  #giveFocusBack = holdFocus();
 
   /**
    * Opens the composer for a new Roll Request on the GM's last choices, or brings it to the front. Its Participants are
@@ -160,7 +164,7 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
   static open(actors?: ActorDocument[]): void {
     const open = foundry.applications.instances.get(composerId);
     if (open instanceof Composer) {
-      open.bringToFront();
+      open.#bringBack();
       if (actors) void open.#addParticipants(actors);
       return;
     }
@@ -179,8 +183,8 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
     // One composer per card or Draft, and a new one for each duplicate.
     const id = card ? `${composerId}-${card}` : draft ? `${composerId}-draft-${draft}` : `${composerId}-{id}`;
     const open = foundry.applications.instances.get(id);
-    if (open) {
-      open.bringToFront();
+    if (open instanceof Composer) {
+      open.#bringBack();
       return;
     }
     const title = card ? "editTitle" : draft ? "draftTitle" : "title";
@@ -188,6 +192,15 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
     composer.#fill(request, card);
     composer.#draft = draft;
     void composer.render({ force: true });
+  }
+
+  /**
+   * Brings the composer to the front with the focus in it, as on its first render: keyboard users can't reach it with
+   * Tab from the canvas. Autofocus works on the first render only (Foundry 14.371 application.mjs:1813).
+   */
+  #bringBack(): void {
+    this.bringToFront();
+    this.element.querySelector<HTMLElement>("[autofocus]")?.focus();
   }
 
   /**
@@ -199,7 +212,7 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
     composer.#fill(request);
     if (!composer.#participants.length) {
       // As an edit whose card closed meanwhile: the window drew the Draft before its actors were deleted.
-      ui.notifications.warn("ask-for-rolls.manager.cannotSend", { localize: true });
+      readAloud(ui.notifications.warn("ask-for-rolls.manager.cannotSend", { localize: true }));
       return false;
     }
     await postCard(await composer.#request(), composer.#whisper());
@@ -367,8 +380,14 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
     return this.#participants.map((actor) => toParticipant(actor, checkRolls(rolls, snapshot(actor), skills)));
   }
 
+  override _onClose(...args: Parameters<ApplicationV2["_onClose"]>): void {
+    super._onClose(...args);
+    this.#giveFocusBack();
+  }
+
   override _attachFrameListeners(): void {
     super._attachFrameListeners();
+    loopFocus(this.element);
     // Enter in a field submits a form implicitly; a half-composed Roll Request must not reach the table.
     this.element.addEventListener("keydown", (event) => {
       if (event.key === "Enter" && event.target instanceof HTMLInputElement) event.preventDefault();
@@ -402,7 +421,7 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
   static async #addSelected(this: Composer): Promise<void> {
     const actors = selectedActors();
     if (!actors.length) {
-      ui.notifications.info("ask-for-rolls.composer.noSelection", { localize: true });
+      readAloud(ui.notifications.info("ask-for-rolls.composer.noSelection", { localize: true }));
       return;
     }
     await this.#addParticipants(actors);
@@ -419,11 +438,14 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
       input,
       rootId: `${this.id}-add`,
     });
-    const data = (await DialogV2.input({
-      window: { title: "ask-for-rolls.composer.addActorTitle" },
-      content: group.outerHTML,
-      ok: { label: "ask-for-rolls.composer.add", icon: "fa-solid fa-plus" },
-    })) as { actor?: string } | null;
+    const data = (await askModal((options) =>
+      DialogV2.input({
+        ...options,
+        window: { title: "ask-for-rolls.composer.addActorTitle" },
+        content: group.outerHTML,
+        ok: { label: "ask-for-rolls.composer.add", icon: "fa-solid fa-plus" },
+      }),
+    )) as { actor?: string } | null;
     const actor = data?.actor ? fromUuidSync(data.actor) : null;
     if (actor instanceof Actor) await this.#addParticipants([actor]);
   }
@@ -502,13 +524,15 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
     // A thrown error keeps the composer open and shows as a notification (application.mjs:2159-2175).
     const invalid = this.#rolls.findIndex((roll) => !validFormula(roll));
     if (invalid !== -1) {
+      // Keyboard and screen reader users are taken to the formula, whose error describes it (aria-describedby).
+      this.element.querySelector<HTMLElement>(`[name="rolls.${this.#rolls[invalid]!.id}.formula"]`)?.focus();
       throw new Error(game.i18n.format("ask-for-rolls.composer.formulaRefused", { number: invalid + 1 }));
     }
     if (toDraft) {
       // Once saved, the composer holds that Draft, so a second click updates it rather than saving a copy.
       this.#draft ??= foundry.utils.randomID();
       await saveDraft({ id: this.#draft, request: await this.#request() });
-      ui.notifications.info("ask-for-rolls.composer.draftSaved", { localize: true });
+      readAloud(ui.notifications.info("ask-for-rolls.composer.draftSaved", { localize: true }));
       return;
     }
     if (this.#card) {
@@ -526,10 +550,12 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
     const request = game.messages.get(card)?.getFlag(moduleId, "request");
     const allowed = request && editable(request);
     if (!request || !allowed?.request) {
-      ui.notifications.warn("ask-for-rolls.composer.notOpen", { localize: true });
+      readAloud(ui.notifications.warn("ask-for-rolls.composer.notOpen", { localize: true }));
       return;
     }
-    if (rollsOffered && !allowed.rolls) ui.notifications.warn("ask-for-rolls.composer.rollsKept", { localize: true });
+    if (rollsOffered && !allowed.rolls) {
+      readAloud(ui.notifications.warn("ask-for-rolls.composer.rollsKept", { localize: true }));
+    }
     // Checked against the Requested Rolls the card keeps, which are not the composer's once a Response exists.
     const participants = await this.#checkedParticipants(allowed.rolls ? this.#rolls : request.rolls);
     const edit: RollRequestEdit = {

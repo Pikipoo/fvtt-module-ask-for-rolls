@@ -1,4 +1,5 @@
 import { moduleId } from "../constants";
+import { holdFocus, loopFocus } from "../focus";
 import { worldTestRules } from "./launcher";
 import type { Mark } from "./roll-message";
 import { dialogFields, lockedFields } from "./rules";
@@ -9,7 +10,7 @@ export interface RollDialog {
   /** The fields each render starts from (warhammer-lib.js:14670, 14989). */
   initialFields: Record<string, unknown>;
   element: HTMLElement;
-  addEventListener(type: "render", listener: () => void): void;
+  addEventListener(type: "render" | "close", listener: () => void, options?: { once?: boolean }): void;
 }
 
 /**
@@ -28,6 +29,18 @@ export function lockDialog(dialog: RollDialog): void {
   const locked = lockedFields(request, rules);
   // Every render redraws the fields from the dialog's state, so the lock goes back on after each one.
   dialog.addEventListener("render", () => lock(dialog.element, locked));
+  // The Prompt keeps the focus while the dialog opens: keyboard users are taken into the dialog, and back once it goes.
+  const takeFocus = () => {
+    loopFocus(dialog.element);
+    firstControl(dialog.element)?.focus();
+  };
+  dialog.addEventListener("render", takeFocus, { once: true });
+  dialog.addEventListener("close", holdFocus());
+}
+
+/** The dialog's first control that takes the focus, once the lock has disabled the GM's settings. */
+function firstControl(element: HTMLElement): HTMLElement | null {
+  return element.querySelector(".window-content :is(input, select, textarea, button):not(:disabled)");
 }
 
 /**

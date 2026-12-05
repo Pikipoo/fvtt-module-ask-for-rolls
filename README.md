@@ -6,7 +6,7 @@ Built with TypeScript, Vite, and Bun.
 
 The GM asks for one or more Tests (characteristic, skill, weapon, trait, casting, channelling or prayer) or Dice Rolls, and each Participant's owner rolls them from a chat card. The card shows who has rolled, each Outcome, how many succeeded, and each Dice Roll's totals. The GM chooses who may see the Outcomes.
 
-> The module is being rebuilt. Every kind of Test and Dice Rolls are in, with the token HUD button, remembered choices and rolling for NPCs. The accessibility pass for 1.0.0 is still to come.
+> The module is being rebuilt. Every kind of Test and Dice Rolls are in, with the token HUD button, remembered choices, rolling for NPCs and the accessibility pass for 1.0.0.
 
 ## Usage
 
@@ -93,6 +93,15 @@ A sent Draft becomes a normal Roll Request and leaves the list. Opening or sendi
 When a Roll Request asks one of your characters to roll, a notification names the character and the Tests, and a sound plays. A GM's reminder does the same, and its notification says it is a reminder. To turn the sound off, untick **Sound on new Prompt** in **Configure Settings**, under **Ask for Rolls**. Each player sets it for their own browser. If you connect while a Roll Request still waits on one of your characters, one notification lists them, without a sound. As GM, you are notified when a Roll Request becomes Complete.
 
 Players can roll while no GM is connected. Their rolls show on the card once a GM connects, and the card's **Roll** buttons don't update until then. With several GMs connected, one GM's client records every roll and applies the other GMs' buttons and edits, so each roll is recorded once. If that GM leaves, the next GM catches up. It works under both the 4e and 5e Test Rules of the `wfrp4e` system.
+
+## Accessibility
+
+The module aims at WCAG 2.2 AA in both of Foundry's themes.
+
+- **Keyboard.** Everything works from the keyboard. On the canvas, Tab cycles the tokens instead of moving the focus, so bind keys to the composer and the **Roll Requests** window in **Configure Controls**: they are a GM's way in. Players reach a card from Foundry's chat input: press Shift+C (twice, the first time after a reload), then Shift+Tab back to the card. On a card, Tab moves between the buttons, and Space or Enter presses one. Windows and dialogs keep Tab inside them, and give the focus back to what opened them once they close. After a roll, the focus moves to the next button to press, or else to your row on the card.
+- **Screen readers.** Every control is a labelled button or field, and the module's notifications are read aloud. After your roll, the focus on your row lets a screen reader read its Outcome.
+- **Colour.** Every status shows as an icon and text, never as colour alone.
+- **Motion.** When your system asks for reduced motion, the module's windows and dialogs close, minimize and maximize without animation.
 
 ## Compatibility
 
