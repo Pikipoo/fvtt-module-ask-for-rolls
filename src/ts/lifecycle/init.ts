@@ -4,8 +4,8 @@ import { registerDrafts } from "../drafts/drafts";
 import { openManager, refreshDrafts, refreshManager } from "../manager/manager";
 import { loadCardTemplate, refreshCard, renderCard } from "../roll-request/card";
 import { lockDialog } from "../roll-request/dialog-lock";
-import { notifyCreated, notifyUpdated, passPreviousState } from "../roll-request/notifications";
-import { recordResponse } from "../roll-request/recorder";
+import { notifyCreated, notifyNotRecorded, notifyUpdated, passPreviousState } from "../roll-request/notifications";
+import { excuseLost, onUpdateCardQuery, onUserConnected, recordResponse } from "../roll-request/recorder";
 
 export function onInit(): void {
   console.log(`${moduleId} | Initializing`);
@@ -74,5 +74,15 @@ export function onInit(): void {
   Hooks.on("updateChatMessage", refreshManager);
   Hooks.on("deleteChatMessage", refreshManager);
   Hooks.on("wfrp4e:createRollDialog", lockDialog);
+  Hooks.on("userConnected", onUserConnected);
+  Hooks.on("deleteActor", excuseLost);
+  Hooks.on("deleteToken", excuseLost);
+  Hooks.on("deleteUser", excuseLost);
+  Hooks.on("updateActor", (_actor, changed) => {
+    if ("ownership" in changed) excuseLost();
+  });
+  // Core's user queries, so that only the active GM writes cards and a refused roll's Responder hears of it.
+  CONFIG.queries[`${moduleId}.updateCard`] = onUpdateCardQuery;
+  CONFIG.queries[`${moduleId}.notRecorded`] = notifyNotRecorded;
   void loadCardTemplate();
 }

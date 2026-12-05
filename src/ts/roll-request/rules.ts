@@ -9,18 +9,26 @@ export interface Participant {
   npc: boolean;
   /** Set once the GM no longer waits for this Participant. */
   excused?: boolean;
+  /** Why it was Excused, when no GM chose to: its actor is deleted, or no player owns it any more. */
+  lost?: LostReason;
   /** The Requested Rolls its actor could not make as asked when the GM sent them (`checkRolls`). */
   checks?: RollChecks;
 }
 
+export type LostReason = "actorDeleted" | "ownerLost";
+
 export interface RequestedRoll {
   id: string;
   /** What the Responder rolls. Absent means a Characteristic Test. */
-  kind?: "characteristic" | "skill" | "dice";
+  kind?: "characteristic" | "skill" | "weapon" | "dice";
   /** The characteristic's key, such as "ws". */
   characteristic: string;
   /** For a Skill Test: the skill's name, such as "Lore (Reikland)". */
   skill?: string;
+  /** For a Weapon Test: the kind of attack. Each Responder picks one of its weapons of that kind. */
+  attack?: Attack;
+  /** For a Test of an item, such as a Weapon Test: the one item the GM named for a single Participant, which it rolls. */
+  item?: NamedItem;
   /** For a Dice Roll: the formula Foundry rolls, such as "1d10". */
   formula?: string;
   /** For a Dice Roll: what the GM calls it, such as "Initiative". */
@@ -35,6 +43,18 @@ export interface RequestedRoll {
   disadvantage?: number;
 }
 
+/** The kinds of attack a Weapon Test asks for. */
+export type Attack = "melee" | "ranged";
+
+/** One of an actor's items, by its id on the actor, with its name for the card. */
+export interface NamedItem {
+  id: string;
+  name: string;
+}
+
+/** The id the rules give the built-in Unarmed weapon, which every actor has under both Test Rules. */
+export const unarmed = "unarmed";
+
 /** The edition whose rules resolve Tests in the world. `wfrp4e` runs both. */
 export type TestRules = "4e" | "5e";
 
@@ -45,13 +65,14 @@ export const settingFields = {
 } as const satisfies Record<TestRules, readonly (keyof RequestedRoll)[]>;
 
 /** Who may see an Outcome. */
-export type OutcomeVisibility = "public" | "private" | "gmOnly";
+export type OutcomeVisibility = "public" | "sealed" | "private" | "gmOnly";
 
 /** The roll modes of the system's dialog, in the legacy keys its select uses. */
 export type RollMode = "publicroll" | "gmroll" | "blindroll";
 
 const rollModes = {
   public: "publicroll",
+  sealed: "gmroll",
   private: "gmroll",
   gmOnly: "blindroll",
 } as const satisfies Record<OutcomeVisibility, RollMode>;
@@ -61,6 +82,7 @@ export type MessageMode = "public" | "gm" | "blind";
 
 const messageModes = {
   public: "public",
+  sealed: "gm",
   private: "gm",
   gmOnly: "blind",
 } as const satisfies Record<OutcomeVisibility, MessageMode>;
@@ -87,8 +109,12 @@ export interface RollRequest {
   note: string;
   visibility: OutcomeVisibility;
   responses: Response[];
+  /** Every roll message the card has taken, recorded or not, so that catching up takes each once. */
+  handled?: string[];
   /** Set once a GM cancels the Roll Request: Cancelled is final. */
   cancelled?: boolean;
+  /** Set once the Reveal shows the Sealed Outcomes to everyone, those still to come included. It stays set. */
+  revealed?: boolean;
   /** "Players may change settings": the Responder may change the difficulty and the GM's other settings. */
   playersMayChange?: boolean;
   /** "Skip dialog": the roll is made at once with the GM's settings. */
@@ -116,7 +142,7 @@ export function withoutDraft(drafts: readonly Draft[], id: string): Draft[] {
 }
 
 /** A GM's edit of an Open Roll Request: the Participants to add and remove, and the rest as the composer has it. */
-export type RollRequestEdit = Omit<RollRequest, "participants" | "responses" | "cancelled"> & {
+export type RollRequestEdit = Omit<RollRequest, "participants" | "responses" | "handled" | "cancelled" | "revealed"> & {
   added: Participant[];
   /** Uuids of the Participants to remove. */
   removed: string[];
@@ -129,9 +155,17 @@ export type RollRequestEvent =
   /** A system reroll posts a new roll message; `previous` is the one it rerolled. */
   | { type: "responseRerolled"; response: Omit<Response, "visibility">; previous: string }
   | { type: "responseReset"; participant: string; roll: string }
-  | { type: "participantExcused"; participant: string }
+  | { type: "participantExcused"; participant: string; lost?: LostReason }
   | { type: "rollRequestCancelled" }
-  | { type: "rollRequestEdited"; edit: RollRequestEdit };
+  | { type: "rollRequestEdited"; edit: RollRequestEdit }
+  /** A GM's "Reveal now". */
+  | { type: "rollRequestRevealed" };
+
+/** An event that brings a roll message to the card. */
+export type ResponseEvent = Extract<RollRequestEvent, { response: unknown }>;
+
+/** Why a roll is not recorded: another roll answered first, or the Roll Request no longer waits for it. */
+export type Refusal = "answered" | "closed";
 
 export interface Viewer {
   isGM: boolean;
@@ -156,7 +190,7 @@ export interface RollView extends RollCheck {
   outcome?: Outcome;
   /** Present when a system reroll made the Outcome, for viewers who may see the Outcome. */
   rerolled?: true;
-  /** Present only for a Responder whose own Outcome is hidden from it. */
+  /** Present where the viewer may not see the Outcome: its own under GM-only, anyone's while Sealed. */
   rolled?: true;
   /** Present only for a Responder. */
   prompt?: { enabled: boolean };
@@ -173,6 +207,8 @@ export interface RowView {
   /** One per Requested Roll, in the card's order. */
   rolls: RollView[];
   canExcuse: boolean;
+  /** Why it was Excused, when no GM chose to. */
+  lost?: LostReason;
 }
 
 export interface RollRequestView {
@@ -187,6 +223,8 @@ export interface RollRequestView {
   canCancel: boolean;
   canEdit: boolean;
   canDuplicate: boolean;
+  /** "Reveal now": a GM may reveal the Sealed Outcomes of an Open Roll Request early. */
+  canReveal: boolean;
 }
 
 /** The system dialog's initial fields for a Requested Roll: the GM's settings under the world's Test Rules. */
@@ -207,6 +245,11 @@ export function lockedFields(request: RollRequest, rules: TestRules): string[] {
   return ["characteristic", "difficulty", ...settingFields[rules], "rollMode"];
 }
 
+/** The Outcome Visibility the rolls still to come are made under: a revealed Sealed one has nothing left to hide. */
+export function rollVisibility({ visibility, revealed }: RollRequest): OutcomeVisibility {
+  return visibility === "sealed" && revealed ? "public" : visibility;
+}
+
 /** The roll mode a Responder's roll is made in, so that its roll message hides the Outcome where it must. */
 export function rollMode(visibility: OutcomeVisibility): RollMode {
   return rollModes[visibility];
@@ -219,14 +262,15 @@ export function messageMode(visibility: OutcomeVisibility): MessageMode {
 
 /**
  * The user ids a card is whispered to. Foundry shows a message with no whisper to everyone, and a whispered
- * one only to its author and recipients: a GM who is not listed does not see it.
+ * one only to its author and recipients: a GM who is not listed does not see it. Everyone sees a Sealed card, to see
+ * its Outcomes once it reveals them.
  */
 export function cardWhisper(
   visibility: OutcomeVisibility,
   gms: readonly string[],
   owners: readonly string[],
 ): string[] {
-  return visibility === "public" ? [] : [...new Set([...gms, ...owners])];
+  return visibility === "public" || visibility === "sealed" ? [] : [...new Set([...gms, ...owners])];
 }
 
 /** Where the skills a GM may ask for come from, by name. */
@@ -250,6 +294,31 @@ export function skillList({ participants, compendiums, chosen = [] }: SkillSourc
 export interface ActorSnapshot {
   /** The names of its skills. */
   skills: readonly string[];
+  /**
+   * The weapons it holds (`holdsWeapon`), by id, with the kind of attack each makes if the system gives it one. The
+   * built-in Unarmed is not one of them.
+   */
+  weapons: readonly { id: string; attack?: Attack }[];
+}
+
+/**
+ * Whether an actor of a system actor type holds one of its weapons: an equipped one, as the system's combat tab lists.
+ * The system means to equip every weapon an NPC or a creature gets, but its own code for that never takes effect
+ * (`wfrp4e` 10.2.1 wfrp4e.js:37673-37679), so every weapon of theirs counts.
+ */
+export function holdsWeapon(actorType: string, equipped: boolean): boolean {
+  return equipped || !["character", "vehicle"].includes(actorType);
+}
+
+/**
+ * The ids of the items a Responder may pick to make a Test of an item, such as a Weapon Test: the one the GM named, or
+ * each one of the kind asked for, such as its melee weapons. None when the actor has none.
+ */
+export function itemChoices(roll: RequestedRoll, actor: ActorSnapshot): string[] {
+  // Every actor has the built-in Unarmed, so a melee attack is always possible.
+  const weapons = [...actor.weapons, { id: unarmed, attack: "melee" }];
+  const { item, attack } = roll;
+  return weapons.filter((weapon) => (item ? weapon.id === item.id : weapon.attack === attack)).map(({ id }) => id);
 }
 
 /**
@@ -259,7 +328,7 @@ export interface ActorSnapshot {
 export type SkillLookup = Readonly<Record<string, { advanced: boolean; characteristic: string } | null>>;
 
 /** Why an actor cannot make a Requested Roll. Each kind of Test adds its own reasons. */
-export type CannotRoll = "untrained" | "unknownSkill";
+export type CannotRoll = "untrained" | "unknownSkill" | "noRangedWeapon" | "missingWeapon";
 
 /** How an actor stands against a Requested Roll it cannot make as asked. */
 export interface RollCheck {
@@ -285,6 +354,10 @@ function checkRoll(roll: RequestedRoll, actor: ActorSnapshot, skills: SkillLooku
   switch (roll.kind) {
     case "skill":
       return roll.skill ? checkSkill(roll.skill, actor, skills) : undefined;
+    case "weapon":
+      if (itemChoices(roll, actor).length) return undefined;
+      // Only a ranged attack, or a weapon the actor does not hold, can find none: Unarmed is always melee.
+      return { cannot: roll.item ? "missingWeapon" : "noRangedWeapon" };
     default:
       return undefined;
   }
@@ -300,20 +373,28 @@ function checkSkill(name: string, actor: ActorSnapshot, skills: SkillLookup): Ro
 }
 
 export function apply(state: RollRequest, event: RollRequestEvent): RollRequest {
-  if (state.cancelled) return state;
+  const next = applyEvent(state, event);
+  // A Sealed Roll Request reveals itself once it is Complete.
+  return requestStatus(next) === "complete" ? reveal(next) : next;
+}
+
+function applyEvent(state: RollRequest, event: RollRequestEvent): RollRequest {
+  // A Cancelled card still takes roll messages, so that each late roll's Responder is told once.
+  if (state.cancelled && !("response" in event)) return state;
   switch (event.type) {
     case "responseRecorded":
-      return record(state, event.response);
     case "responseRerolled":
-      return reroll(state, event.response, event.previous);
+      return take(state, event);
     case "responseReset":
       return reset(state, event.participant, event.roll);
     case "participantExcused":
-      return excuse(state, event.participant);
+      return excuse(state, event.participant, event.lost);
     case "rollRequestCancelled":
       return requestStatus(state) === "open" ? { ...state, cancelled: true } : state;
     case "rollRequestEdited":
       return edit(state, event.edit);
+    case "rollRequestRevealed":
+      return reveal(state);
   }
 }
 
@@ -344,27 +425,50 @@ function edit(state: RollRequest, change: RollRequestEdit): RollRequest {
   };
 }
 
-function record(state: RollRequest, response: Omit<Response, "visibility">): RollRequest {
-  const recordable =
-    state.participants.some((p) => p.uuid === response.participant && participantStatus(state, p) !== "excused") &&
-    state.rolls.some((r) => r.id === response.roll);
-  if (!recordable) return state;
-  return { ...state, responses: [...state.responses, { ...response, visibility: state.visibility }] };
+/**
+ * Why a roll message is not recorded as a Response, or undefined when it is, or when the card took it before. The
+ * first Response wins: a Participant takes one Response per Requested Roll, and none once it is Done. A system reroll
+ * replaces the Response it rerolls.
+ */
+export function refusal(state: RollRequest, event: ResponseEvent): Refusal | undefined {
+  const { participant: uuid, roll, message } = event.response;
+  if (taken(state, message)) return undefined;
+  const participant = state.participants.find((p) => p.uuid === uuid);
+  if (state.cancelled || !participant || !state.rolls.some((r) => r.id === roll)) return "closed";
+  if (rerolledResponse(state, event)) return undefined;
+  const status = participantStatus(state, participant);
+  if (status === "excused") return "closed";
+  const answered = state.responses.some((r) => r.participant === uuid && r.roll === roll);
+  return status === "done" || answered ? "answered" : undefined;
 }
 
 /**
- * A reroll of a Response's roll message replaces that message. The system rerolls in the Test's own roll mode, so the
- * Response keeps the Outcome Visibility it was made under. A reroll of any other roll is a new roll.
+ * Takes a roll message once, and records it as a Response unless it is refused. A reroll of a Response's roll message
+ * replaces that message. The system rerolls in the Test's own roll mode, so the Response keeps the Outcome Visibility
+ * it was made under.
  */
-function reroll(state: RollRequest, response: Omit<Response, "visibility">, previous: string): RollRequest {
-  const rerolled = state.responses.find(
-    (r) => r.participant === response.participant && r.roll === response.roll && r.message === previous,
-  );
-  if (!rerolled) return record(state, response);
-  const responses = state.responses.map((r) =>
-    r === rerolled ? { ...r, message: response.message, rerolled: true } : r,
-  );
-  return { ...state, responses };
+function take(state: RollRequest, event: ResponseEvent): RollRequest {
+  const { response } = event;
+  if (taken(state, response.message)) return state;
+  const handled = [...(state.handled ?? []), response.message];
+  if (refusal(state, event)) return { ...state, handled };
+  const rerolled = rerolledResponse(state, event);
+  const responses = rerolled
+    ? state.responses.map((r) => (r === rerolled ? { ...r, message: response.message, rerolled: true } : r))
+    : [...state.responses, { ...response, visibility: state.visibility }];
+  return { ...state, handled, responses };
+}
+
+/** Whether the card has taken a roll message. Cards sent before `handled` hold only their Responses' messages. */
+function taken(state: RollRequest, message: string): boolean {
+  return !!state.handled?.includes(message) || state.responses.some((r) => r.message === message);
+}
+
+/** The Response whose roll message a system reroll replaces. A reroll of any other roll is a new roll. */
+function rerolledResponse(state: RollRequest, event: ResponseEvent): Response | undefined {
+  if (event.type !== "responseRerolled") return undefined;
+  const { participant, roll } = event.response;
+  return state.responses.find((r) => r.participant === participant && r.roll === roll && r.message === event.previous);
 }
 
 /** Clears a Participant's Response to a Requested Roll, so that it can make that roll again. */
@@ -374,16 +478,44 @@ function reset(state: RollRequest, participant: string, roll: string): RollReque
   return responses.length === state.responses.length ? state : { ...state, responses };
 }
 
-function excuse(state: RollRequest, uuid: string): RollRequest {
+/** Shows every Sealed Outcome to everyone, and makes the rolls still to come public. */
+function reveal(state: RollRequest): RollRequest {
+  return hidesSealed(state) ? { ...state, revealed: true } : state;
+}
+
+function hidesSealed(state: RollRequest): boolean {
+  return !state.revealed && state.responses.some((r) => r.visibility === "sealed");
+}
+
+/**
+ * The roll messages whose Outcome the Reveal shows to everyone, so that the chat log shows them too. That includes
+ * a roll from a dialog opened before the Reveal, made in the private roll mode.
+ */
+export function revealedMessages(state: RollRequest): string[] {
+  if (!state.revealed) return [];
+  return state.responses.filter((r) => r.visibility === "sealed").map((r) => r.message);
+}
+
+/**
+ * Why a Participant is lost, if it is, given its actor, or null once the actor is deleted. An NPC, which no player
+ * owned when the GM sent the Roll Request, has no owner to lose.
+ */
+export function lostReason(participant: Participant, actor: { playerOwned: boolean } | null): LostReason | undefined {
+  if (!actor) return "actorDeleted";
+  return participant.npc || actor.playerOwned ? undefined : "ownerLost";
+}
+
+function excuse(state: RollRequest, uuid: string, lost?: LostReason): RollRequest {
   const participant = state.participants.find((p) => p.uuid === uuid);
   if (!participant || participantStatus(state, participant) !== "pending") return state;
-  return { ...state, participants: state.participants.map((p) => (p === participant ? { ...p, excused: true } : p)) };
+  const excused = { ...participant, excused: true, ...(lost && { lost }) };
+  return { ...state, participants: state.participants.map((p) => (p === participant ? excused : p)) };
 }
 
 export function view(state: RollRequest, viewer: Viewer, outcomes: Outcomes): RollRequestView {
   const rows = state.participants.filter((p) => seesRow(viewer, p)).map((p) => rowView(state, p, viewer, outcomes));
   const shown = rows.map((row) => row.uuid);
-  const seen = state.responses.filter((r) => shown.includes(r.participant) && seesOutcome(viewer, r));
+  const seen = state.responses.filter((r) => shown.includes(r.participant) && seesOutcome(state, viewer, r));
   // A Dice Roll comes to a total, with no success or failure, so the tally counts the Tests alone.
   const tests = seen.filter((r) => !isDiceRoll(state, r.roll)).map((r) => outcomes[r.message]);
   // Counts every Participant, including those whose row the viewer does not see.
@@ -403,6 +535,7 @@ export function view(state: RollRequest, viewer: Viewer, outcomes: Outcomes): Ro
     canEdit: viewer.isGM && status === "open",
     // Duplicate re-asks in a new Roll Request, so it suits a finished one too.
     canDuplicate: viewer.isGM,
+    canReveal: viewer.isGM && status === "open" && hidesSealed(state),
   };
 }
 
@@ -450,16 +583,18 @@ function rowView(state: RollRequest, participant: Participant, viewer: Viewer, o
   const responder = viewer.isGM || viewer.owned.includes(uuid);
   const rolls = answers.map(({ roll, response }) => {
     const entry: RollView = { roll, ...rollCheck(state, participant, roll) };
-    const seen = response && seesOutcome(viewer, response);
+    const seen = response && seesOutcome(state, viewer, response);
     const outcome = response && outcomes[response.message];
     if (outcome && seen) entry.outcome = outcome;
     if (response?.rerolled && seen) entry.rerolled = true;
-    if (response && !seen && responder) entry.rolled = true;
+    // A Sealed Outcome is shown later, so everyone learns now that it was rolled.
+    if (response && !seen && (responder || response.visibility === "sealed")) entry.rolled = true;
     if (responder) entry.prompt = { enabled: awaited && !response && !entry.cannot };
     if (response && resettable) entry.canReset = true;
     return entry;
   });
   const row: RowView = { uuid, name, status, rolls, canExcuse: viewer.isGM && awaited };
+  if (participant.lost) row.lost = participant.lost;
   if (state.completion === "all" && answers.length > 1 && status === "pending") {
     row.progress = { answered: countAnswered(answers), total: answers.length };
   }
@@ -487,9 +622,9 @@ function seesRow(viewer: Viewer, participant: Participant): boolean {
 }
 
 /** Whether the viewer may see a Response's Outcome, under the Outcome Visibility it was made under. */
-function seesOutcome(viewer: Viewer, { visibility, participant }: Response): boolean {
-  if (viewer.isGM || visibility === "public") return true;
-  return visibility === "private" && viewer.owned.includes(participant);
+function seesOutcome(state: RollRequest, viewer: Viewer, { visibility, participant }: Response): boolean {
+  if (viewer.isGM || visibility === "public" || (visibility === "sealed" && state.revealed)) return true;
+  return visibility !== "gmOnly" && viewer.owned.includes(participant);
 }
 
 function participantStatus(state: RollRequest, participant: Participant): RowView["status"] {

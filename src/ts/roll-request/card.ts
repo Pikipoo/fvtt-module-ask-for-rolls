@@ -5,6 +5,7 @@ import { updateCard } from "./recorder";
 import { readMark, readOutcome } from "./roll-message";
 import {
   view,
+  type LostReason,
   type Outcome,
   type Outcomes,
   type RequestedRoll,
@@ -69,6 +70,10 @@ export function drawCard(message: ChatMessage.Implementation, element: HTMLEleme
   }
   const cancelButton = element.querySelector<HTMLButtonElement>("button.cancel");
   cancelButton?.addEventListener("click", () => void cancel(message.id!, cancelButton));
+  // As Foundry's "Reveal to Everyone" on a chat message, it acts at once.
+  element
+    .querySelector("button.reveal")
+    ?.addEventListener("click", () => updateCard(message.id!, { type: "rollRequestRevealed" }));
   element
     .querySelector("button.edit")
     ?.addEventListener("click", () => Composer.openWith(request, { card: message.id! }));
@@ -126,7 +131,7 @@ function cardContext(request: RollRequest) {
     note: request.note,
     rows: shown.rows.map((row) => ({
       ...row,
-      ...displayStatus(row.status, row.progress),
+      ...displayStatus(row.status, row.progress, row.lost),
       rolls: row.rolls.map((entry) => {
         const test = describeRoll(entry.roll);
         return {
@@ -145,6 +150,7 @@ function cardContext(request: RollRequest) {
     canCancel: shown.canCancel,
     canEdit: shown.canEdit,
     canDuplicate: shown.canDuplicate,
+    canReveal: shown.canReveal,
     ...displayStatus(shown.status),
     // One line for the Tests, then one per Dice Roll: "Initiative (1d10): 9, 7, 4".
     tally: [
@@ -159,8 +165,9 @@ function cardContext(request: RollRequest) {
   };
 }
 
-function displayStatus(status: keyof typeof statusDisplay, progress?: RowView["progress"]) {
+function displayStatus(status: keyof typeof statusDisplay, progress?: RowView["progress"], lost?: LostReason) {
   const { icon, label } = statusDisplay[status];
+  if (lost) return { statusIcon: icon, statusLabel: game.i18n.localize(`ask-for-rolls.card.lost.${lost}`) };
   const statusLabel = game.i18n.localize(label);
   if (!progress) return { statusIcon: icon, statusLabel };
   const withProgress = game.i18n.format("ask-for-rolls.card.progress", { status: statusLabel, ...progress });
@@ -194,8 +201,9 @@ function describeRoll(roll: RequestedRoll): string {
   });
 }
 
-/** What a Requested Roll tests: the skill, or the characteristic. */
-export function rollName({ kind, characteristic, skill }: RequestedRoll): string {
+/** What a Requested Roll tests: the weapon the GM named or the kind of attack, the skill, or the characteristic. */
+export function rollName({ kind, characteristic, skill, attack, item }: RequestedRoll): string {
+  if (kind === "weapon") return item?.name ?? game.i18n.localize(`ask-for-rolls.attack.${attack}`);
   return kind === "skill" && skill ? skill : (game.wfrp4e.config.characteristics[characteristic] ?? characteristic);
 }
 

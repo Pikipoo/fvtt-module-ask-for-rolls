@@ -4,15 +4,15 @@ Ask for Rolls is a Foundry VTT module that lets Game Masters ask their players t
 
 Built with TypeScript, Vite, and Bun.
 
-The GM asks for one or more characteristic or skill Tests or Dice Rolls, and each Participant's owner rolls them from a chat card. The card shows who has rolled, each Outcome, how many succeeded, and each Dice Roll's totals. The GM chooses who may see the Outcomes.
+The GM asks for one or more characteristic, skill or weapon Tests or Dice Rolls, and each Participant's owner rolls them from a chat card. The card shows who has rolled, each Outcome, how many succeeded, and each Dice Roll's totals. The GM chooses who may see the Outcomes.
 
-> The module is being rebuilt. For now a Roll Request holds characteristic Tests, skill Tests and Dice Rolls only.
+> The module is being rebuilt. For now a Roll Request holds characteristic, skill and weapon Tests and Dice Rolls only.
 
 ## Usage
 
 1. Open the composer, as GM, from the **Ask for Rolls** button in the token controls. You can also bind a key to it in **Configure Controls**; it has none by default.
 2. The composer starts with the selected tokens, or else every player's assigned character. Add Participants with **+ Selected tokens**, **+ Actor…**, or by dropping actors on the window. Remove one with the button on its row.
-3. Pick a **Characteristic Test**, a **Skill Test** or a **Dice Roll**. For a Test, pick the characteristic or skill, the difficulty, and the Test dialog's other settings: **Modifier**, **SL bonus** and **Success bonus** under the 4e Test Rules, or **SL**, **Advantage** and **Disadvantage** under 5e. For a Dice Roll, type its **Formula**, such as `1d10`, and a **Label** if you like, such as Initiative. To ask for more than one roll, press **Add Requested Roll**, then choose whether each Participant rolls **One of them** or **All of them**.
+3. Pick a **Characteristic Test**, a **Skill Test**, a **Weapon Test** or a **Dice Roll**. For a Test, pick the characteristic, the skill or the weapon, the difficulty, and the Test dialog's other settings: **Modifier**, **SL bonus** and **Success bonus** under the 4e Test Rules, or **SL**, **Advantage** and **Disadvantage** under 5e. For a Dice Roll, type its **Formula**, such as `1d10`, and a **Label** if you like, such as Initiative. To ask for more than one roll, press **Add Requested Roll**, then choose whether each Participant rolls **One of them** or **All of them**.
 4. Tick **Players may change settings** to let the rollers change those settings, or **Skip dialog** to roll at once with yours. Tick **Allow untrained** to let a Participant roll an advanced skill it lacks.
 5. Choose the **Outcome Visibility**: who may see the Outcomes. It is Public by default.
 6. Add a note if you like, and press **Send**.
@@ -20,6 +20,8 @@ The GM asks for one or more characteristic or skill Tests or Dice Rolls, and eac
 The skill list holds the Participants' skills, specialisations such as Lore (Reikland) included, and every skill in the compendiums and the world's items. You can't type a skill of your own, since the system can only roll a skill it finds. With the list focused, type a skill's first letters to jump to it.
 
 A Participant without a basic skill rolls the skill's characteristic, as the system does. One without an advanced skill can't roll it, unless you tick **Allow untrained**: it then rolls the skill's characteristic too. A skill the system can't find, such as a homebrew skill on one actor, can't be rolled by the Participants who lack it.
+
+A Weapon Test asks for **Any melee weapon** or **Any ranged weapon**. On **Roll**, the roller picks which of the actor's weapons of that kind to use, and one with a single such weapon rolls it at once. Unarmed counts as a melee weapon, so every Participant can make a melee attack. With a single Participant you can instead pick one of its weapons, under **Only this weapon**: the roller then rolls that weapon, with no choice. Only the weapons a character holds count, which are its equipped ones, as on the system's combat tab. Every weapon of an NPC or a creature counts, since the system means to equip each one they get. A Participant without a ranged weapon equipped can't make a ranged attack, and one added after you pick a weapon can't roll it, since that weapon belongs to the first one. **Allow untrained** doesn't apply to weapons. **Skip dialog** skips the Test dialog but still asks which weapon. Targets, ammunition and opposed Tests work as from the character sheet: the roll uses the roller's targets, spends ammunition, and starts an opposed Test against each target.
 
 Under each Participant, the composer marks every Test it can't make as asked, such as "Lore (Magic): Can't roll, untrained in this advanced skill", or "Lore (Magic): Untrained, rolls Int" under **Allow untrained**. The marks follow every change you make. A Participant that can't make any of the Tests under **One of them**, or one of them under **All of them**, reads **Starts Excused**. If you send anyway, it starts Excused, its row shows why, and the Roll Request can still become Complete without it.
 
@@ -32,7 +34,7 @@ Your settings are locked and dimmed in the Test dialog: the roller can't change 
 - With **One of them**, one roll makes the Participant Done and disables its other buttons.
 - With **All of them**, the row counts the rolls made, such as "Pending, 1 of 2". It shows Done after the last one, made in any order.
 
-The Roll Request shows Complete when every Participant is Done or Excused.
+The Roll Request shows Complete when every Participant is Done or Excused. A Pending Participant is Excused on its own when its actor is deleted, or when no player owns it any more, and its row says why: "Excused, actor deleted" or "Excused, no owner left". This doesn't apply to an NPC Participant, which no player owned to begin with.
 
 Once a roll is in, the Participant can't roll that Requested Roll again unless a GM resets it. The system's own changes to a roll still count:
 
@@ -40,15 +42,19 @@ Once a roll is in, the Participant can't roll that Requested Roll again unless a
 - A Fortune point's +1 SL and a GM's **Edit Test** change the roll card in place, and the card's Outcome and count follow.
 - A reroll keeps the roll mode of the roll it replaces, so its Outcome stays exactly as visible as before.
 
+If two owners roll the same Requested Roll for a Participant, the first roll recorded counts. The other owner is told that theirs was not recorded, because another roll answered first. A roll that comes in after the Roll Request stopped waiting for it isn't recorded either, and its roller is told why. That happens when the Participant was Excused or removed, or the Roll Request was Cancelled.
+
 The Outcome Visibility decides who sees the card, and the roll mode of each roll, Dice Rolls included:
 
 | Outcome Visibility | Who sees the card | Roll mode | Outcomes a player sees on the card |
 | --- | --- | --- | --- |
 | Public | everyone | Public | every Outcome |
+| Sealed | everyone | Private until the Reveal, then Public | those of its own actors until the Reveal, then every Outcome |
 | Private | the GMs and the Participants' owners | Private | those of its own actors |
 | GM-only | the GMs and the Participants' owners | Blind | none: its own rows show "Rolled" |
 
-- GMs always see every Outcome. Under Private and GM-only, a player sees only the status of other players' rows, and its count of successes and its totals cover only the Outcomes it may see.
+- GMs always see every Outcome. Under Private and GM-only, a player sees only the status of other players' rows. Under Sealed, until the Reveal, it also sees "Rolled" on those that have rolled. Its count of successes and its totals cover only the Outcomes it may see.
+- Under Sealed, the Reveal shows every Outcome to everyone at once, on the card and in chat. It happens when the Roll Request becomes Complete, or earlier when a GM presses **Reveal now**. After it, every roll is public, even one from a Test dialog opened before it, and a roll stays public when Fortune's +1 SL or a GM's Edit Test changes it. A Roll Request cancelled before the Reveal keeps its Outcomes sealed.
 - Players never see the row of an NPC Participant, an actor that no player owned when you sent the Roll Request. The Roll Request still waits for it: roll for it or excuse it.
 - The roller can't change that roll mode in the Test dialog, even under **Players may change settings**.
 - This hiding happens only in Foundry's interface. Foundry sends every chat message, whispered or blind, to every connected client, so a player who opens the browser console can read any Outcome.
@@ -59,13 +65,14 @@ As GM, you also see buttons that players never see:
 - **Reset**, beside each roll made, takes that roll off the Roll Request. Its **Roll** button works again, its owners are notified as for a new Roll Request, and the next roll is recorded. The old roll card stays in chat. A Reset reopens a Complete Roll Request. It isn't offered on Excused rows or Cancelled cards.
 - **Edit**, under the summary while the Roll Request is Open, opens it in the composer. Add or remove Participants, or change the note or the Outcome Visibility, then press **Save changes**. An added Participant gets a row, and its owners see the card and are notified. A removed one leaves the card, Outcomes included. A new Outcome Visibility applies only to rolls not made yet: Outcomes already in stay shown or hidden as before. The Requested Rolls, the Completion Rule and the three options can change only until the first roll is in, and changing them checks the Participants again. After that, cancel the Roll Request and duplicate it. A Test dialog that is already open keeps the settings and roll mode it opened with.
 - **Duplicate** opens a new composer filled from the card, Participants, Requested Rolls and options included, ready to send as a new Roll Request. It works on Complete and Cancelled cards too.
+- **Reveal now**, under the summary of an Open Sealed Roll Request once a roll is in, reveals it without waiting for it to be Complete. Like Foundry's **Reveal to Everyone**, it acts at once.
 - **Cancel Roll Request**, at the bottom of the card, ends the Roll Request after you confirm. The card shows Cancelled, keeps the Outcomes already in, and disables every button. A roll made after that, such as from a Test dialog that was already open, still posts its roll card but is not recorded on the Roll Request.
 
 To see every Open Roll Request at once, press **Manage Roll Requests** in the token controls, next to **Ask for Rolls**. The **Roll Requests** window shows each one as its card, with the same buttons, followed by how many Participants are Done, such as "1 of 2 Done", and **Show in chat**, which opens the chat log at that card. The list follows each roll and change as it happens, and survives a reload since it is read from the cards. A Roll Request leaves it once Complete or Cancelled, and comes back if a Reset reopens it. You can bind a key to the window in **Configure Controls**; it has none by default. Since Tab can't reach the token controls from the canvas, the key is the way in from the keyboard: it opens the window, or puts the focus back where it was in it, such as after you save an edit.
 
 When a Roll Request asks one of your characters to roll, a notification names the character and the Tests, and a sound plays. To turn the sound off, untick **Sound on new Prompt** in **Configure Settings**, under **Ask for Rolls**. Each player sets it for their own browser. If you connect while a Roll Request still waits on one of your characters, one notification lists them, without a sound. As GM, you are notified when a Roll Request becomes Complete.
 
-A GM must be connected for rolls to be recorded on the card. It works under both the 4e and 5e Test Rules of the `wfrp4e` system.
+Players can roll while no GM is connected. Their rolls show on the card once a GM connects, and the card's **Roll** buttons don't update until then. With several GMs connected, one GM's client records every roll and applies the other GMs' buttons and edits, so each roll is recorded once. If that GM leaves, the next GM catches up. It works under both the 4e and 5e Test Rules of the `wfrp4e` system.
 
 ## Compatibility
 
