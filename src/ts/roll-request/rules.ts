@@ -13,6 +13,8 @@ export interface Participant {
   lost?: LostReason;
   /** The Requested Rolls its actor could not make as asked when the GM sent them (`checkRolls`). */
   checks?: RollChecks;
+  /** When a GM last reminded its owners, in milliseconds since the epoch. Its owners' clients notice the change. */
+  remindedAt?: number;
 }
 
 export type LostReason = "actorDeleted" | "ownerLost";
@@ -20,14 +22,14 @@ export type LostReason = "actorDeleted" | "ownerLost";
 export interface RequestedRoll {
   id: string;
   /** What the Responder rolls. Absent means a Characteristic Test. */
-  kind?: "characteristic" | "skill" | "weapon" | "dice";
+  kind?: "characteristic" | "skill" | ItemKind | "dice";
   /** The characteristic's key, such as "ws". */
   characteristic: string;
   /** For a Skill Test: the skill's name, such as "Lore (Reikland)". */
   skill?: string;
   /** For a Weapon Test: the kind of attack. Each Responder picks one of its weapons of that kind. */
   attack?: Attack;
-  /** For a Test of an item, such as a Weapon Test: the one item the GM named for a single Participant, which it rolls. */
+  /** For a Test of an item: the one item the GM named for a single Participant, which it rolls. */
   item?: NamedItem;
   /** For a Dice Roll: the formula Foundry rolls, such as "1d10". */
   formula?: string;
@@ -41,6 +43,26 @@ export interface RequestedRoll {
   SL?: number;
   advantage?: number;
   disadvantage?: number;
+}
+
+/**
+ * The kinds of Test of an item: a weapon, a trait, a spell to cast, what to channel, or a prayer. The Responder picks
+ * one of its items of the kind, unless the GM named one.
+ */
+const itemKinds = ["weapon", "trait", "cast", "channelling", "prayer"] as const;
+export type ItemKind = (typeof itemKinds)[number];
+
+export function isItemKind(kind: RequestedRoll["kind"]): kind is ItemKind {
+  return itemKinds.some((itemKind) => itemKind === kind);
+}
+
+/**
+ * What a Test of an item of the kind is made with, as the composer and the Responder name it. A Channelling Test
+ * channels a spell under 4e Test Rules and a wind under 5e (`wfrp4e` 10.2.1 wfrp4e.js:21941-21956).
+ */
+export function itemNoun(kind: ItemKind, rules: TestRules): "weapon" | "trait" | "spell" | "wind" | "prayer" {
+  if (kind === "channelling") return rules === "5e" ? "wind" : "spell";
+  return kind === "cast" ? "spell" : kind;
 }
 
 /** The kinds of attack a Weapon Test asks for. */
@@ -123,6 +145,24 @@ export interface RollRequest {
   allowUntrained?: boolean;
 }
 
+/** A Roll Request a GM prepared but has not sent. */
+export interface Draft {
+  id: string;
+  /** As the composer would have sent it on saving. Opening or sending it checks the Participants' actors again. */
+  request: RollRequest;
+}
+
+/** The Drafts with this one saved: in place of an earlier save of it, else after the others. */
+export function withDraft(drafts: readonly Draft[], draft: Draft): Draft[] {
+  if (!drafts.some((saved) => saved.id === draft.id)) return [...drafts, draft];
+  return drafts.map((saved) => (saved.id === draft.id ? draft : saved));
+}
+
+/** The Drafts without this one, once it is deleted or sent. */
+export function withoutDraft(drafts: readonly Draft[], id: string): Draft[] {
+  return drafts.filter((saved) => saved.id !== id);
+}
+
 /** A GM's edit of an Open Roll Request: the Participants to add and remove, and the rest as the composer has it. */
 export type RollRequestEdit = Omit<RollRequest, "participants" | "responses" | "handled" | "cancelled" | "revealed"> & {
   added: Participant[];
@@ -144,6 +184,10 @@ export type RollRequestEvent =
   | { type: "responseRerolled"; response: Omit<Response, "visibility">; previous: string }
   | { type: "responseReset"; participant: string; roll: string }
   | { type: "participantExcused"; participant: string; lost?: LostReason }
+  /** `at` is when the GM reminded it, in milliseconds since the epoch. */
+  | { type: "participantReminded"; participant: string; at: number }
+  /** "Remind all": every Pending Participant. */
+  | { type: "rollRequestReminded"; at: number }
   | { type: "rollRequestCancelled" }
   | { type: "rollRequestEdited"; edit: RollRequestEdit }
   /** A GM's "Reveal now". */
@@ -195,6 +239,10 @@ export interface RowView {
   /** One per Requested Roll, in the card's order. */
   rolls: RollView[];
   canExcuse: boolean;
+  /** A GM may remind its owners: it is Pending, and one of its owners is connected to hear it. */
+  canRemind: boolean;
+  /** Present only for a GM, while it is Pending and none of its owners is connected to roll for it. */
+  offline?: true;
   /** Why it was Excused, when no GM chose to. */
   lost?: LostReason;
 }
@@ -211,6 +259,8 @@ export interface RollRequestView {
   canCancel: boolean;
   canEdit: boolean;
   canDuplicate: boolean;
+  /** "Remind all": a GM may remind the owners of every Pending Participant, since one of them can be reminded. */
+  canRemindAll: boolean;
   /** "Reveal now": a GM may reveal the Sealed Outcomes of an Open Roll Request early. */
   canReveal: boolean;
 }
@@ -295,6 +345,11 @@ export interface ActorSnapshot {
    * built-in Unarmed is not one of them.
    */
   weapons: readonly { id: string; attack?: Attack }[];
+  /**
+   * What it has for each other kind of Test of an item, by id: its rollable traits in use, its spells, what it can
+   * channel under the world's Test Rules, and its prayers.
+   */
+  items: Readonly<Record<Exclude<ItemKind, "weapon">, readonly string[]>>;
 }
 
 /**
@@ -307,13 +362,17 @@ export function holdsWeapon(actorType: string, equipped: boolean): boolean {
 }
 
 /**
- * The ids of the items a Responder may pick to make a Test of an item, such as a Weapon Test: the one the GM named, or
- * each one of the kind asked for, such as its melee weapons. None when the actor has none.
+ * The ids of the items a Responder may pick to make a Test of an item: the one the GM named, or each one of the kind
+ * asked for, such as its melee weapons or its spells. None when the actor has none.
  */
 export function itemChoices(roll: RequestedRoll, actor: ActorSnapshot): string[] {
+  const { kind, item, attack } = roll;
+  if (kind !== "weapon") {
+    const held = isItemKind(kind) ? actor.items[kind] : [];
+    return held.filter((id) => !item || id === item.id);
+  }
   // Every actor has the built-in Unarmed, so a melee attack is always possible.
   const weapons = [...actor.weapons, { id: unarmed, attack: "melee" }];
-  const { item, attack } = roll;
   return weapons.filter((weapon) => (item ? weapon.id === item.id : weapon.attack === attack)).map(({ id }) => id);
 }
 
@@ -324,7 +383,26 @@ export function itemChoices(roll: RequestedRoll, actor: ActorSnapshot): string[]
 export type SkillLookup = Readonly<Record<string, { advanced: boolean; characteristic: string } | null>>;
 
 /** Why an actor cannot make a Requested Roll. Each kind of Test adds its own reasons. */
-export type CannotRoll = "untrained" | "unknownSkill" | "noRangedWeapon" | "missingWeapon";
+export type CannotRoll =
+  | "untrained"
+  | "unknownSkill"
+  | "noRangedWeapon"
+  | "missingWeapon"
+  | "noTrait"
+  | "noSpell"
+  | "nothingToChannel"
+  | "noPrayer"
+  | "missingItem";
+
+/** Why an actor cannot make a Test of an item of a kind when it has none of the kind asked for. */
+const noneHeld = {
+  // Only a ranged attack can find none: Unarmed is always melee.
+  weapon: "noRangedWeapon",
+  trait: "noTrait",
+  cast: "noSpell",
+  channelling: "nothingToChannel",
+  prayer: "noPrayer",
+} as const satisfies Record<ItemKind, CannotRoll>;
 
 /** How an actor stands against a Requested Roll it cannot make as asked. */
 export interface RollCheck {
@@ -347,16 +425,15 @@ export function checkRolls(rolls: readonly RequestedRoll[], actor: ActorSnapshot
 
 /** Each kind of Test checks what the actor needs for it. Every actor can make a Characteristic Test. */
 function checkRoll(roll: RequestedRoll, actor: ActorSnapshot, skills: SkillLookup): RollCheck | undefined {
-  switch (roll.kind) {
-    case "skill":
-      return roll.skill ? checkSkill(roll.skill, actor, skills) : undefined;
-    case "weapon":
-      if (itemChoices(roll, actor).length) return undefined;
-      // Only a ranged attack, or a weapon the actor does not hold, can find none: Unarmed is always melee.
-      return { cannot: roll.item ? "missingWeapon" : "noRangedWeapon" };
-    default:
-      return undefined;
-  }
+  if (isItemKind(roll.kind)) return checkItem(roll, roll.kind, actor);
+  return roll.kind === "skill" && roll.skill ? checkSkill(roll.skill, actor, skills) : undefined;
+}
+
+/** A Test of an item needs one of the kind asked for, or the item the GM named, which a later Participant may lack. */
+function checkItem(roll: RequestedRoll, kind: ItemKind, actor: ActorSnapshot): RollCheck | undefined {
+  if (itemChoices(roll, actor).length) return undefined;
+  if (roll.item) return { cannot: kind === "weapon" ? "missingWeapon" : "missingItem" };
+  return { cannot: noneHeld[kind] };
 }
 
 function checkSkill(name: string, actor: ActorSnapshot, skills: SkillLookup): RollCheck | undefined {
@@ -385,6 +462,10 @@ function applyEvent(state: RollRequest, event: RollRequestEvent): RollRequest {
       return reset(state, event.participant, event.roll);
     case "participantExcused":
       return excuse(state, event.participant, event.lost);
+    case "participantReminded":
+      return remind(state, [event.participant], event.at);
+    case "rollRequestReminded":
+      return remind(state, state.participants.map((p) => p.uuid), event.at);
     case "rollRequestCancelled":
       return requestStatus(state) === "open" ? { ...state, cancelled: true } : state;
     case "rollRequestEdited":
@@ -508,8 +589,34 @@ function excuse(state: RollRequest, uuid: string, lost?: LostReason): RollReques
   return { ...state, participants: state.participants.map((p) => (p === participant ? excused : p)) };
 }
 
-export function view(state: RollRequest, viewer: Viewer, outcomes: Outcomes): RollRequestView {
-  const rows = state.participants.filter((p) => seesRow(viewer, p)).map((p) => rowView(state, p, viewer, outcomes));
+/**
+ * Marks when a GM reminded the owners of these Participants, so that their clients notify them (`notices`). Only a
+ * Pending Participant is waited on, and an NPC has no player to remind.
+ */
+function remind(state: RollRequest, uuids: readonly string[], at: number): RollRequest {
+  const reminded = (p: Participant) => uuids.includes(p.uuid) && remindable(state, p);
+  if (!state.participants.some(reminded)) return state;
+  return { ...state, participants: state.participants.map((p) => (reminded(p) ? { ...p, remindedAt: at } : p)) };
+}
+
+/** Whether a GM waits on a Participant's player owners to roll for it. An NPC is the GM's to roll. */
+function remindable(state: RollRequest, participant: Participant): boolean {
+  return !state.cancelled && !participant.npc && participantStatus(state, participant) === "pending";
+}
+
+/**
+ * What a viewer sees of a card, given the Outcomes read from its roll messages and the Participants none of whose
+ * player owners is connected.
+ */
+export function view(
+  state: RollRequest,
+  viewer: Viewer,
+  outcomes: Outcomes,
+  offline: readonly string[] = [],
+): RollRequestView {
+  const rows = state.participants
+    .filter((p) => seesRow(viewer, p))
+    .map((p) => rowView(state, p, viewer, outcomes, offline));
   const shown = rows.map((row) => row.uuid);
   const seen = state.responses.filter((r) => shown.includes(r.participant) && seesOutcome(state, viewer, r));
   // A Dice Roll comes to a total, with no success or failure, so the tally counts the Tests alone.
@@ -531,6 +638,7 @@ export function view(state: RollRequest, viewer: Viewer, outcomes: Outcomes): Ro
     canEdit: viewer.isGM && status === "open",
     // Duplicate re-asks in a new Roll Request, so it suits a finished one too.
     canDuplicate: viewer.isGM,
+    canRemindAll: rows.some((row) => row.canRemind),
     canReveal: viewer.isGM && status === "open" && hidesSealed(state),
   };
 }
@@ -539,6 +647,8 @@ export function view(state: RollRequest, viewer: Viewer, outcomes: Outcomes): Ro
 export interface Notices {
   /** Names of the Participants newly waiting on the viewer's roll. A GM is never prompted. */
   prompts: string[];
+  /** Names of the Participants still waiting on the viewer's roll that a GM has just reminded. */
+  reminders: string[];
   /** The Roll Request has just become Complete. Only a GM is told. */
   complete: boolean;
 }
@@ -547,16 +657,22 @@ export function notices(state: RollRequest, viewer: Viewer, previous?: RollReque
   if (viewer.isGM) {
     return {
       prompts: [],
+      reminders: [],
       complete: previous !== undefined && requestStatus(previous) === "open" && requestStatus(state) === "complete",
     };
   }
   const waited = new Set(previous && waitingOn(previous, viewer).map((row) => row.uuid));
+  const waiting = waitingOn(state, viewer);
+  const reminded = (uuid: string) => remindedAt(state, uuid) !== remindedAt(previous, uuid);
   return {
-    prompts: waitingOn(state, viewer)
-      .filter((row) => !waited.has(row.uuid))
-      .map((row) => row.name),
+    prompts: waiting.filter((row) => !waited.has(row.uuid)).map((row) => row.name),
+    reminders: waiting.filter((row) => waited.has(row.uuid) && reminded(row.uuid)).map((row) => row.name),
     complete: false,
   };
+}
+
+function remindedAt(state: RollRequest | undefined, uuid: string): number | undefined {
+  return state?.participants.find((p) => p.uuid === uuid)?.remindedAt;
 }
 
 /** The rows with a Prompt still enabled for the viewer. */
@@ -569,7 +685,13 @@ function requestStatus(state: RollRequest): RollRequestView["status"] {
   return state.participants.every((p) => participantStatus(state, p) !== "pending") ? "complete" : "open";
 }
 
-function rowView(state: RollRequest, participant: Participant, viewer: Viewer, outcomes: Outcomes): RowView {
+function rowView(
+  state: RollRequest,
+  participant: Participant,
+  viewer: Viewer,
+  outcomes: Outcomes,
+  offline: readonly string[],
+): RowView {
   const { uuid, name } = participant;
   const answers = answersOf(state, uuid);
   const status = participantStatus(state, participant);
@@ -589,7 +711,12 @@ function rowView(state: RollRequest, participant: Participant, viewer: Viewer, o
     if (response && resettable) entry.canReset = true;
     return entry;
   });
-  const row: RowView = { uuid, name, status, rolls, canExcuse: viewer.isGM && awaited };
+  const row: RowView = { uuid, name, status, rolls, canExcuse: viewer.isGM && awaited, canRemind: false };
+  // A GM waits on the owners of a Pending player Participant, and can remind them while one of them is connected.
+  if (viewer.isGM && remindable(state, participant)) {
+    if (offline.includes(uuid)) row.offline = true;
+    else row.canRemind = true;
+  }
   if (participant.lost) row.lost = participant.lost;
   if (state.completion === "all" && answers.length > 1 && status === "pending") {
     row.progress = { answered: countAnswered(answers), total: answers.length };

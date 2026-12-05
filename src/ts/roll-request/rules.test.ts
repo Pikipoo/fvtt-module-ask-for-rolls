@@ -8,6 +8,7 @@ import {
   holdsWeapon,
   hudTokens,
   itemChoices,
+  itemNoun,
   lockedFields,
   lostReason,
   messageMode,
@@ -19,8 +20,12 @@ import {
   skillList,
   unarmed,
   view,
+  withDraft,
+  withoutDraft,
   type ActorSnapshot,
   type CompletionRule,
+  type Draft,
+  type ItemKind,
   type Outcomes,
   type RequestedRoll,
   type RollRequest,
@@ -55,6 +60,7 @@ function twoRolls(completion: CompletionRule): RollRequest {
 
 const gm: Viewer = { isGM: true, owned: [] };
 const ingridsPlayer: Viewer = { isGM: false, owned: ["Actor.ingrid"] };
+const brunosPlayer: Viewer = { isGM: false, owned: ["Actor.bruno"] };
 
 const outcomes: Outcomes = {
   msgIngrid: { succeeded: true, label: "Success, +2 SL" },
@@ -98,6 +104,11 @@ function reroll(state: RollRequest, participant: string, message: string, previo
 
 function reset(state: RollRequest, participant: string, roll = "roll1"): RollRequest {
   return apply(state, { type: "responseReset", participant, roll });
+}
+
+/** A GM reminding one Participant's owners, at the given time. */
+function remind(state: RollRequest, participant: string, at = 1): RollRequest {
+  return apply(state, { type: "participantReminded", participant, at });
 }
 
 /** A GM's edit that changes only what `changes` names. */
@@ -1321,6 +1332,147 @@ describe("a player connecting", () => {
   });
 });
 
+describe("reminding a Participant", () => {
+  test("is announced to the player who owns it", () => {
+    expect(notices(remind(request, "Actor.ingrid"), ingridsPlayer, request).reminders).toEqual(["Ingrid"]);
+  });
+
+  test("is not announced to the owner of another Participant", () => {
+    expect(notices(remind(request, "Actor.ingrid"), brunosPlayer, request).reminders).toEqual([]);
+  });
+
+  test("is not announced to a GM", () => {
+    expect(notices(remind(request, "Actor.ingrid"), gm, request).reminders).toEqual([]);
+  });
+
+  test("is not announced as a new Prompt", () => {
+    expect(notices(remind(request, "Actor.ingrid"), ingridsPlayer, request).prompts).toEqual([]);
+  });
+
+  test("is not announced to a player who connects later, who hears of the Prompt waiting instead", () => {
+    const connecting = notices(remind(request, "Actor.ingrid"), ingridsPlayer);
+    expect(connecting).toMatchObject({ prompts: ["Ingrid"], reminders: [] });
+  });
+
+  test("is announced again at each reminder", () => {
+    const reminded = remind(request, "Actor.ingrid", 1);
+    expect(notices(remind(reminded, "Actor.ingrid", 2), ingridsPlayer, reminded).reminders).toEqual(["Ingrid"]);
+  });
+
+  test("once Done changes nothing", () => {
+    const ingridDone = respond(request, "Actor.ingrid", "msgIngrid");
+    expect(remind(ingridDone, "Actor.ingrid")).toBe(ingridDone);
+  });
+
+  test("that is an NPC changes nothing, since no player owns it", () => {
+    const withGoblin = { ...request, participants: [...request.participants, goblin] };
+    expect(remind(withGoblin, "Actor.goblin")).toBe(withGoblin);
+  });
+
+  test("of a Cancelled Roll Request changes nothing", () => {
+    const cancelled = cancel(request);
+    expect(remind(cancelled, "Actor.ingrid")).toBe(cancelled);
+  });
+});
+
+describe("reminding all Participants", () => {
+  const remindAll = (state: RollRequest) => apply(state, { type: "rollRequestReminded", at: 1 });
+
+  test("is announced to the owner of each Pending Participant", () => {
+    const reminded = remindAll(request);
+    expect(notices(reminded, ingridsPlayer, request).reminders).toEqual(["Ingrid"]);
+    expect(notices(reminded, brunosPlayer, request).reminders).toEqual(["Bruno"]);
+  });
+
+  test("names every Pending Participant a player owns in one notice", () => {
+    const both: Viewer = { isGM: false, owned: ["Actor.ingrid", "Actor.bruno"] };
+    expect(notices(remindAll(request), both, request).reminders).toEqual(["Ingrid", "Bruno"]);
+  });
+
+  test("is not announced to the owner of a Done Participant", () => {
+    const ingridDone = respond(request, "Actor.ingrid", "msgIngrid");
+    const reminded = remindAll(ingridDone);
+    expect(notices(reminded, ingridsPlayer, ingridDone).reminders).toEqual([]);
+    expect(notices(reminded, brunosPlayer, ingridDone).reminders).toEqual(["Bruno"]);
+  });
+
+  test("of a Complete Roll Request changes nothing", () => {
+    const complete = respond(respond(request, "Actor.ingrid", "msgIngrid"), "Actor.bruno", "msgBruno");
+    expect(remindAll(complete)).toBe(complete);
+  });
+});
+
+describe("the Remind control", () => {
+  test("is offered to a GM for each Pending Participant", () => {
+    const shown = view(respond(request, "Actor.ingrid", "msgIngrid"), gm, outcomes);
+    expect(shown.rows.map((row) => row.canRemind)).toEqual([false, true]);
+  });
+
+  test("is never offered to a player", () => {
+    expect(view(request, ingridsPlayer, {}).rows.map((row) => row.canRemind)).toEqual([false, false]);
+  });
+
+  test("is not offered for an NPC, which no player owns", () => {
+    const withGoblin = { ...request, participants: [...request.participants, goblin] };
+    expect(view(withGoblin, gm, {}).rows.map((row) => row.canRemind)).toEqual([true, true, false]);
+  });
+
+  test("is not offered for a Participant whose owners are all offline", () => {
+    expect(view(request, gm, {}, ["Actor.bruno"]).rows.map((row) => row.canRemind)).toEqual([true, false]);
+  });
+
+  test("is not offered once the Roll Request is Cancelled", () => {
+    expect(view(cancel(request), gm, {}).rows.map((row) => row.canRemind)).toEqual([false, false]);
+  });
+});
+
+describe("the Remind all control", () => {
+  test("is offered to a GM while a Participant can be reminded", () => {
+    expect(view(request, gm, {}, ["Actor.bruno"]).canRemindAll).toBe(true);
+  });
+
+  test("is not offered once no Pending Participant has an owner connected", () => {
+    expect(view(request, gm, {}, ["Actor.ingrid", "Actor.bruno"]).canRemindAll).toBe(false);
+  });
+
+  test("is not offered once the Roll Request is Complete", () => {
+    const complete = respond(respond(request, "Actor.ingrid", "msgIngrid"), "Actor.bruno", "msgBruno");
+    expect(view(complete, gm, outcomes).canRemindAll).toBe(false);
+  });
+
+  test("is never offered to a player", () => {
+    expect(view(request, ingridsPlayer, {}).canRemindAll).toBe(false);
+  });
+});
+
+describe("a Pending Participant whose owners are all offline", () => {
+  test("is marked on a GM's card", () => {
+    expect(view(request, gm, {}, ["Actor.bruno"]).rows.map((row) => row.offline)).toEqual([undefined, true]);
+  });
+
+  test("is no longer marked once one of its owners connects", () => {
+    expect(view(request, gm, {}, []).rows.map((row) => row.offline)).toEqual([undefined, undefined]);
+  });
+
+  test("is not marked for players", () => {
+    expect(view(request, ingridsPlayer, {}, ["Actor.bruno"]).rows[1]?.offline).toBeUndefined();
+  });
+
+  test("is not marked once Done", () => {
+    const brunoDone = respond(request, "Actor.bruno", "msgBruno");
+    expect(view(brunoDone, gm, outcomes, ["Actor.bruno"]).rows[1]?.offline).toBeUndefined();
+  });
+
+  test("is not marked when it is an NPC, which the GM rolls for", () => {
+    const withGoblin = { ...request, participants: [...request.participants, goblin] };
+    expect(view(withGoblin, gm, {}, ["Actor.goblin"]).rows[2]?.offline).toBeUndefined();
+  });
+
+  test("is not marked once the Roll Request is Cancelled", () => {
+    expect(view(cancel(request), gm, {}, ["Actor.bruno"]).rows[1]?.offline).toBeUndefined();
+  });
+});
+
 describe("completion", () => {
   const ingridDone = respond(request, "Actor.ingrid", "msgIngrid");
   const bothDone = respond(ingridDone, "Actor.bruno", "msgBruno");
@@ -1386,8 +1538,12 @@ const skills: SkillLookup = {
   Perception: { advanced: false, characteristic: "i" },
   "Gossip (Taverns)": null,
 };
-const wizard: ActorSnapshot = { skills: ["Lore (Magic)", "Perception"], weapons: [{ id: "sling", attack: "ranged" }] };
-const novice: ActorSnapshot = { skills: [], weapons: [] };
+const novice: ActorSnapshot = { skills: [], weapons: [], items: { trait: [], cast: [], channelling: [], prayer: [] } };
+const wizard: ActorSnapshot = {
+  ...novice,
+  skills: ["Lore (Magic)", "Perception"],
+  weapons: [{ id: "sling", attack: "ranged" }],
+};
 
 describe("the can-roll checks", () => {
   test("mark an advanced skill the actor lacks as untrained, rolled on the skill's characteristic", () => {
@@ -1395,7 +1551,7 @@ describe("the can-roll checks", () => {
   });
 
   test("find the actor's skill whatever its case, as the system does", () => {
-    expect(checkRolls([loreMagic], { skills: ["lore (magic)"], weapons: [] }, skills)).toEqual({});
+    expect(checkRolls([loreMagic], { ...novice, skills: ["lore (magic)"] }, skills)).toEqual({});
   });
 
   test("leave unmarked a basic skill the actor lacks, which anyone rolls on its characteristic", () => {
@@ -1415,7 +1571,7 @@ describe("the can-roll checks", () => {
   test("refuse a skill that the actor lacks and the system cannot find, since the Test would fail", () => {
     const gossip: RequestedRoll = { ...perception, id: "gossip", skill: "Gossip (Taverns)" };
     expect(checkRolls([gossip], novice, skills)).toEqual({ gossip: { cannot: "unknownSkill" } });
-    expect(checkRolls([gossip], { skills: ["Gossip (Taverns)"], weapons: [] }, skills)).toEqual({});
+    expect(checkRolls([gossip], { ...novice, skills: ["Gossip (Taverns)"] }, skills)).toEqual({});
   });
 });
 
@@ -1435,8 +1591,6 @@ function checked(rolls: RequestedRoll[], completion: CompletionRule = "any", all
     allowUntrained,
   };
 }
-
-const brunosPlayer: Viewer = { isGM: false, owned: ["Actor.bruno"] };
 
 describe("an untrained advanced skill", () => {
   test("can't be rolled while Allow untrained is off: its Prompt is disabled, with the reason", () => {
@@ -1540,7 +1694,7 @@ function named(id: string, name: string): RequestedRoll {
 }
 // Equipped: a sword and a dagger for melee, and a bow.
 const fighter: ActorSnapshot = {
-  skills: [],
+  ...novice,
   weapons: [
     { id: "sword", attack: "melee" },
     { id: "bow", attack: "ranged" },
@@ -1609,6 +1763,116 @@ describe("a Participant with no ranged weapon", () => {
     const row = view(checked([rangedAttack, meleeAttack]), brunosPlayer, {}).rows[1];
     expect(row?.status).toBe("pending");
     expect(row?.rolls.map((entry) => entry.prompt)).toEqual([{ enabled: false }, { enabled: true }]);
+  });
+});
+
+/** A Test of a trait, a spell or a prayer, of an item of the kind that each Responder picks. */
+function anyOf(kind: "trait" | "cast" | "channelling" | "prayer"): RequestedRoll {
+  return { id: kind, kind, characteristic: "", difficulty: "challenging" };
+}
+// A creature that casts and prays: Bite is its rollable trait in use, Dart a petty spell, Fireball a spell of Fire.
+const shaman: ActorSnapshot = {
+  ...novice,
+  items: { trait: ["bite"], cast: ["dart", "fireball"], channelling: ["fireball"], prayer: ["blessing"] },
+};
+
+describe("the items a Responder may pick", () => {
+  test("for a Trait Test are its rollable traits", () => {
+    expect(itemChoices(anyOf("trait"), shaman)).toEqual(["bite"]);
+  });
+
+  test("for a Casting, Channelling or Prayer Test are its spells, what it can channel, or its prayers", () => {
+    expect(itemChoices(anyOf("cast"), shaman)).toEqual(["dart", "fireball"]);
+    expect(itemChoices(anyOf("channelling"), shaman)).toEqual(["fireball"]);
+    expect(itemChoices(anyOf("prayer"), shaman)).toEqual(["blessing"]);
+  });
+
+  test("for a spell the GM named are that spell only", () => {
+    const fireball: RequestedRoll = { ...anyOf("cast"), item: { id: "fireball", name: "Fireball" } };
+    expect(itemChoices(fireball, shaman)).toEqual(["fireball"]);
+  });
+});
+
+describe("the can-roll checks of a Test of a trait, a spell or a prayer", () => {
+  test("refuse an actor that has none of the kind, with the kind's reason", () => {
+    const rolls = [anyOf("trait"), anyOf("cast"), anyOf("channelling"), anyOf("prayer")];
+    expect(checkRolls(rolls, novice, skills)).toEqual({
+      trait: { cannot: "noTrait" },
+      cast: { cannot: "noSpell" },
+      channelling: { cannot: "nothingToChannel" },
+      prayer: { cannot: "noPrayer" },
+    });
+  });
+
+  test("leave unmarked an actor that has one", () => {
+    const rolls = [anyOf("trait"), anyOf("cast"), anyOf("channelling"), anyOf("prayer")];
+    expect(checkRolls(rolls, shaman, skills)).toEqual({});
+  });
+
+  test("refuse a Channelling Test to an actor with spells but nothing to channel, such as petty spells only", () => {
+    const hedgeWitch: ActorSnapshot = { ...novice, items: { ...novice.items, cast: ["dart"] } };
+    const checks = checkRolls([anyOf("channelling")], hedgeWitch, skills);
+    expect(checks).toEqual({ channelling: { cannot: "nothingToChannel" } });
+  });
+
+  test("refuse an item the GM named to an actor without it, such as a Participant added later", () => {
+    const blessing: RequestedRoll = { ...anyOf("prayer"), item: { id: "blessing", name: "Blessing of Battle" } };
+    expect(checkRolls([blessing], wizard, skills)).toEqual({ prayer: { cannot: "missingItem" } });
+    expect(checkRolls([blessing], shaman, skills)).toEqual({});
+  });
+});
+
+describe("a Participant with no prayer", () => {
+  test("starts Excused when asked for a Prayer Test, with the reason on the roll", () => {
+    const prayer = anyOf("prayer");
+    const state: RollRequest = {
+      ...request,
+      participants: [{ uuid: "Actor.bruno", name: "Bruno", npc: false, checks: checkRolls([prayer], novice, skills) }],
+      rolls: [prayer],
+    };
+    const row = view(state, gm, {}).rows[0];
+    expect(row).toMatchObject({ status: "excused", rolls: [{ cannot: "noPrayer", prompt: { enabled: false } }] });
+  });
+});
+
+describe("what a Test of an item is made with", () => {
+  test("is a spell for a Channelling Test under 4e Test Rules, and a wind under 5e", () => {
+    expect(itemNoun("channelling", "4e")).toBe("spell");
+    expect(itemNoun("channelling", "5e")).toBe("wind");
+  });
+
+  test("is a spell for a Casting Test under either Test Rules", () => {
+    expect(itemNoun("cast", "4e")).toBe("spell");
+    expect(itemNoun("cast", "5e")).toBe("spell");
+  });
+
+  test("is a weapon, a trait or a prayer for those Tests", () => {
+    expect(["weapon", "trait", "prayer"].map((kind) => itemNoun(kind as ItemKind, "5e"))).toEqual([
+      "weapon",
+      "trait",
+      "prayer",
+    ]);
+  });
+});
+
+const coolTest: Draft = { id: "draft1", request };
+const fright: Draft = { id: "draft2", request: { ...request, note: "After the fright" } };
+
+describe("saving a Draft", () => {
+  test("puts a new one after those saved before", () => {
+    expect(withDraft([coolTest], fright)).toEqual([coolTest, fright]);
+  });
+
+  test("of one opened again updates it in its place, rather than adding a copy", () => {
+    const harder: Draft = { id: "draft1", request: { ...request, note: "In the dark" } };
+    expect(withDraft([coolTest, fright], harder)).toEqual([harder, fright]);
+  });
+});
+
+describe("deleting or sending a Draft", () => {
+  test("takes it out of the Drafts, leaving the others in order", () => {
+    const ambush: Draft = { id: "draft3", request: { ...request, note: "Ambush" } };
+    expect(withoutDraft([coolTest, fright, ambush], "draft2")).toEqual([coolTest, ambush]);
   });
 });
 

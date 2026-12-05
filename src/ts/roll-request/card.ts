@@ -1,9 +1,10 @@
-import { Composer } from "../composer/composer";
+import { Composer, playerOwners } from "../composer/composer";
 import { moduleId } from "../constants";
 import { launch } from "./launcher";
 import { updateCard } from "./recorder";
 import { readMark, readOutcome } from "./roll-message";
 import {
+  isItemKind,
   view,
   type LostReason,
   type Outcome,
@@ -68,15 +69,32 @@ export function drawCard(message: ChatMessage.Implementation, element: HTMLEleme
   for (const button of element.querySelectorAll<HTMLButtonElement>("button.excuse")) {
     button.addEventListener("click", () => excuse(message.id!, button.dataset));
   }
+  for (const button of element.querySelectorAll<HTMLButtonElement>("button.remind")) {
+    button.addEventListener("click", () => remind(message.id!, button.dataset));
+  }
+  element
+    .querySelector("button.remind-all")
+    ?.addEventListener("click", () => updateCard(message.id!, { type: "rollRequestReminded", at: Date.now() }));
   const cancelButton = element.querySelector<HTMLButtonElement>("button.cancel");
   cancelButton?.addEventListener("click", () => void cancel(message.id!, cancelButton));
   // As Foundry's "Reveal to Everyone" on a chat message, it acts at once.
   element
     .querySelector("button.reveal")
     ?.addEventListener("click", () => updateCard(message.id!, { type: "rollRequestRevealed" }));
-  element.querySelector("button.edit")?.addEventListener("click", () => Composer.openWith(request, message.id!));
+  element
+    .querySelector("button.edit")
+    ?.addEventListener("click", () => Composer.openWith(request, { card: message.id! }));
   element.querySelector("button.duplicate")?.addEventListener("click", () => Composer.openWith(request));
   return true;
+}
+
+/** A GM's card marks the Participants whose owners are all offline, so it is drawn again as players come and go. */
+export function refreshCards(user: User.Implementation): void {
+  if (!game.user.isGM || user.isGM) return;
+  for (const message of game.messages) {
+    // Redrawing a card that the log has not drawn would add it to the log (Foundry 14.371 chat.mjs:1395-1411).
+    if (message.logged && message.getFlag(moduleId, "request")) void ui.chat.updateMessage(message);
+  }
 }
 
 /** "Add SL" and edits change a roll message in place, so the card it answers draws its Outcome again. */
@@ -100,6 +118,10 @@ function excuse(card: string, { participant }: DOMStringMap): void {
   if (participant) updateCard(card, { type: "participantExcused", participant });
 }
 
+function remind(card: string, { participant }: DOMStringMap): void {
+  if (participant) updateCard(card, { type: "participantReminded", participant, at: Date.now() });
+}
+
 /** Cancelling is final, so it asks first. */
 async function cancel(card: string, opener: HTMLElement): Promise<void> {
   const confirmed = await foundry.applications.api.DialogV2.confirm({
@@ -121,7 +143,7 @@ export function currentViewer(request: RollRequest): Viewer {
 
 function cardContext(request: RollRequest) {
   // The roll messages reach every client (the server does not filter whispers): `view` decides what shows.
-  const shown = view(request, currentViewer(request), readOutcomes(request));
+  const shown = view(request, currentViewer(request), readOutcomes(request), offlineParticipants(request));
   const several = request.rolls.length > 1;
   return {
     // Several Requested Rolls are named on each row, so the title states the Completion Rule.
@@ -143,11 +165,13 @@ function cardContext(request: RollRequest) {
         };
       }),
       excuseLabel: game.i18n.format("ask-for-rolls.card.excuseLabel", { name: row.name }),
+      remindLabel: game.i18n.format("ask-for-rolls.card.remindLabel", { name: row.name }),
     })),
     status: shown.status,
     canCancel: shown.canCancel,
     canEdit: shown.canEdit,
     canDuplicate: shown.canDuplicate,
+    canRemindAll: shown.canRemindAll,
     canReveal: shown.canReveal,
     ...displayStatus(shown.status),
     // One line for the Tests, then one per Dice Roll: "Initiative (1d10): 9, 7, 4".
@@ -170,6 +194,16 @@ function displayStatus(status: keyof typeof statusDisplay, progress?: RowView["p
   if (!progress) return { statusIcon: icon, statusLabel };
   const withProgress = game.i18n.format("ask-for-rolls.card.progress", { status: statusLabel, ...progress });
   return { statusIcon: icon, statusLabel: withProgress };
+}
+
+/** The Participants none of whose player owners is connected. */
+function offlineParticipants(request: RollRequest): string[] {
+  return request.participants
+    .filter(({ uuid }) => {
+      const actor = fromUuidSync(uuid) as Actor.Implementation | null;
+      return !actor || !playerOwners(actor).some((user) => user.active);
+    })
+    .map(({ uuid }) => uuid);
 }
 
 function readOutcomes(request: RollRequest): Outcomes {
@@ -199,9 +233,15 @@ function describeRoll(roll: RequestedRoll): string {
   });
 }
 
-/** What a Requested Roll tests: the weapon the GM named or the kind of attack, the skill, or the characteristic. */
+/**
+ * What a Requested Roll tests: the item the GM named, or else the kind of attack or of Test of an item; the skill; or
+ * the characteristic.
+ */
 export function rollName({ kind, characteristic, skill, attack, item }: RequestedRoll): string {
   if (kind === "weapon") return item?.name ?? game.i18n.localize(`ask-for-rolls.attack.${attack}`);
+  // A Channelling Test is for a spell or a wind, not of it.
+  if (kind === "channelling" && item) return game.i18n.format("ask-for-rolls.test.channellingFor", { item: item.name });
+  if (isItemKind(kind)) return item?.name ?? game.i18n.localize(`ask-for-rolls.test.${kind}`);
   return kind === "skill" && skill ? skill : (game.wfrp4e.config.characteristics[characteristic] ?? characteristic);
 }
 

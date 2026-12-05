@@ -4,12 +4,15 @@ import {
   dialogFields,
   holdsWeapon,
   itemChoices,
+  itemNoun,
   messageMode,
   rollMode,
   rollVisibility,
   unarmed,
   type ActorSnapshot,
   type Attack,
+  type ItemKind,
+  type NamedItem,
   type OutcomeVisibility,
   type RequestedRoll,
   type RollRequest,
@@ -25,7 +28,7 @@ interface Test {
   roll(): Promise<unknown>;
 }
 
-// `wfrp4e` 10.2.1 wfrp4e.js:21877-21920: each picks the dialog and Test class for the world's Test Rules.
+// `wfrp4e` 10.2.1 wfrp4e.js:21877-21997: each picks the dialog and Test class for the world's Test Rules.
 interface TestActor {
   setupCharacteristic(characteristic: string, context: object): Promise<Test | undefined>;
   /**
@@ -38,12 +41,23 @@ interface TestActor {
    * temporary Item of (wfrp4e.js:21467-21472, 20018-20023).
    */
   setupWeapon(weapon: object, context: object): Promise<Test | undefined>;
+  setupTrait(trait: object, context: object): Promise<Test | undefined>;
+  setupCast(spell: object, context: object): Promise<Test | undefined>;
+  /** Channels for a spell: the 4e Test Rules' Channelling Test. */
+  setupChannell(spell: object, context: object): Promise<Test | undefined>;
+  /** Channels a wind, by its key: the 5e Test Rules' Channelling Test. */
+  setupChannelling(wind: string, context: object): Promise<Test | undefined>;
+  setupPrayer(prayer: object, context: object): Promise<Test | undefined>;
 }
 
-/** An item a Responder can roll: one of the actor's Items, or the data of the built-in Unarmed. */
-interface RollableItem {
-  name: string;
-}
+/** The setup method of each kind of Test of an item, as the actor sheet calls them (wfrp4e.js:4009-4057). */
+const itemSetups = {
+  weapon: "setupWeapon",
+  trait: "setupTrait",
+  cast: "setupCast",
+  channelling: "setupChannell",
+  prayer: "setupPrayer",
+} as const satisfies Record<ItemKind, keyof TestActor>;
 
 export function worldTestRules(): TestRules {
   return game.wfrp5e.tests ? "5e" : "4e";
@@ -81,9 +95,13 @@ async function setUp(actor: ActorDocument & TestActor, roll: RequestedRoll, cont
   switch (roll.kind) {
     case "skill":
       return roll.skill ? actor.setupSkill(roll.skill, context) : actor.setupCharacteristic(roll.characteristic, context);
-    case "weapon": {
-      const weapon = await pickItem(actor, roll);
-      return weapon && actor.setupWeapon(weapon, context);
+    case "weapon":
+    case "trait":
+    case "cast":
+    case "channelling":
+    case "prayer": {
+      const id = await pickItem(actor, roll, roll.kind);
+      return id === undefined ? undefined : setUpItem(actor, roll.kind, id, context);
     }
     default:
       return actor.setupCharacteristic(roll.characteristic, context);
@@ -91,25 +109,35 @@ async function setUp(actor: ActorDocument & TestActor, roll: RequestedRoll, cont
 }
 
 /**
- * The item a Test of an item rolls: the one the GM named, the only one of the kind asked for, or the one the Responder
- * picks. Undefined when the actor has none any more, or the Responder backs out. "Skip dialog" skips only the system's
- * dialog, so the Responder still picks.
+ * The id of what a Test of an item rolls: the item the GM named, the only one of the kind asked for, or the one the
+ * Responder picks. Undefined when the actor has none any more, or the Responder backs out. "Skip dialog" skips only the
+ * system's dialog, so the Responder still picks.
  */
-async function pickItem(actor: ActorDocument, roll: RequestedRoll): Promise<RollableItem | undefined> {
-  const items = itemChoices(roll, snapshot(actor)).flatMap((id) => rollableItem(actor, id) ?? []);
-  if (items.length > 1) return chooseItem(actor, items, `ask-for-rolls.pick.${roll.kind}`);
+async function pickItem(actor: ActorDocument, roll: RequestedRoll, kind: ItemKind): Promise<string | undefined> {
+  const choices = itemChoices(roll, snapshot(actor));
+  const items = heldItems(actor, kind).filter(({ id }) => choices.includes(id));
+  if (items.length > 1) return chooseItem(actor, items, `ask-for-rolls.item.${itemNoun(kind, worldTestRules())}`);
   if (!items.length) ui.notifications.warn("ask-for-rolls.pick.none", { format: { name: actor.name } });
-  return items[0];
+  return items[0]?.id;
 }
 
-function rollableItem(actor: ActorDocument, id: string): RollableItem | undefined {
+async function setUpItem(
+  actor: ActorDocument & TestActor,
+  kind: ItemKind,
+  id: string,
+  context: object,
+): Promise<Test | undefined> {
+  // Under 5e Test Rules a wind is channelled, by its key (`heldItems`).
+  if (kind === "channelling" && worldTestRules() === "5e") return actor.setupChannelling(id, context);
   // The actor sheet rolls the system's own Unarmed data (wfrp4e.js:4579-4585).
-  return id === unarmed ? game.wfrp4e.config.systemItems.unarmed : actor.items.get(id);
+  const item = id === unarmed ? game.wfrp4e.config.systemItems.unarmed : actor.items.get(id);
+  // The item may have been deleted while the Responder picked it.
+  return item && actor[itemSetups[kind]](item, context);
 }
 
 /** Asks the Responder which item to roll, in a select as the composer's "+ Actor…" does. Undefined when closed. */
-async function chooseItem(actor: ActorDocument, items: RollableItem[], label: string): Promise<RollableItem | undefined> {
-  const options = items.map((item, index) => ({ value: String(index), label: item.name }));
+async function chooseItem(actor: ActorDocument, items: NamedItem[], label: string): Promise<string | undefined> {
+  const options = items.map(({ id, name }) => ({ value: id, label: name }));
   const input = createSelectInput({ name: "item", options, autofocus: true });
   // Several pickers can be open at once, so each needs its own ids.
   const group = createFormGroup({ label, localize: true, input, rootId: `${moduleId}-${foundry.utils.randomID()}` });
@@ -118,11 +146,12 @@ async function chooseItem(actor: ActorDocument, items: RollableItem[], label: st
     content: group.outerHTML,
     ok: { label: "ask-for-rolls.card.prompt", icon: "fa-solid fa-dice-d10" },
   })) as { item?: string } | null;
-  return data?.item === undefined ? undefined : items[Number(data.item)];
+  return data?.item;
 }
 
 /** What the can-roll checks and the item choices need to know of an actor. */
 export function snapshot(actor: ActorDocument): ActorSnapshot {
+  const ids = (kind: Exclude<ItemKind, "weapon">) => heldItems(actor, kind).map(({ id }) => id);
   return {
     skills: itemsOfType(actor, "skill").map((skill) => skill.name),
     weapons: heldWeapons(actor).map((weapon) => ({
@@ -131,7 +160,56 @@ export function snapshot(actor: ActorDocument): ActorSnapshot {
       // `wfrp4e` 10.2.1 wfrp4e.js:37582-37584: its mode, or else its weapon group's.
       attack: (weapon.system as { attackType?: Attack }).attackType,
     })),
+    items: { trait: ids("trait"), cast: ids("cast"), channelling: ids("channelling"), prayer: ids("prayer") },
   };
+}
+
+/**
+ * What an actor has to make a Test of an item of the kind with, by id and name: the weapons it holds and the built-in
+ * Unarmed, its rollable traits in use, its spells, what it channels under the world's Test Rules, or its prayers.
+ */
+export function heldItems(actor: ActorDocument, kind: ItemKind): NamedItem[] {
+  switch (kind) {
+    case "weapon":
+      return [...named(heldWeapons(actor)), { id: unarmed, name: game.wfrp4e.config.systemItems.unarmed.name }];
+    case "trait":
+      return named(itemsOfType(actor, "trait").filter(rollableTrait));
+    case "cast":
+      return named(itemsOfType(actor, "spell"));
+    case "channelling":
+      // As the sheets channel: wfrp4e.js:4068-4073 (4e), templates/sheets/actor/tabs/actor-magic5e.hbs:4-6 (5e).
+      return worldTestRules() === "5e" ? winds(actor) : named(itemsOfType(actor, "spell").filter((s) => !isPetty(s)));
+    case "prayer":
+      return named(itemsOfType(actor, "prayer"));
+  }
+}
+
+function named(items: Item.Implementation[]): NamedItem[] {
+  // An embedded Item always has an id.
+  return items.map((item) => ({ id: item.id!, name: item.name }));
+}
+
+/**
+ * A trait the system rolls (`isRollable`: it has a Test of its own) that the actor uses. A disabled trait is greyed out
+ * on the sheet and left off a creature's main tab (`wfrp4e` 10.2.1 wfrp4e.js:37332-37335, 5315).
+ */
+function rollableTrait(trait: Item.Implementation): boolean {
+  const { isRollable, disabled } = trait.system as { isRollable?: unknown; disabled?: boolean };
+  return Boolean(isRollable) && !disabled;
+}
+
+/** A petty spell is cast without channelling, so the 4e sheet only casts it (wfrp4e.js:4068-4073). */
+function isPetty(spell: Item.Implementation): boolean {
+  return Boolean((spell.system as { lore?: { value?: string[] } }).lore?.value?.includes("petty"));
+}
+
+/**
+ * The winds an actor channels under 5e Test Rules, by key: those of its spells' lores, which the system works out for
+ * its magic tab (wfrp4e.js:6307-6322, 6681). A wind's label is already localized.
+ */
+function winds(actor: ActorDocument): NamedItem[] {
+  const { status } = actor.system as { status?: { channelling?: { winds?: Record<string, { label: string }> } } };
+  return Object.entries(status?.channelling?.winds ?? {}).map(([id, { label }]) => ({ id, name: label }));
 }
 
 /**

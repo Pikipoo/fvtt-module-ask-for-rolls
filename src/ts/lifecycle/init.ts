@@ -1,7 +1,8 @@
 import { addHudButton, Composer } from "../composer/composer";
 import { moduleId } from "../constants";
-import { openManager, refreshManager } from "../manager/manager";
-import { loadCardTemplate, refreshCard, renderCard } from "../roll-request/card";
+import { registerDrafts } from "../drafts/drafts";
+import { openManager, redrawManager, refreshManager } from "../manager/manager";
+import { loadCardTemplate, refreshCard, refreshCards, renderCard } from "../roll-request/card";
 import { lockDialog } from "../roll-request/dialog-lock";
 import { notifyCreated, notifyNotRecorded, notifyUpdated, passPreviousState } from "../roll-request/notifications";
 import { excuseLost, onUpdateCardQuery, onUserConnected, recordResponse } from "../roll-request/recorder";
@@ -61,6 +62,7 @@ export function onInit(): void {
     type: Boolean,
     default: true,
   });
+  registerDrafts(redrawManager);
   // Each GM's own: a user-scoped setting is stored per user in the world (client-settings.mjs:215, 293).
   game.settings.register(moduleId, "choices", { scope: "user", config: false, type: Object, default: null });
 
@@ -76,6 +78,8 @@ export function onInit(): void {
   Hooks.on("deleteChatMessage", refreshManager);
   Hooks.on("wfrp4e:createRollDialog", lockDialog);
   Hooks.on("userConnected", onUserConnected);
+  Hooks.on("userConnected", refreshCards);
+  Hooks.on("userConnected", redrawManager);
   Hooks.on("deleteActor", excuseLost);
   Hooks.on("deleteToken", excuseLost);
   Hooks.on("deleteUser", excuseLost);
