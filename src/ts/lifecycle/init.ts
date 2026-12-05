@@ -1,6 +1,7 @@
 import { openComposer } from "../composer/composer";
 import { moduleId } from "../constants";
 import { loadCardTemplate, renderCard } from "../roll-request/card";
+import { notifyCreated, notifyUpdated, passPreviousState } from "../roll-request/notifications";
 import { recordResponse } from "../roll-request/recorder";
 
 export function onInit(): void {
@@ -30,7 +31,19 @@ export function onInit(): void {
     };
   });
 
+  game.settings.register(moduleId, "promptSound", {
+    name: "ask-for-rolls.settings.promptSound.name",
+    hint: "ask-for-rolls.settings.promptSound.hint",
+    scope: "client",
+    config: true,
+    type: Boolean,
+    default: true,
+  });
+
   Hooks.on("renderChatMessageHTML", renderCard);
   Hooks.on("createChatMessage", recordResponse);
+  Hooks.on("createChatMessage", notifyCreated);
+  Hooks.on("preUpdateChatMessage", passPreviousState);
+  Hooks.on("updateChatMessage", notifyUpdated);
   void loadCardTemplate();
 }

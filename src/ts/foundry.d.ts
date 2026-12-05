@@ -11,6 +11,10 @@ declare module "fvtt-types/configuration" {
       "ask-for-rolls": { request: RollRequest };
     };
   }
+
+  interface SettingConfig {
+    "ask-for-rolls.promptSound": boolean;
+  }
 }
 
 declare global {

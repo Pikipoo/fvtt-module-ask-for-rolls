@@ -30,9 +30,14 @@
   "ask-for-rolls.composer.characteristic": "Characteristic",
   "ask-for-rolls.composer.skill": "Skill",
   "ask-for-rolls.composer.difficulty": "Difficulty",
+  "ask-for-rolls.composer.visibility": "Outcome Visibility",
   "ask-for-rolls.composer.note": "Note",
   "ask-for-rolls.composer.send.one": "Send to {count} Participant",
   "ask-for-rolls.composer.send.other": "Send to {count} Participants",
+
+  "ask-for-rolls.visibility.public": "Public",
+  "ask-for-rolls.visibility.private": "Private",
+  "ask-for-rolls.visibility.gmOnly": "GM-only",
 
   "ask-for-rolls.card.test": "{name} Test, {difficulty}",
   "ask-for-rolls.card.any": "Roll one of these",
@@ -40,11 +45,25 @@
   "ask-for-rolls.card.progress": "{status}, {answered} of {total}",
   "ask-for-rolls.card.pending": "Pending",
   "ask-for-rolls.card.done": "Done",
+  "ask-for-rolls.card.excused": "Excused",
   "ask-for-rolls.card.open": "Open",
   "ask-for-rolls.card.complete": "Complete",
+  "ask-for-rolls.card.cancelled": "Cancelled",
   "ask-for-rolls.card.prompt": "Roll",
   "ask-for-rolls.card.promptLabel": "Roll {test} for {name}",
+  "ask-for-rolls.card.excuse": "Excuse",
+  "ask-for-rolls.card.excuseLabel": "Excuse {name}",
+  "ask-for-rolls.card.cancel": "Cancel Roll Request",
+  "ask-for-rolls.card.cancelQuestion": "Cancel this Roll Request? The Responses already made stay on the card, and no more rolls are recorded.",
   "ask-for-rolls.card.outcome": "{description}, {sl} SL",
+  "ask-for-rolls.card.rolled": "Rolled",
   "ask-for-rolls.card.tally": "{succeeded} of {responded} succeeded",
-  "ask-for-rolls.card.actorMissing": "This Participant's actor no longer exists."
+  "ask-for-rolls.card.actorMissing": "This Participant's actor no longer exists.",
+
+  "ask-for-rolls.settings.promptSound.name": "Sound on new Prompt",
+  "ask-for-rolls.settings.promptSound.hint": "Play a sound when a Roll Request asks one of your characters to roll.",
+
+  "ask-for-rolls.notify.prompt": "New Roll Request for {names}: {test}.",
+  "ask-for-rolls.notify.waiting": "Waiting for your roll in the chat log: {names}.",
+  "ask-for-rolls.notify.complete": "Roll Request complete: {test}."
 }

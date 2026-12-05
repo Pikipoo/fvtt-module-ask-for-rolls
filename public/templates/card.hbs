@@ -19,6 +19,8 @@
           {{else}}
           <span class="outcome outcome-failure"><i class="fa-solid fa-circle-xmark" inert></i> {{outcome.label}}</span>
           {{/if}}
+          {{else if rolled}}
+          <span class="outcome outcome-hidden"><i class="fa-solid fa-eye-slash" inert></i> {{localize "ask-for-rolls.card.rolled"}}</span>
           {{/if}}
         </div>
         {{#if prompt}}
@@ -29,6 +31,11 @@
         {{/if}}
       </div>
       {{/each}}
+      {{#if canExcuse}}
+      <button type="button" class="chat-button excuse" data-participant="{{uuid}}" aria-label="{{excuseLabel}}">
+        <i class="fa-solid fa-user-slash" inert></i> {{localize "ask-for-rolls.card.excuse"}}
+      </button>
+      {{/if}}
     </li>
     {{/each}}
   </ul>
@@ -37,4 +44,10 @@
     <span class="status status-{{status}}"><i class="{{statusIcon}}" inert></i> {{statusLabel}}</span>
     {{#if tally}}<span class="card-tally">{{tally}}</span>{{/if}}
   </footer>
+
+  {{#if canCancel}}
+  <button type="button" class="chat-button cancel">
+    <i class="fa-solid fa-ban" inert></i> {{localize "ask-for-rolls.card.cancel"}}
+  </button>
+  {{/if}}
 </section>

@@ -1,6 +1,6 @@
 import { moduleId } from "../constants";
 import type { Mark } from "./roll-message";
-import type { RequestedRoll } from "./rules";
+import { rollMode, type OutcomeVisibility, type RequestedRoll } from "./rules";
 
 interface Test {
   roll(): Promise<unknown>;
@@ -17,16 +17,20 @@ interface TestActor {
 }
 
 /**
- * Opens the system's own dialog for a Requested Roll, with the GM's difficulty and the mark.
+ * Opens the system's own dialog for a Requested Roll, with the GM's difficulty, the roll mode and the mark.
  * Closing the dialog never resolves the setup (warhammer-lib.js:14949-14957), so nothing is posted.
  */
-export async function launch(mark: Mark, roll: RequestedRoll): Promise<void> {
+export async function launch(mark: Mark, roll: RequestedRoll, visibility: OutcomeVisibility): Promise<void> {
   const actor = fromUuidSync(mark.participant) as TestActor | null;
   if (!actor) {
     ui.notifications.warn("ask-for-rolls.card.actorMissing", { localize: true });
     return;
   }
-  const context = { fields: { difficulty: roll.difficulty }, flags: { [moduleId]: mark } };
+  // `fields.rollMode` pre-selects the dialog's roll mode, as the system does for extended Tests (wfrp4e.js:22043).
+  const context = {
+    fields: { difficulty: roll.difficulty, rollMode: rollMode(visibility) },
+    flags: { [moduleId]: mark },
+  };
   const test =
     roll.kind === "skill" && roll.skill
       ? await actor.setupSkill(roll.skill, context)
