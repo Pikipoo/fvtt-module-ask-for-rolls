@@ -1282,8 +1282,8 @@ describe("the Reveal of a Sealed Roll Request", () => {
   });
 
   test("makes the rolls still to come in the public roll mode, where they were made in the private one", () => {
-    expect(rollMode(rollVisibility(ingridDone))).toBe("gmroll");
-    expect(rollMode(rollVisibility(reveal(ingridDone)))).toBe("publicroll");
+    expect(rollMode(rollVisibility(ingridDone, "Actor.bruno"))).toBe("gmroll");
+    expect(rollMode(rollVisibility(reveal(ingridDone), "Actor.bruno"))).toBe("publicroll");
   });
 
   // The system rerolls in the roll mode of the roll it replaces.
@@ -1301,7 +1301,7 @@ describe("the Reveal of a Sealed Roll Request", () => {
     const reopened = reset(respond(ingridDone, "Actor.bruno", "msgBruno"), "Actor.bruno");
     const again = { msgBrunoAgain: { succeeded: true, label: "Success, +1 SL" } };
     const shown = view(respond(reopened, "Actor.bruno", "msgBrunoAgain"), ingridsPlayer, again);
-    expect(rollVisibility(reopened)).toBe("public");
+    expect(rollVisibility(reopened, "Actor.bruno")).toBe("public");
     expect(shown.rows[1]?.rolls[0]?.outcome?.label).toBe("Success, +1 SL");
   });
 
@@ -1357,6 +1357,26 @@ describe("an NPC Participant", () => {
   test("keeps the Roll Request Open while Pending, even for a player", () => {
     const answered = respond(respond(withNpc, "Actor.ingrid", "msgIngrid"), "Actor.bruno", "msgBruno");
     expect(view(answered, ingridsPlayer, outcomes).status).toBe("open");
+  });
+
+  // Its row is the GMs' alone (story 62), so its roll message is too, whatever the Outcome Visibility.
+  test.each(["public", "sealed", "private", "gmOnly"] as const)("rolls in the GM-only roll mode under %s", (visibility) => {
+    expect(rollMode(rollVisibility({ ...withNpc, visibility }, "Actor.goblin"))).toBe("blindroll");
+  });
+
+  test("rolls in the GM-only roll mode after a Reveal too", () => {
+    const revealed = reveal(respond({ ...withNpc, visibility: "sealed" }, "Actor.ingrid", "msgIngrid"));
+    expect(rollMode(rollVisibility(revealed, "Actor.goblin"))).toBe("blindroll");
+  });
+
+  test("keeps its roll message from the players when a GM reveals a Sealed Roll Request", () => {
+    const goblinDone = respond({ ...withNpc, visibility: "sealed" }, "Actor.goblin", "msgGoblin");
+    expect(revealedMessages(reveal(respond(goblinDone, "Actor.ingrid", "msgIngrid")))).toEqual(["msgIngrid"]);
+  });
+
+  test("gives a GM nothing to reveal while only NPCs have rolled under Sealed", () => {
+    const goblinDone = respond({ ...withNpc, visibility: "sealed" }, "Actor.goblin", "msgGoblin");
+    expect(view(goblinDone, gm, {}).canReveal).toBe(false);
   });
 });
 

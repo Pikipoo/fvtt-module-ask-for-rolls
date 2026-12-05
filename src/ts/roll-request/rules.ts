@@ -314,9 +314,18 @@ export function lockedFields(request: RollRequest, rules: TestRules): string[] {
   return ["characteristic", "difficulty", ...settingFields[rules], "rollMode"];
 }
 
-/** The Outcome Visibility the rolls still to come are made under: a revealed Sealed one has nothing left to hide. */
-export function rollVisibility({ visibility, revealed }: RollRequest): OutcomeVisibility {
-  return visibility === "sealed" && revealed ? "public" : visibility;
+/** The Outcome Visibility a Participant's rolls still to come are made under: a revealed Sealed one hides nothing. */
+export function rollVisibility(state: RollRequest, participant: string): OutcomeVisibility {
+  const visibility = visibilityFor(state, participant);
+  return visibility === "sealed" && state.revealed ? "public" : visibility;
+}
+
+/**
+ * The Outcome Visibility a Participant's Responses are made under: the card's, but GM-only for an NPC, whose row
+ * only GMs see (story 62), so that no Reveal shows its roll message either.
+ */
+function visibilityFor(state: RollRequest, participant: string): OutcomeVisibility {
+  return state.participants.find((p) => p.uuid === participant)?.npc ? "gmOnly" : state.visibility;
 }
 
 /** The roll mode a Responder's roll is made in, so that its roll message hides the Outcome where it must. */
@@ -565,7 +574,7 @@ function take(state: RollRequest, event: ResponseEvent): RollRequest {
   const { message, responder } = response;
   const responses = rerolled
     ? state.responses.map((r) => (r === rerolled ? { ...r, message, responder, rerolled: true } : r))
-    : [...state.responses, { ...response, visibility: state.visibility }];
+    : [...state.responses, { ...response, visibility: visibilityFor(state, response.participant) }];
   return { ...state, handled, responses };
 }
 

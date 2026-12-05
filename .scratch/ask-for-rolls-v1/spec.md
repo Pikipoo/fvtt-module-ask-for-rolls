@@ -184,6 +184,7 @@ Everything works under 4e and 5e Test Rules, looks native to Foundry and `wfrp4e
 | Private | GMs and the Participants' owners | private (`gm`) |
 | GM-only | GMs and the Participants' owners | blind |
 
+- An NPC Participant's roll messages are GM-only (blind, whispered to the GMs) under every Outcome Visibility, and the Reveal leaves them hidden: only GMs see its row (story 62).
 - The dialog's roll-mode select uses the legacy keys `publicroll`, `gmroll` and `blindroll`. Foundry 14 maps them to the message modes `public`, `gm` and `blind`.
 - A Reveal updates each roll message's whisper and blind fields **and** the roll mode stored in its Test, because re-rendering a Test card reapplies the stored mode.
 - Changing the Outcome Visibility of an Open Roll Request applies only to Responses not yet made.

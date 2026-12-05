@@ -83,7 +83,7 @@ export async function launch(
     readAloud(ui.notifications.warn("ask-for-rolls.card.actorMissing", { localize: true }));
     return;
   }
-  const visibility = rollVisibility(request);
+  const visibility = rollVisibility(request, mark.participant);
   if (roll.kind === "dice") {
     await rollDice(actor, mark, roll, visibility);
     return;
