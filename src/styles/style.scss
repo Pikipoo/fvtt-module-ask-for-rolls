@@ -155,9 +155,18 @@
   }
 }
 
-// The GM's advantage and disadvantage in the system's 5e dialog, once the lock has made them read-only.
-.warhammer.application.roll-dialog-v2 .state-fields .state-field[aria-disabled="true"]:hover {
-  cursor: default;
+// The fields a Roll Request locks in the system's dialog. The system draws a disabled field like an enabled one, so
+// they are dimmed as wfrp4e dims its disabled buttons. Its 5e advantage and disadvantage are divs marked aria-disabled.
+// The system's own disabled field, the 5e Target, has no name, so a roll from a sheet keeps its look.
+.warhammer.application.roll-dialog-v2 {
+  :is(input, select)[name]:disabled,
+  .state-fields .state-field[aria-disabled="true"] {
+    opacity: 0.5;
+  }
+
+  .state-fields .state-field[aria-disabled="true"]:hover {
+    cursor: default;
+  }
 }
 
 .ask-for-rolls.card {

@@ -133,6 +133,8 @@ Native, unchanged.
 ### Inputs / Fields
 Foundry's `form-group stacked`: the label above a native `select` or `input`. A Requested Roll is a `fieldset` whose `legend` numbers it. The request's options, such as "Skip dialog", are Foundry's `label.checkbox`, side by side and wrapping. Enter in a text field never submits the composer.
 
+In the system's roll dialog, the fields a Roll Request locks are disabled and drop to 0.5 opacity, as `wfrp4e` dims its disabled buttons, because the system draws a disabled field like an enabled one. Under 5e the locked advantage and disadvantage are `aria-disabled` and keep the default cursor.
+
 ### Participant Row (signature)
 The portrait, then the name and owner line, then Remove. Owner text is Secondary Text at 0.75rem. Ticket 05 adds a status line under the owner line: can roll, untrained but allowed, cannot roll (with the reason) or "Starts Excused". It will be a Status Mark that updates live as the rolls change.
 
