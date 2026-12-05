@@ -2,8 +2,9 @@ import { actorsOf } from "../actors";
 import { Composer } from "../composer/composer";
 import { moduleId } from "../constants";
 import { deleteDraft, drafts, sendDraft } from "../drafts/drafts";
-import { askModal, controlSelector, loopFocus } from "../focus";
-import { readAloud } from "../read-aloud";
+import { askConfirm } from "../dialogs";
+import { controlSelector, loopFocus } from "../focus";
+import { notify } from "../read-aloud";
 import { currentViewer, drawCard, loadCardTemplate } from "../roll-request/card";
 import { readRequest } from "../roll-request/card-message";
 import { describeRolls } from "../roll-request/describe";
@@ -11,7 +12,7 @@ import { readMark } from "../roll-request/roll-message";
 import { view, type Draft } from "../roll-request/rules";
 import ApplicationV2 = foundry.applications.api.ApplicationV2;
 
-const { HandlebarsApplicationMixin, DialogV2 } = foundry.applications.api;
+const { HandlebarsApplicationMixin } = foundry.applications.api;
 
 const managerId = `${moduleId}-manager`;
 
@@ -135,7 +136,7 @@ export class Manager extends HandlebarsApplicationMixin(ApplicationV2) {
     if (!id) return;
     // A window's actions are not awaited (Foundry 14.371 application.mjs:1984), so a failed Send is told here.
     await sendDraft(id, ({ request }) => Composer.send(request)).catch((error: unknown) =>
-      readAloud(ui.notifications.error(error instanceof Error ? error.message : String(error))),
+      notify("error", error instanceof Error ? error.message : String(error)),
     );
   }
 
@@ -143,13 +144,11 @@ export class Manager extends HandlebarsApplicationMixin(ApplicationV2) {
   static async #deleteDraft(this: Manager, _event: PointerEvent, target: HTMLElement): Promise<void> {
     const id = draftId(target);
     if (!id) return;
-    const confirmed = await askModal((options) =>
-      DialogV2.confirm({
-        ...options,
-        window: { title: "ask-for-rolls.manager.deleteDraftTitle", icon: "fa-solid fa-trash" },
-        content: `<p>${game.i18n.localize("ask-for-rolls.manager.deleteDraftQuestion")}</p>`,
-      }),
-    );
+    const confirmed = await askConfirm({
+      title: "ask-for-rolls.manager.deleteDraftTitle",
+      icon: "fa-solid fa-trash",
+      question: "ask-for-rolls.manager.deleteDraftQuestion",
+    });
     // The window may have been redrawn meanwhile, with a new Delete.
     this.focusBack();
     if (confirmed) await deleteDraft(id);

@@ -1,7 +1,8 @@
 import { actorOf, playerOwners } from "../actors";
 import { Composer } from "../composer/composer";
 import { moduleId } from "../constants";
-import { askModal, holdFocus } from "../focus";
+import { askConfirm } from "../dialogs";
+import { holdFocus } from "../focus";
 import { readRequest } from "./card-message";
 import { describeCheck, describeRoll, describeRolls } from "./describe";
 import { launch } from "./launcher";
@@ -137,13 +138,11 @@ function remind(card: string, { participant }: DOMStringMap): void {
 
 /** Cancelling is final, so it asks first. */
 async function cancel(card: string): Promise<void> {
-  const confirmed = await askModal((options) =>
-    foundry.applications.api.DialogV2.confirm({
-      ...options,
-      window: { title: "ask-for-rolls.card.cancel", icon: "fa-solid fa-ban" },
-      content: `<p>${game.i18n.localize("ask-for-rolls.card.cancelQuestion")}</p>`,
-    }),
-  );
+  const confirmed = await askConfirm({
+    title: "ask-for-rolls.card.cancel",
+    icon: "fa-solid fa-ban",
+    question: "ask-for-rolls.card.cancelQuestion",
+  });
   if (confirmed) updateCard(card, { type: "rollRequestCancelled" });
 }
 

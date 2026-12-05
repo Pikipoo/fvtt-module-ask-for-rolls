@@ -2,6 +2,9 @@ import { moduleId } from "./constants";
 
 const regionId = `${moduleId}-live`;
 
+/** How long a line stays in the region: screen readers have read it by then, and the region doesn't grow. */
+const readTime = 10_000;
+
 /**
  * Adds the region that screen readers read the module's notifications from: Foundry's own have no live region (Foundry
  * 14.371 notifications.mjs:80-84). It must be on the page before anything is written to it.
@@ -13,11 +16,18 @@ export function addLiveRegion(): void {
   document.body.append(region);
 }
 
-/** Has screen readers read a notification, as `ui.notifications` returns it. */
-export function readAloud({ message }: { message: string }): void {
+/** Shows a notification, as `ui.notifications` does, and has screen readers read it. */
+export function notify(
+  level: "info" | "warn" | "error",
+  message: string,
+  options?: foundry.applications.ui.Notifications.NotifyOptions,
+): void {
+  readAloud(ui.notifications[level](message, options));
+}
+
+function readAloud({ message }: { message: string }): void {
   const line = document.createElement("p");
   line.textContent = message;
   document.getElementById(regionId)?.append(line);
-  // Read by then, so the region doesn't grow.
-  setTimeout(() => line.remove(), 10_000);
+  setTimeout(() => line.remove(), readTime);
 }

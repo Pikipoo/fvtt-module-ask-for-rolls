@@ -1,7 +1,7 @@
 import { actorOf } from "../actors";
 import { moduleId } from "../constants";
-import { askModal } from "../focus";
-import { readAloud } from "../read-aloud";
+import { askSelect } from "../dialogs";
+import { notify } from "../read-aloud";
 import type { Mark } from "./roll-message";
 import {
   dialogFields,
@@ -21,9 +21,6 @@ import {
   type RollRequest,
   type TestRules,
 } from "./rules";
-
-const { DialogV2 } = foundry.applications.api;
-const { createFormGroup, createSelectInput } = foundry.applications.fields;
 
 type ActorDocument = Actor.Implementation;
 
@@ -81,7 +78,7 @@ export async function launch(
 ): Promise<void> {
   const actor = actorOf(mark.participant);
   if (!actor) {
-    readAloud(ui.notifications.warn("ask-for-rolls.card.actorMissing", { localize: true }));
+    notify("warn", "ask-for-rolls.card.actorMissing", { localize: true });
     return;
   }
   const visibility = rollVisibility(request, mark.participant);
@@ -138,7 +135,7 @@ async function pickItem(
   const items = heldItems(actor, kind).filter(({ id }) => choices.includes(id));
   if (items.length > 1 && ask) return chooseItem(actor, items, `ask-for-rolls.item.${itemNoun(kind, worldTestRules())}`);
   if (!items.length) {
-    readAloud(ui.notifications.warn("ask-for-rolls.pick.none", { format: { name: actor.name } }));
+    notify("warn", "ask-for-rolls.pick.none", { format: { name: actor.name } });
   }
   return items[0]?.id;
 }
@@ -157,22 +154,17 @@ async function setUpItem(
   return item && actor[itemSetups[kind]](item, context);
 }
 
-/** Asks the Responder which item to roll, in a select as the composer's "+ Actor…" does. Undefined when closed. */
-async function chooseItem(actor: ActorDocument, items: NamedItem[], label: string): Promise<string | undefined> {
-  const options = items.map(({ id, name }) => ({ value: id, label: name }));
-  const input = createSelectInput({ name: "item", options, autofocus: true });
-  // Several pickers can be open at once, so each needs its own ids.
-  const group = createFormGroup({ label, localize: true, input, rootId: `${moduleId}-${foundry.utils.randomID()}` });
-  // The Prompt has the focus back before the system's dialog opens, so that the dialog gives it back there too.
-  const data = (await askModal((options) =>
-    DialogV2.input({
-      ...options,
-      window: { title: game.i18n.format("ask-for-rolls.pick.title", { name: actor.name }) },
-      content: group.outerHTML,
-      ok: { label: "ask-for-rolls.card.prompt", icon: "fa-solid fa-dice-d10" },
-    }),
-  )) as { item?: string } | null;
-  return data?.item;
+/**
+ * Asks the Responder which item to roll, as the composer's "+ Actor…" asks for an actor. Undefined when closed. The
+ * Prompt has the focus back before the system's dialog opens, so that the dialog gives it back there too.
+ */
+function chooseItem(actor: ActorDocument, items: NamedItem[], label: string): Promise<string | undefined> {
+  return askSelect({
+    title: game.i18n.format("ask-for-rolls.pick.title", { name: actor.name }),
+    label,
+    options: items.map(({ id, name }) => ({ value: id, label: name })),
+    ok: { label: "ask-for-rolls.card.prompt", icon: "fa-solid fa-dice-d10" },
+  });
 }
 
 /** What the can-roll checks and the item choices need to know of an actor. */

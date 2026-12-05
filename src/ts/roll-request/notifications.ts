@@ -1,5 +1,5 @@
 import { moduleId } from "../constants";
-import { readAloud } from "../read-aloud";
+import { notify } from "../read-aloud";
 import { currentViewer } from "./card";
 import { readRequest } from "./card-message";
 import { describeRolls } from "./describe";
@@ -23,13 +23,13 @@ export function passPreviousState(message: ChatMessage.Implementation, _changes:
 
 export function notifyCreated(message: ChatMessage.Implementation): void {
   const request = readRequest(message);
-  if (request) notify(request);
+  if (request) tellNotices(request);
 }
 
 export function notifyUpdated(message: ChatMessage.Implementation, _changed: unknown, options: object): void {
   const request = readRequest(message);
   const previous = (options as CardUpdateOptions)[moduleId]?.previous;
-  if (request && previous) notify(request, previous);
+  if (request && previous) tellNotices(request, previous);
 }
 
 /** On connecting, one notification for every Prompt already waiting on the user. */
@@ -39,7 +39,7 @@ export function notifyWaiting(): void {
     return request ? notices(request, currentViewer(request)).prompts : [];
   });
   if (names.length) {
-    readAloud(ui.notifications.info("ask-for-rolls.notify.waiting", { format: { names: listNames(names) } }));
+    notify("info", "ask-for-rolls.notify.waiting", { format: { names: listNames(names) } });
   }
 }
 
@@ -51,20 +51,21 @@ export interface NotRecorded {
 
 /** Sent by the active GM's client, the one that records, to the author of the roll message. */
 export function notifyNotRecorded({ name, reason }: NotRecorded, { user }: CONFIG.QueryContext): void {
-  if (user.isGM) readAloud(ui.notifications.warn(`ask-for-rolls.notify.notRecorded.${reason}`, { format: { name } }));
+  if (user.isGM) notify("warn", `ask-for-rolls.notify.notRecorded.${reason}`, { format: { name } });
 }
 
-function notify(request: RollRequest, previous?: RollRequest): void {
+/** Tells the user what the card has for them (`notices`). */
+function tellNotices(request: RollRequest, previous?: RollRequest): void {
   const { prompts, reminders, complete } = notices(request, currentViewer(request), previous);
   const test = describeRolls(request);
   if (prompts.length) announce("ask-for-rolls.notify.prompt", prompts, test);
   if (reminders.length) announce("ask-for-rolls.notify.reminder", reminders, test);
-  if (complete) readAloud(ui.notifications.info("ask-for-rolls.notify.complete", { format: { test } }));
+  if (complete) notify("info", "ask-for-rolls.notify.complete", { format: { test } });
 }
 
 /** A Prompt waiting on the user's roll, new or reminded by a GM: a notification and, unless turned off, a sound. */
 function announce(key: string, names: string[], test: string): void {
-  readAloud(ui.notifications.info(key, { format: { names: listNames(names), test } }));
+  notify("info", key, { format: { names: listNames(names), test } });
   // The same sound and channel as Foundry's whispers (chat.mjs:1054, 1094).
   if (game.settings.get(moduleId, "promptSound")) {
     void game.audio.play(CONFIG.sounds.notification, { context: game.audio.interface });

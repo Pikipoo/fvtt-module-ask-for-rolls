@@ -1,8 +1,9 @@
 import { actorOf, actorsOf, initialParticipants, playerOwners, selectedActors, uniqueByUuid } from "../actors";
 import { moduleId } from "../constants";
 import { deleteDraft, saveDraft } from "../drafts/drafts";
-import { askModal, holdFocus, loopFocus } from "../focus";
-import { readAloud } from "../read-aloud";
+import { askSelect } from "../dialogs";
+import { holdFocus, loopFocus } from "../focus";
+import { notify } from "../read-aloud";
 import { cardRequest, postCard } from "../roll-request/card-message";
 import { describeCheck, rollName, type CheckMark } from "../roll-request/describe";
 import { heldItems, snapshot, worldTestRules } from "../roll-request/launcher";
@@ -34,8 +35,7 @@ import { lookUpSkills, skillOptions } from "./skills";
 import ApplicationV2 = foundry.applications.api.ApplicationV2;
 import FormDataExtended = foundry.applications.ux.FormDataExtended;
 
-const { HandlebarsApplicationMixin, DialogV2 } = foundry.applications.api;
-const { createFormGroup, createSelectInput } = foundry.applications.fields;
+const { HandlebarsApplicationMixin } = foundry.applications.api;
 
 const templates = `modules/${moduleId}/templates`;
 const composerId = `${moduleId}-composer`;
@@ -213,7 +213,7 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
     composer.#fill(request);
     if (!composer.#participants.length) {
       // As an edit whose card closed meanwhile: the window drew the Draft before its actors were deleted.
-      readAloud(ui.notifications.warn("ask-for-rolls.manager.cannotSend", { localize: true }));
+      notify("warn", "ask-for-rolls.manager.cannotSend", { localize: true });
       return false;
     }
     await postCard(await composer.#request(), composer.#whisper());
@@ -416,7 +416,7 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
   static async #addSelected(this: Composer): Promise<void> {
     const actors = selectedActors();
     if (!actors.length) {
-      readAloud(ui.notifications.info("ask-for-rolls.composer.noSelection", { localize: true }));
+      notify("info", "ask-for-rolls.composer.noSelection", { localize: true });
       return;
     }
     await this.#addParticipants(actors);
@@ -426,22 +426,14 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
     const options = game.actors
       .filter((actor) => !this.#participants.some((p) => p.uuid === actor.uuid))
       .map((actor) => ({ value: actor.uuid, label: actor.name }));
-    const input = createSelectInput({ name: "actor", options, sort: true, autofocus: true });
-    const group = createFormGroup({
+    const uuid = await askSelect({
+      title: "ask-for-rolls.composer.addActorTitle",
       label: "ask-for-rolls.composer.actor",
-      localize: true,
-      input,
-      rootId: `${this.id}-add`,
+      options,
+      ok: { label: "ask-for-rolls.composer.add", icon: "fa-solid fa-plus" },
+      sort: true,
     });
-    const data = (await askModal((options) =>
-      DialogV2.input({
-        ...options,
-        window: { title: "ask-for-rolls.composer.addActorTitle" },
-        content: group.outerHTML,
-        ok: { label: "ask-for-rolls.composer.add", icon: "fa-solid fa-plus" },
-      }),
-    )) as { actor?: string } | null;
-    const actor = data?.actor ? actorOf(data.actor) : null;
+    const actor = uuid ? actorOf(uuid) : null;
     if (actor) await this.#addParticipants([actor]);
   }
 
@@ -527,7 +519,7 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
       // Once saved, the composer holds that Draft, so a second click updates it rather than saving a copy.
       this.#draft ??= foundry.utils.randomID();
       await saveDraft({ id: this.#draft, request: await this.#request() });
-      readAloud(ui.notifications.info("ask-for-rolls.composer.draftSaved", { localize: true }));
+      notify("info", "ask-for-rolls.composer.draftSaved", { localize: true });
       return;
     }
     if (this.#card) {
@@ -545,11 +537,11 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
     const request = cardRequest(card);
     const allowed = request && editable(request);
     if (!request || !allowed?.request) {
-      readAloud(ui.notifications.warn("ask-for-rolls.composer.notOpen", { localize: true }));
+      notify("warn", "ask-for-rolls.composer.notOpen", { localize: true });
       return;
     }
     if (rollsOffered && !allowed.rolls) {
-      readAloud(ui.notifications.warn("ask-for-rolls.composer.rollsKept", { localize: true }));
+      notify("warn", "ask-for-rolls.composer.rollsKept", { localize: true });
     }
     // Checked against the Requested Rolls the card keeps, which are not the composer's once a Response exists.
     const participants = await this.#checkedParticipants(allowed.rolls ? this.#rolls : request.rolls);
