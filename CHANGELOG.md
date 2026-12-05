@@ -31,6 +31,7 @@ All notable changes to this project will be documented in this file.
   - A Participant whose actor is deleted, or that no player owns any more, is Excused with the reason on its row.
   - With several GMs connected, one GM's client writes every card, so each roll is recorded once.
 - Notifications. A player gets one, with a sound, when a Roll Request asks one of its characters to roll, and one on connecting while a roll is still awaited. The GM gets one when a Roll Request becomes Complete. The client setting **Sound on new Prompt** turns the sound off.
+- Reminders and offline owners, on the card for GMs only. **Remind** on a Pending row notifies that Participant's connected owners again, with the notification sound of a new Roll Request, and **Remind all** reminds every Pending Participant. A Pending row whose owners are all offline is marked **Offline**, and the mark clears when one of them connects.
 - Works under both the 4e and 5e Test Rules.
 
 ## [v0.3.0] - 2026-12-03

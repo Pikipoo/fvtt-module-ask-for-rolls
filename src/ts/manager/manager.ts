@@ -163,8 +163,8 @@ export function refreshManager(message: ChatMessage.Implementation): void {
   if (message.getFlag(moduleId, "request") || readMark(message)) redraw();
 }
 
-/** Keeps the open window's Drafts live. */
-export function refreshDrafts(): void {
+/** Redraws the open window when its Drafts change, and as players come and go, which its cards mark. */
+export function redrawManager(): void {
   redraw();
 }
 
