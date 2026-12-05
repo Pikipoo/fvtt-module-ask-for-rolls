@@ -60,9 +60,14 @@ function twoRolls(completion: CompletionRule): RollRequest {
   };
 }
 
-const gm: Viewer = { isGM: true, owned: [] };
-const ingridsPlayer: Viewer = { isGM: false, owned: ["Actor.ingrid"] };
-const brunosPlayer: Viewer = { isGM: false, owned: ["Actor.bruno"] };
+const gm: Viewer = { isGM: true };
+const ingridsPlayer: Viewer = { isGM: false, user: "player1", owned: ["Actor.ingrid"] };
+const brunosPlayer: Viewer = { isGM: false, user: "player2", owned: ["Actor.bruno"] };
+
+/** Who rolls for a Participant unless a test says otherwise: its player, or else a GM. */
+function responderFor(participant: string): string {
+  return { "Actor.ingrid": "player1", "Actor.bruno": "player2" }[participant] ?? "gm1";
+}
 
 const outcomes: Outcomes = {
   msgIngrid: { succeeded: true, label: "Success, +2 SL" },
@@ -70,16 +75,25 @@ const outcomes: Outcomes = {
   msgIngridDodge: { succeeded: false, label: "Failure, -3 SL" },
 };
 
-function respond(state: RollRequest, participant: string, message: string, roll = "roll1"): RollRequest {
+function respond(
+  state: RollRequest,
+  participant: string,
+  message: string,
+  roll = "roll1",
+  responder = responderFor(participant),
+): RollRequest {
   return apply(state, {
     type: "responseRecorded",
-    response: { participant, roll, message },
+    response: { participant, roll, message, responder },
   });
 }
 
 /** What the Responder of a roll is told when it is not recorded. */
 function why(state: RollRequest, participant: string, message: string, roll = "roll1") {
-  return refusal(state, { type: "responseRecorded", response: { participant, roll, message } });
+  return refusal(state, {
+    type: "responseRecorded",
+    response: { participant, roll, message, responder: responderFor(participant) },
+  });
 }
 
 function excuse(state: RollRequest, participant: string): RollRequest {
@@ -96,10 +110,16 @@ function reveal(state: RollRequest): RollRequest {
 }
 
 /** A system reroll (Fortune, Dark Deal or a GM's) of the roll message `previous`. */
-function reroll(state: RollRequest, participant: string, message: string, previous: string): RollRequest {
+function reroll(
+  state: RollRequest,
+  participant: string,
+  message: string,
+  previous: string,
+  responder = responderFor(participant),
+): RollRequest {
   return apply(state, {
     type: "responseRerolled",
-    response: { participant, roll: "roll1", message },
+    response: { participant, roll: "roll1", message, responder },
     previous,
   });
 }
@@ -163,7 +183,7 @@ describe("recording a Response", () => {
   test("for a Requested Roll not on the card records nothing", () => {
     const answered = apply(request, {
       type: "responseRecorded",
-      response: { participant: "Actor.ingrid", roll: "elsewhere", message: "msgIngrid" },
+      response: { participant: "Actor.ingrid", roll: "elsewhere", message: "msgIngrid", responder: "player1" },
     });
     expect(answered.responses).toEqual([]);
   });
@@ -216,7 +236,7 @@ describe("the Responder of a roll that is not recorded", () => {
     const answered = respond(request, "Actor.ingrid", "msgIngridFirst");
     const event = {
       type: "responseRerolled",
-      response: { participant: "Actor.ingrid", roll: "roll1", message: "msgIngrid" },
+      response: { participant: "Actor.ingrid", roll: "roll1", message: "msgIngrid", responder: "player1" },
       previous: "msgIngridFirst",
     } as const;
     expect(refusal(answered, event)).toBeUndefined();
@@ -478,9 +498,16 @@ describe("a system reroll", () => {
       "msgIngrid",
       "msgIngridFirst",
     );
-    const brunosPlayer: Viewer = { isGM: false, owned: ["Actor.bruno"] };
     expect(view(hidden, ingridsPlayer, rolls).rows[0]?.rolls[0]?.rerolled).toBe(true);
     expect(view(hidden, brunosPlayer, rolls).rows[0]?.rolls[0]?.rerolled).toBeUndefined();
+  });
+
+  // The system rerolls in the Test's roll mode, so a GM's reroll of a Private roll is whispered to the GMs alone.
+  test("by a GM makes the GM its Responder: the owner sees a Private Outcome as rolled, as in chat", () => {
+    const privately = respond({ ...request, visibility: "private" }, "Actor.ingrid", "msgIngridFirst");
+    const byGM = reroll(privately, "Actor.ingrid", "msgIngrid", "msgIngridFirst", "gm1");
+    const entry = view(byGM, ingridsPlayer, rolls).rows[0]?.rolls[0];
+    expect([entry?.rolled, entry?.outcome]).toEqual([true, undefined]);
   });
 });
 
@@ -1122,6 +1149,19 @@ describe("under Private Outcome Visibility", () => {
   test("a player's tally counts only the Outcomes they see", () => {
     expect(view(answered, ingridsPlayer, outcomes).tally).toEqual({ succeeded: 1, responded: 1 });
   });
+
+  test("another owner of the Participant, who did not roll, sees the Response as rolled, without its Outcome", () => {
+    const coOwner: Viewer = { isGM: false, user: "player3", owned: ["Actor.ingrid"] };
+    const shown = view(answered, coOwner, outcomes);
+    expect(shown.rows[0]?.rolls[0]).toEqual({ roll: request.rolls[0], rolled: true, prompt: { enabled: false } });
+    expect(shown.tally).toEqual({ succeeded: 0, responded: 0 });
+  });
+
+  test("the owner of a Participant that a GM rolled for sees the Response as rolled, without its Outcome", () => {
+    const byGM = respond({ ...request, visibility: "private" }, "Actor.ingrid", "msgIngrid", "roll1", "gm1");
+    const entry = view(byGM, ingridsPlayer, outcomes).rows[0]?.rolls[0];
+    expect([entry?.rolled, entry?.outcome]).toEqual([true, undefined]);
+  });
 });
 
 describe("under GM-only Outcome Visibility", () => {
@@ -1180,6 +1220,17 @@ describe("under Sealed Outcome Visibility, until the Reveal", () => {
 
   test("another player's tally counts no Outcome it can't see", () => {
     expect(view(ingridDone, brunosPlayer, outcomes).tally).toEqual({ succeeded: 0, responded: 0 });
+  });
+
+  test("the owner of a Participant that a GM rolled for sees the Response as rolled, without its Outcome", () => {
+    const byGM = respond({ ...request, visibility: "sealed" }, "Actor.ingrid", "msgIngrid", "roll1", "gm1");
+    const entry = view(byGM, ingridsPlayer, outcomes).rows[0]?.rolls[0];
+    expect([entry?.rolled, entry?.outcome]).toEqual([true, undefined]);
+  });
+
+  test("the owner of a Participant that a GM rolled for sees its Outcome after the Reveal", () => {
+    const byGM = respond({ ...request, visibility: "sealed" }, "Actor.ingrid", "msgIngrid", "roll1", "gm1");
+    expect(view(reveal(byGM), ingridsPlayer, outcomes).rows[0]?.rolls[0]?.outcome?.label).toBe("Success, +2 SL");
   });
 });
 
@@ -1335,7 +1386,7 @@ describe("a new Prompt", () => {
   });
 
   test("is not announced to a player who owns none of its Participants", () => {
-    expect(notices(request, { isGM: false, owned: [] }).prompts).toEqual([]);
+    expect(notices(request, { isGM: false, user: "player3", owned: [] }).prompts).toEqual([]);
   });
 
   test("is not announced to a GM", () => {
@@ -1349,7 +1400,7 @@ describe("a new Prompt", () => {
 
   test("is announced to the player whose Participant an edit adds", () => {
     const hilde = { uuid: "Actor.hilde", name: "Hilde", npc: false };
-    const hildesPlayer: Viewer = { isGM: false, owned: ["Actor.hilde"] };
+    const hildesPlayer: Viewer = { isGM: false, user: "player3", owned: ["Actor.hilde"] };
     expect(notices(edit(request, { added: [hilde] }), hildesPlayer, request).prompts).toEqual(["Hilde"]);
   });
 });
@@ -1432,7 +1483,7 @@ describe("reminding all Participants", () => {
   });
 
   test("names every Pending Participant a player owns in one notice", () => {
-    const both: Viewer = { isGM: false, owned: ["Actor.ingrid", "Actor.bruno"] };
+    const both: Viewer = { isGM: false, user: "player3", owned: ["Actor.ingrid", "Actor.bruno"] };
     expect(notices(remindAll(request), both, request).reminders).toEqual(["Ingrid", "Bruno"]);
   });
 

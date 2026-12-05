@@ -161,10 +161,11 @@ async function cancel(card: string): Promise<void> {
 
 /** The current user as a viewer of a card: a GM, or a player with the Participants they own. */
 export function currentViewer(request: RollRequest): Viewer {
+  if (game.user.isGM) return { isGM: true };
   const owned = request.participants
     .map((p) => p.uuid)
     .filter((uuid) => (fromUuidSync(uuid) as Actor.Implementation | null)?.isOwner);
-  return { isGM: game.user.isGM, owned };
+  return { isGM: false, user: game.user.id, owned };
 }
 
 function cardContext(request: RollRequest) {

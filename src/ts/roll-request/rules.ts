@@ -117,6 +117,8 @@ export interface Response {
   participant: string;
   roll: string;
   message: string;
+  /** The user whose roll message answered: under Private, and Sealed until the Reveal, the one player who sees it. */
+  responder: string;
   /** The Outcome Visibility it was made under: a later change applies only to Responses not yet made. */
   visibility: OutcomeVisibility;
   /** Set once a system reroll (Fortune, Dark Deal or a GM's) replaced the roll message. */
@@ -202,11 +204,8 @@ export type ResponseEvent = Extract<RollRequestEvent, { response: unknown }>;
 /** Why a roll is not recorded: another roll answered first, or the Roll Request no longer waits for it. */
 export type Refusal = "answered" | "closed";
 
-export interface Viewer {
-  isGM: boolean;
-  /** Uuids of the Participants the viewer owns. */
-  owned: readonly string[];
-}
+/** Who views a card: a GM, who sees every Outcome, or a player with the Participants they own, by uuid. */
+export type Viewer = { isGM: true } | { isGM: false; user: string; owned: readonly string[] };
 
 /** What a Response came to: success or failure for a Test, a total for a Dice Roll. */
 export type Outcome = { succeeded: boolean; label: string } | DiceOutcome;
@@ -225,7 +224,10 @@ export interface RollView extends RollCheck {
   outcome?: Outcome;
   /** Present when a system reroll made the Outcome, for viewers who may see the Outcome. */
   rerolled?: true;
-  /** Present where the viewer may not see the Outcome: its own under GM-only, anyone's while Sealed. */
+  /**
+   * Present where the viewer may not see the Outcome: on its own Participant's row under Private, if another user
+   * rolled, and under GM-only, and on any row while Sealed.
+   */
   rolled?: true;
   /** Present only for a Responder. */
   prompt?: { enabled: boolean };
@@ -547,8 +549,8 @@ export function refusal(state: RollRequest, event: ResponseEvent): Refusal | und
 
 /**
  * Takes a roll message once, and records it as a Response unless it is refused. A reroll of a Response's roll message
- * replaces that message. The system rerolls in the Test's own roll mode, so the Response keeps the Outcome Visibility
- * it was made under.
+ * replaces that message, and its author becomes the Responder. The system rerolls in the Test's own roll mode, so the
+ * Response keeps the Outcome Visibility it was made under.
  */
 function take(state: RollRequest, event: ResponseEvent): RollRequest {
   const { response } = event;
@@ -556,8 +558,9 @@ function take(state: RollRequest, event: ResponseEvent): RollRequest {
   const handled = [...(state.handled ?? []), response.message];
   if (refusal(state, event)) return { ...state, handled };
   const rerolled = rerolledResponse(state, event);
+  const { message, responder } = response;
   const responses = rerolled
-    ? state.responses.map((r) => (r === rerolled ? { ...r, message: response.message, rerolled: true } : r))
+    ? state.responses.map((r) => (r === rerolled ? { ...r, message, responder, rerolled: true } : r))
     : [...state.responses, { ...response, visibility: state.visibility }];
   return { ...state, handled, responses };
 }
@@ -638,7 +641,7 @@ export function rollsForNpcs(state: RollRequest): { participant: string; roll: R
   return state.participants
     .filter((p) => p.npc)
     .flatMap((p) => {
-      const open = rowView(state, p, { isGM: true, owned: [] }, {}, []).rolls.filter((entry) => entry.prompt?.enabled);
+      const open = rowView(state, p, { isGM: true }, {}, []).rolls.filter((entry) => entry.prompt?.enabled);
       return (state.completion === "any" ? open.slice(0, 1) : open).map(({ roll }) => ({ participant: p.uuid, roll }));
     });
 }
@@ -786,10 +789,13 @@ function seesRow(viewer: Viewer, participant: Participant): boolean {
   return viewer.isGM || !participant.npc;
 }
 
-/** Whether the viewer may see a Response's Outcome, under the Outcome Visibility it was made under. */
-function seesOutcome(state: RollRequest, viewer: Viewer, { visibility, participant }: Response): boolean {
+/**
+ * Whether the viewer may see a Response's Outcome, under the Outcome Visibility it was made under. Under Private, and
+ * Sealed until the Reveal, only its Responder does among the players, as only the Responder can read its roll message.
+ */
+function seesOutcome(state: RollRequest, viewer: Viewer, { visibility, responder }: Response): boolean {
   if (viewer.isGM || visibility === "public" || (visibility === "sealed" && state.revealed)) return true;
-  return visibility !== "gmOnly" && viewer.owned.includes(participant);
+  return visibility !== "gmOnly" && viewer.user === responder;
 }
 
 function participantStatus(state: RollRequest, participant: Participant): RowView["status"] {

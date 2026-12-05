@@ -253,7 +253,7 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
       return roll;
     });
     // Each Participant's marks are those of its row on the card a GM would see once it is sent.
-    const { rows } = view(await this.#request(), { isGM: true, owned: [] }, {});
+    const { rows } = view(await this.#request(), { isGM: true }, {});
     return {
       rootId: this.id,
       participants: this.#participants.map((actor) => participantRow(actor, rows.find((row) => row.uuid === actor.uuid))),

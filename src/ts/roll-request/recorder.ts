@@ -24,8 +24,9 @@ export interface CardUpdate {
 export function recordResponse(message: ChatMessage.Implementation): void {
   if (!game.users.activeGM?.isSelf) return;
   const mark = readMark(message);
-  if (!mark) return;
-  const response = { participant: mark.participant, roll: mark.roll, message: message.id! };
+  const responder = message.author?.id;
+  if (!mark || !responder) return;
+  const response = { participant: mark.participant, roll: mark.roll, message: message.id!, responder };
   const previous = readRerolled(message);
   updateCard(
     mark.card,
