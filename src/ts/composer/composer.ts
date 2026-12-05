@@ -513,7 +513,7 @@ async function findSkill(name: string): Promise<SkillLookup[string]> {
 }
 
 /** The players who own an actor. An actor with none is an NPC. */
-function playerOwners(actor: ActorDocument): User.Implementation[] {
+export function playerOwners(actor: ActorDocument): User.Implementation[] {
   return game.users.filter((user) => !user.isGM && actor.testUserPermission(user, "OWNER"));
 }
 
