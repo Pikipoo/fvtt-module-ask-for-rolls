@@ -7,6 +7,7 @@ import {
   editable,
   holdsWeapon,
   itemChoices,
+  itemNoun,
   lockedFields,
   lostReason,
   messageMode,
@@ -23,6 +24,7 @@ import {
   type ActorSnapshot,
   type CompletionRule,
   type Draft,
+  type ItemKind,
   type Outcomes,
   type RequestedRoll,
   type RollRequest,
@@ -1535,8 +1537,12 @@ const skills: SkillLookup = {
   Perception: { advanced: false, characteristic: "i" },
   "Gossip (Taverns)": null,
 };
-const wizard: ActorSnapshot = { skills: ["Lore (Magic)", "Perception"], weapons: [{ id: "sling", attack: "ranged" }] };
-const novice: ActorSnapshot = { skills: [], weapons: [] };
+const novice: ActorSnapshot = { skills: [], weapons: [], items: { trait: [], cast: [], channelling: [], prayer: [] } };
+const wizard: ActorSnapshot = {
+  ...novice,
+  skills: ["Lore (Magic)", "Perception"],
+  weapons: [{ id: "sling", attack: "ranged" }],
+};
 
 describe("the can-roll checks", () => {
   test("mark an advanced skill the actor lacks as untrained, rolled on the skill's characteristic", () => {
@@ -1544,7 +1550,7 @@ describe("the can-roll checks", () => {
   });
 
   test("find the actor's skill whatever its case, as the system does", () => {
-    expect(checkRolls([loreMagic], { skills: ["lore (magic)"], weapons: [] }, skills)).toEqual({});
+    expect(checkRolls([loreMagic], { ...novice, skills: ["lore (magic)"] }, skills)).toEqual({});
   });
 
   test("leave unmarked a basic skill the actor lacks, which anyone rolls on its characteristic", () => {
@@ -1564,7 +1570,7 @@ describe("the can-roll checks", () => {
   test("refuse a skill that the actor lacks and the system cannot find, since the Test would fail", () => {
     const gossip: RequestedRoll = { ...perception, id: "gossip", skill: "Gossip (Taverns)" };
     expect(checkRolls([gossip], novice, skills)).toEqual({ gossip: { cannot: "unknownSkill" } });
-    expect(checkRolls([gossip], { skills: ["Gossip (Taverns)"], weapons: [] }, skills)).toEqual({});
+    expect(checkRolls([gossip], { ...novice, skills: ["Gossip (Taverns)"] }, skills)).toEqual({});
   });
 });
 
@@ -1687,7 +1693,7 @@ function named(id: string, name: string): RequestedRoll {
 }
 // Equipped: a sword and a dagger for melee, and a bow.
 const fighter: ActorSnapshot = {
-  skills: [],
+  ...novice,
   weapons: [
     { id: "sword", attack: "melee" },
     { id: "bow", attack: "ranged" },
@@ -1756,6 +1762,95 @@ describe("a Participant with no ranged weapon", () => {
     const row = view(checked([rangedAttack, meleeAttack]), brunosPlayer, {}).rows[1];
     expect(row?.status).toBe("pending");
     expect(row?.rolls.map((entry) => entry.prompt)).toEqual([{ enabled: false }, { enabled: true }]);
+  });
+});
+
+/** A Test of a trait, a spell or a prayer, of an item of the kind that each Responder picks. */
+function anyOf(kind: "trait" | "cast" | "channelling" | "prayer"): RequestedRoll {
+  return { id: kind, kind, characteristic: "", difficulty: "challenging" };
+}
+// A creature that casts and prays: Bite is its rollable trait in use, Dart a petty spell, Fireball a spell of Fire.
+const shaman: ActorSnapshot = {
+  ...novice,
+  items: { trait: ["bite"], cast: ["dart", "fireball"], channelling: ["fireball"], prayer: ["blessing"] },
+};
+
+describe("the items a Responder may pick", () => {
+  test("for a Trait Test are its rollable traits", () => {
+    expect(itemChoices(anyOf("trait"), shaman)).toEqual(["bite"]);
+  });
+
+  test("for a Casting, Channelling or Prayer Test are its spells, what it can channel, or its prayers", () => {
+    expect(itemChoices(anyOf("cast"), shaman)).toEqual(["dart", "fireball"]);
+    expect(itemChoices(anyOf("channelling"), shaman)).toEqual(["fireball"]);
+    expect(itemChoices(anyOf("prayer"), shaman)).toEqual(["blessing"]);
+  });
+
+  test("for a spell the GM named are that spell only", () => {
+    const fireball: RequestedRoll = { ...anyOf("cast"), item: { id: "fireball", name: "Fireball" } };
+    expect(itemChoices(fireball, shaman)).toEqual(["fireball"]);
+  });
+});
+
+describe("the can-roll checks of a Test of a trait, a spell or a prayer", () => {
+  test("refuse an actor that has none of the kind, with the kind's reason", () => {
+    const rolls = [anyOf("trait"), anyOf("cast"), anyOf("channelling"), anyOf("prayer")];
+    expect(checkRolls(rolls, novice, skills)).toEqual({
+      trait: { cannot: "noTrait" },
+      cast: { cannot: "noSpell" },
+      channelling: { cannot: "nothingToChannel" },
+      prayer: { cannot: "noPrayer" },
+    });
+  });
+
+  test("leave unmarked an actor that has one", () => {
+    const rolls = [anyOf("trait"), anyOf("cast"), anyOf("channelling"), anyOf("prayer")];
+    expect(checkRolls(rolls, shaman, skills)).toEqual({});
+  });
+
+  test("refuse a Channelling Test to an actor with spells but nothing to channel, such as petty spells only", () => {
+    const hedgeWitch: ActorSnapshot = { ...novice, items: { ...novice.items, cast: ["dart"] } };
+    const checks = checkRolls([anyOf("channelling")], hedgeWitch, skills);
+    expect(checks).toEqual({ channelling: { cannot: "nothingToChannel" } });
+  });
+
+  test("refuse an item the GM named to an actor without it, such as a Participant added later", () => {
+    const blessing: RequestedRoll = { ...anyOf("prayer"), item: { id: "blessing", name: "Blessing of Battle" } };
+    expect(checkRolls([blessing], wizard, skills)).toEqual({ prayer: { cannot: "missingItem" } });
+    expect(checkRolls([blessing], shaman, skills)).toEqual({});
+  });
+});
+
+describe("a Participant with no prayer", () => {
+  test("starts Excused when asked for a Prayer Test, with the reason on the roll", () => {
+    const prayer = anyOf("prayer");
+    const state: RollRequest = {
+      ...request,
+      participants: [{ uuid: "Actor.bruno", name: "Bruno", npc: false, checks: checkRolls([prayer], novice, skills) }],
+      rolls: [prayer],
+    };
+    const row = view(state, gm, {}).rows[0];
+    expect(row).toMatchObject({ status: "excused", rolls: [{ cannot: "noPrayer", prompt: { enabled: false } }] });
+  });
+});
+
+describe("what a Test of an item is made with", () => {
+  test("is a spell for a Channelling Test under 4e Test Rules, and a wind under 5e", () => {
+    expect(itemNoun("channelling", "4e")).toBe("spell");
+    expect(itemNoun("channelling", "5e")).toBe("wind");
+  });
+
+  test("is a spell for a Casting Test under either Test Rules", () => {
+    expect(itemNoun("cast", "4e")).toBe("spell");
+    expect(itemNoun("cast", "5e")).toBe("spell");
+  });
+
+  test("is a weapon, a trait or a prayer for those Tests", () => {
+    expect(["weapon", "trait", "prayer"].map((kind) => itemNoun(kind as ItemKind, "5e"))).toEqual([
+      "weapon",
+      "trait",
+      "prayer",
+    ]);
   });
 });
 

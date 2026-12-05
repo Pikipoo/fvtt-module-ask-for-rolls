@@ -4,6 +4,7 @@ import { launch } from "./launcher";
 import { updateCard } from "./recorder";
 import { readMark, readOutcome } from "./roll-message";
 import {
+  isItemKind,
   view,
   type LostReason,
   type Outcome,
@@ -232,9 +233,15 @@ function describeRoll(roll: RequestedRoll): string {
   });
 }
 
-/** What a Requested Roll tests: the weapon the GM named or the kind of attack, the skill, or the characteristic. */
+/**
+ * What a Requested Roll tests: the item the GM named, or else the kind of attack or of Test of an item; the skill; or
+ * the characteristic.
+ */
 export function rollName({ kind, characteristic, skill, attack, item }: RequestedRoll): string {
   if (kind === "weapon") return item?.name ?? game.i18n.localize(`ask-for-rolls.attack.${attack}`);
+  // A Channelling Test is for a spell or a wind, not of it.
+  if (kind === "channelling" && item) return game.i18n.format("ask-for-rolls.test.channellingFor", { item: item.name });
+  if (isItemKind(kind)) return item?.name ?? game.i18n.localize(`ask-for-rolls.test.${kind}`);
   return kind === "skill" && skill ? skill : (game.wfrp4e.config.characteristics[characteristic] ?? characteristic);
 }
 

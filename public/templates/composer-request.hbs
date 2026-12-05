@@ -31,11 +31,11 @@
         {{selectOptions @root.skills selected=skill}}
       </select>
     </div>
-    {{else if isWeapon}}
+    {{else if itemSelect}}
     <div class="form-group stacked">
-      <label for="{{@root.rootId}}-weapon-{{id}}">{{localize "ask-for-rolls.composer.weapon"}}</label>
-      <select id="{{@root.rootId}}-weapon-{{id}}" name="rolls.{{id}}.weapon">
-        {{selectOptions weapons selected=weapon}}
+      <label for="{{@root.rootId}}-item-{{id}}">{{localize itemSelect.label}}</label>
+      <select id="{{@root.rootId}}-item-{{id}}" name="rolls.{{id}}.choice">
+        {{selectOptions itemSelect.options selected=itemSelect.value}}
       </select>
     </div>
     {{else}}

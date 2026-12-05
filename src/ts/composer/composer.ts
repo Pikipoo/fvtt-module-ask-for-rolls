@@ -1,18 +1,20 @@
 import { moduleId } from "../constants";
 import { deleteDraft, saveDraft } from "../drafts/drafts";
 import { describeCheck, postCard, rollName, type CheckMark } from "../roll-request/card";
-import { heldWeapons, snapshot, worldTestRules } from "../roll-request/launcher";
+import { heldItems, snapshot, worldTestRules } from "../roll-request/launcher";
 import { updateCard } from "../roll-request/recorder";
 import {
   cardWhisper,
   checkRolls,
   editable,
+  isItemKind,
+  itemNoun,
   settingFields,
   skillList,
-  unarmed,
   view,
   type Attack,
   type CompletionRule,
+  type ItemKind,
   type NamedItem,
   type OutcomeVisibility,
   type Participant,
@@ -53,10 +55,8 @@ interface ComposerContext {
     removeLabel: string;
     autofocus: boolean;
     isSkill: boolean;
-    isWeapon: boolean;
-    /** The weapon select's value: the kind of attack, or the id of the weapon the GM names. */
-    weapon?: string;
-    weapons: SelectOption[];
+    /** For a Test of an item. */
+    itemSelect?: ItemSelect;
     isDice: boolean;
     formulaInvalid: boolean;
     settings: SettingInput[];
@@ -91,6 +91,16 @@ interface SelectOption {
   group?: string;
 }
 
+/**
+ * The select of a Test of an item. Its value is "any" item of the kind, the kind of attack for a Weapon Test, or the
+ * id of the item the GM names.
+ */
+interface ItemSelect {
+  label: string;
+  value: string;
+  options: SelectOption[];
+}
+
 /** The composer's form, once its `rolls.<id>.<field>` names are expanded. */
 interface ComposerForm extends RequestOptions {
   rolls?: Record<string, RollForm>;
@@ -99,8 +109,8 @@ interface ComposerForm extends RequestOptions {
   note?: string;
 }
 
-/** A Requested Roll's fields in the form. Its weapon select holds the kind of attack, or the id of a weapon. */
-type RollForm = Partial<RequestedRoll> & { weapon?: string };
+/** A Requested Roll's fields in the form, with the value of its item select (`ItemSelect`). */
+type RollForm = Partial<RequestedRoll> & { choice?: string };
 
 /** The GM's window for composing a Roll Request: Participants on the left, the request on the right. */
 export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
@@ -217,9 +227,7 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
         // Focus starts on the first control the GM can change: a disabled field cannot take it.
         autofocus: index === 0 && !rollsLocked,
         isSkill: roll.kind === "skill",
-        isWeapon: roll.kind === "weapon",
-        weapon: roll.item?.id ?? roll.attack,
-        weapons: this.#weaponOptions(roll),
+        itemSelect: isItemKind(roll.kind) ? this.#itemSelect(roll, roll.kind) : undefined,
         isDice: roll.kind === "dice",
         formula: roll.formula ?? defaultFormula,
         formulaInvalid: !validFormula(roll),
@@ -239,6 +247,10 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
         characteristic: "ask-for-rolls.composer.characteristicTest",
         skill: "ask-for-rolls.composer.skillTest",
         weapon: "ask-for-rolls.composer.weaponTest",
+        trait: "ask-for-rolls.composer.traitTest",
+        cast: "ask-for-rolls.composer.castTest",
+        channelling: "ask-for-rolls.composer.channellingTest",
+        prayer: "ask-for-rolls.composer.prayerTest",
         dice: "ask-for-rolls.composer.diceRoll",
       },
       characteristics,
@@ -293,23 +305,31 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
     });
   }
 
-  /** The weapon select's options: an attack of either kind, then the weapons the GM may name. */
-  #weaponOptions(roll: RequestedRoll): SelectOption[] {
-    const group = game.i18n.localize("ask-for-rolls.composer.oneWeapon");
-    return [
-      { value: "melee", label: game.i18n.localize("ask-for-rolls.composer.anyMelee") },
-      { value: "ranged", label: game.i18n.localize("ask-for-rolls.composer.anyRanged") },
-      ...this.#namedWeapons(roll).map(({ id, name }) => ({ value: id, label: name, group })),
-    ];
+  /** The item select: any item of the kind, or an attack of either kind, then the items the GM may name. */
+  #itemSelect(roll: RequestedRoll, kind: ItemKind): ItemSelect {
+    const noun = itemNoun(kind, worldTestRules());
+    const any =
+      kind === "weapon"
+        ? [
+            { value: "melee", label: game.i18n.localize("ask-for-rolls.composer.anyMelee") },
+            { value: "ranged", label: game.i18n.localize("ask-for-rolls.composer.anyRanged") },
+          ]
+        : [{ value: "any", label: game.i18n.localize(`ask-for-rolls.item.any.${noun}`) }];
+    const group = game.i18n.localize(`ask-for-rolls.item.only.${noun}`);
+    return {
+      label: `ask-for-rolls.item.${noun}`,
+      value: roll.item?.id ?? roll.attack ?? "any",
+      options: [...any, ...this.#namedItems(roll, kind).map(({ id, name }) => ({ value: id, label: name, group }))],
+    };
   }
 
   /**
-   * The weapons the GM may name: those a single Participant holds, Unarmed included. A weapon already named stays on
-   * offer, so that adding a Participant never changes the Requested Roll: the others are marked if they don't hold it.
+   * The items the GM may name: those a single Participant has of the kind (`heldItems`). An item already named stays on
+   * offer, so that adding a Participant never changes the Requested Roll: the others are marked if they don't have it.
    */
-  #namedWeapons({ item }: RequestedRoll): NamedItem[] {
+  #namedItems({ item }: RequestedRoll, kind: ItemKind): NamedItem[] {
     const [only, ...others] = this.#participants;
-    const offered = only && !others.length ? namedWeapons(only) : [];
+    const offered = only && !others.length ? heldItems(only, kind) : [];
     return item && !offered.some(({ id }) => id === item.id) ? [...offered, item] : offered;
   }
 
@@ -431,13 +451,18 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
     return form;
   }
 
-  /** A Requested Roll as the form has it. A named weapon replaces the attack, and an attack the named weapon. */
-  #readRoll(roll: RequestedRoll, { weapon, ...fields }: RollForm = {}): RequestedRoll {
+  /**
+   * A Requested Roll as the form has it. A named item replaces the attack or "any", and they replace the named item. A
+   * new kind starts on its first choice: the item select still holds the last kind's.
+   */
+  #readRoll(roll: RequestedRoll, { choice, ...fields }: RollForm = {}): RequestedRoll {
     const read = { ...roll, ...fields };
-    if (weapon === undefined) return read;
+    if (choice === undefined) return read;
     const { attack, item, ...rest } = read;
-    const named = this.#namedWeapons(roll).find(({ id }) => id === weapon);
-    return named ? { ...rest, item: named } : { ...rest, attack: weapon as Attack };
+    if (rest.kind !== roll.kind || !isItemKind(rest.kind)) return rest;
+    const named = this.#namedItems(roll, rest.kind).find(({ id }) => id === choice);
+    if (named) return { ...rest, item: named };
+    return rest.kind === "weapon" ? { ...rest, attack: choice as Attack } : rest;
   }
 
   static async #send(
@@ -582,13 +607,6 @@ export function actorsOf(participants: readonly Participant[]): ActorDocument[] 
 function toParticipant(actor: ActorDocument, checks: RollChecks): Participant {
   // World and token actors always have a uuid; only unsaved documents lack one.
   return { uuid: actor.uuid!, name: actor.name, npc: !playerOwners(actor).length, checks };
-}
-
-/** The weapons an actor holds, by name, and the built-in Unarmed that every actor has. */
-function namedWeapons(actor: ActorDocument): NamedItem[] {
-  // An embedded Item always has an id.
-  const own = heldWeapons(actor).map((weapon) => ({ id: weapon.id!, name: weapon.name }));
-  return [...own, { id: unarmed, name: game.wfrp4e.config.systemItems.unarmed.name }];
 }
 
 /** The skills the Requested Rolls ask for, as the system finds them for an actor that lacks one. */
