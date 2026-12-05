@@ -1,0 +1,20 @@
+<div class="card-roll">
+  <div class="card-outcome">
+    {{#if label}}<span class="roll-label">{{label}}</span>{{/if}}
+    {{#each marks}}
+    {{> "modules/ask-for-rolls/templates/partials/_status-mark.hbs" this}}
+    {{/each}}
+  </div>
+  {{#if prompt}}
+  <button type="button" class="chat-button prompt" data-participant="{{participant}}" data-roll="{{roll.id}}"
+          aria-label="{{promptLabel}}" {{#unless prompt.enabled}}disabled{{/unless}}>
+    <i class="fa-solid fa-dice-d10" inert></i> {{localize "ask-for-rolls.card.prompt"}}
+  </button>
+  {{/if}}
+  {{#if canReset}}
+  <button type="button" class="chat-button reset" data-participant="{{participant}}" data-roll="{{roll.id}}"
+          aria-label="{{resetLabel}}">
+    <i class="fa-solid fa-rotate-left" inert></i> {{localize "ask-for-rolls.card.reset"}}
+  </button>
+  {{/if}}
+</div>

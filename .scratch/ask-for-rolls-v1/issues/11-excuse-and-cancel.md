@@ -40,3 +40,5 @@ This affects every chat-card button, the system's too. An element with `data-key
 - **Focus after Excuse.** The card re-renders and focus falls to `body` (ticket 21).
 - **A dropped roll says nothing.** A roll from a Prompt opened before the Cancel posts its roll card, but nothing tells the Responder that it wasn't recorded (ticket 14).
 - **Two GM clients.** The queue orders events within one client. A GM's Excuse or Cancel can still race the active GM recording a Response, or another GM's action, on the card's flag (ticket 14).
+
+**Code review, 2026-12-05.** The rows a Cancelled card still waited for now read "Cancelled", with the card's cancelled icon, instead of Pending (story 80, "so that the record stays honest"). Duplicate stays enabled, as the spec has the GM cancel and duplicate.

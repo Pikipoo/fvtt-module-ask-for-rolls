@@ -57,3 +57,5 @@ Verified live on 2026-12-04 in `fvtt-dev-world-1` (Foundry 14.371, `wfrp4e` 10.2
 - **GM-only edits** are covered by Vitest only. The live checks used Public and Private, and ticket 09 already checked GM-only's blind rolls live.
 - **Duplicate copies the Requested Rolls' ids.** A mark also names its card, so two cards never clash, but Drafts (ticket 18) should not rely on roll ids being unique across cards.
 - **For the merge with ticket 12:** a `Response` now requires `visibility`. 12's `responseRerolled` replaces a Response with `{...response, rerolled: true}`, so the replacement must keep the original's `visibility`, or `tsc` fails.
+
+**Code review, 2026-12-05.** Kept as built: a Reset that leaves no Response lets Edit change the Requested Rolls, the Completion Rule and the options again (ticket 12), and a Reset reopens a Complete card.

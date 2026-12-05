@@ -63,3 +63,9 @@ The GM's console had no error from the module. Creating the two characters by sc
   - A ranged weapon with no ammunition, or an unloaded one. The system shows "ErrorNoAmmo" (4e `wfrp4e.js:21501-21513`, 5e `:20051-20063`) and its dialog then throws, as it does from the sheet.
   - A player's own targets. Only the GM targeted, on a scene the players couldn't see. The module passes nothing about targets: the system's dialog reads the roller's targets.
 - **Not this ticket's:** the 5e card read ", -6 SL" for the NPC's -6 SL attack, the known quirk from ticket 02.
+
+**Code review, 2026-12-05.** Kept as built:
+- Weapon Tests, and ticket 07's trait, casting, channelling and prayer Tests, ignore "Allow untrained".
+- With "Skip dialog", the picker still opens when a Participant holds several items that fit. Only the Test dialog is skipped.
+
+The ", -6 SL" Outcome noted above now reads "Failure, -6 SL" (ticket 02).

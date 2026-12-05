@@ -49,7 +49,7 @@ Everything works under 4e and 5e Test Rules, looks native to Foundry and `wfrp4e
 
 18. As a GM, I want to set, per Requested Roll, the fields the system's dialog offers under the world's Test Rules, so that the Test is set up as I would set it at the table. Under 4e these are difficulty, modifier, SL bonus and success bonus. Under 5e they are difficulty, SL, advantage and disadvantage.
 19. As a GM, I want those settings to be the same for every Participant, so that the request is fair and easy to read.
-20. As a GM, I want Responders unable to change the difficulty or my other settings by default, so that the roll is the one I asked for.
+20. As a GM, I want Responders unable to change the difficulty, nor my other settings by default, so that the roll is the one I asked for.
 21. As a GM, I want the option "Players may change settings", so that I can let Responders apply their own modifiers when that suits the scene.
 22. As a GM, I want the option "Skip dialog", so that a quick roll happens in one click.
 23. As a GM, I want the option "Allow untrained", off by default, so that I decide whether advanced skills a character lacks can be rolled.
@@ -184,6 +184,7 @@ Everything works under 4e and 5e Test Rules, looks native to Foundry and `wfrp4e
 | Private | GMs and the Participants' owners | private (`gm`) |
 | GM-only | GMs and the Participants' owners | blind |
 
+- An NPC Participant's roll messages are GM-only (blind, whispered to the GMs) under every Outcome Visibility, and the Reveal leaves them hidden: only GMs see its row (story 62).
 - The dialog's roll-mode select uses the legacy keys `publicroll`, `gmroll` and `blindroll`. Foundry 14 maps them to the message modes `public`, `gm` and `blind`.
 - A Reveal updates each roll message's whisper and blind fields **and** the roll mode stored in its Test, because re-rendering a Test card reapplies the stored mode.
 - Changing the Outcome Visibility of an Open Roll Request applies only to Responses not yet made.
@@ -204,7 +205,7 @@ Everything works under 4e and 5e Test Rules, looks native to Foundry and `wfrp4e
 
 ### Settings and look
 
-- Settings: a key binding for the composer, unbound by default, and the client setting "Sound on new Prompt". There are no world settings.
+- Settings: a key binding for the composer and one for the Manager window, both unbound by default, and the client setting "Sound on new Prompt". There are no world settings.
 - Windows use Foundry's standard window and form styles. The card uses the `wfrp4e` chat-card and chat-button look. Both follow Foundry's light and dark themes. Module CSS covers only layout and status markers, with no fonts or palette of its own. Status colours come from Foundry's level-success, level-warning and level-error variables.
 - Build the UI with the `impeccable` skill.
 - WCAG 2.2 AA for everything the module draws. Every string is localized; English only.

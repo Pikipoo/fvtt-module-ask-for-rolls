@@ -57,10 +57,12 @@ export function readOutcome(message: ChatMessage.Implementation): Outcome | unde
   const test = storedTest(message);
   const result = test.testData?.result ?? test.result;
   if (!result?.outcome) return undefined;
+  const succeeded = result.outcome === "success";
   return {
-    succeeded: result.outcome === "success",
+    succeeded,
     label: game.i18n.format("ask-for-rolls.card.outcome", {
-      description: result.description ?? "",
+      // `wfrp4e` 10.2.1 describes no 5e Test at -6 SL or below (wfrp4e.js:11900-11942), so it reads as what it is.
+      description: result.description ?? game.i18n.localize(succeeded ? "ROLL.Success" : "ROLL.Failure"),
       sl: Number(result.SL ?? 0).signedString(),
     }),
   };

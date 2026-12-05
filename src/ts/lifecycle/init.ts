@@ -1,4 +1,5 @@
-import { addHudButton, Composer } from "../composer/composer";
+import { Composer } from "../composer/composer";
+import { addHudButton } from "../composer/token-hud";
 import { moduleId } from "../constants";
 import { registerDrafts } from "../drafts/drafts";
 import { openManager, redrawManager, refreshManager } from "../manager/manager";
@@ -11,51 +12,60 @@ import { excuseLost, onUpdateCardQuery, onUserConnected, recordResponse } from "
 export function onInit(): void {
   console.log(`${moduleId} | Initializing`);
   addLiveRegion();
+  registerKeybindings();
+  Hooks.on("getSceneControlButtons", addSceneControls);
+  registerSettings();
+  registerHooks();
+  // Core's user queries, so that only the active GM writes cards and a refused roll's Responder hears of it.
+  CONFIG.queries[`${moduleId}.updateCard`] = onUpdateCardQuery;
+  CONFIG.queries[`${moduleId}.notRecorded`] = notifyNotRecorded;
+  void loadCardTemplate();
+}
 
-  game.keybindings.register(moduleId, "openComposer", {
-    name: "ask-for-rolls.keybinding.openComposer",
-    editable: [],
-    restricted: true,
-    onDown: () => {
-      Composer.open();
-      return true;
-    },
-  });
-  // On the Token layer Tab cycles tokens instead of moving focus (tokens.mjs:636-644), so keyboard users need a key.
-  game.keybindings.register(moduleId, "openManager", {
-    name: "ask-for-rolls.keybinding.openManager",
-    editable: [],
-    restricted: true,
-    onDown: () => {
-      openManager();
-      return true;
-    },
-  });
+/**
+ * A key for the composer, and one for the Manager window: on the Token layer Tab cycles tokens instead of moving focus
+ * (tokens.mjs:636-644), so keyboard users need a key.
+ */
+function registerKeybindings(): void {
+  const keys = { openComposer: () => Composer.open(), openManager };
+  for (const [action, open] of Object.entries(keys)) {
+    game.keybindings.register(moduleId, action, {
+      name: `ask-for-rolls.keybinding.${action}`,
+      editable: [],
+      restricted: true,
+      onDown: () => {
+        open();
+        return true;
+      },
+    });
+  }
+}
 
-  Hooks.on("getSceneControlButtons", (controls) => {
-    const tools = controls.tokens?.tools;
-    if (!tools) return;
-    const order = Object.keys(tools).length;
-    tools[moduleId] = {
-      name: moduleId,
-      title: "ask-for-rolls.composer.open",
-      icon: "fa-solid fa-dice-d10",
-      order,
-      button: true,
-      visible: game.user.isGM,
-      onChange: () => Composer.open(),
-    };
-    tools[`${moduleId}-manager`] = {
-      name: `${moduleId}-manager`,
-      title: "ask-for-rolls.manager.open",
-      icon: "fa-solid fa-list-check",
-      order: order + 1,
-      button: true,
-      visible: game.user.isGM,
-      onChange: openManager,
-    };
-  });
+/** The composer's and the Manager window's buttons, last among the Token controls, for GMs. */
+function addSceneControls(controls: Record<string, foundry.applications.ui.SceneControls.Control>): void {
+  const tools = controls.tokens?.tools;
+  if (!tools) return;
+  const order = Object.keys(tools).length;
+  const button = { button: true, visible: game.user.isGM };
+  tools[moduleId] = {
+    ...button,
+    name: moduleId,
+    title: "ask-for-rolls.composer.open",
+    icon: "fa-solid fa-dice-d10",
+    order,
+    onChange: () => Composer.open(),
+  };
+  tools[`${moduleId}-manager`] = {
+    ...button,
+    name: `${moduleId}-manager`,
+    title: "ask-for-rolls.manager.open",
+    icon: "fa-solid fa-list-check",
+    order: order + 1,
+    onChange: openManager,
+  };
+}
 
+function registerSettings(): void {
   game.settings.register(moduleId, "promptSound", {
     name: "ask-for-rolls.settings.promptSound.name",
     hint: "ask-for-rolls.settings.promptSound.hint",
@@ -67,7 +77,10 @@ export function onInit(): void {
   registerDrafts(redrawManager);
   // Each GM's own: a user-scoped setting is stored per user in the world (client-settings.mjs:215, 293).
   game.settings.register(moduleId, "choices", { scope: "user", config: false, type: Object, default: null });
+}
 
+/** A declarative list: what each document change and system hook does. */
+function registerHooks(): void {
   Hooks.on("renderTokenHUD", addHudButton);
   Hooks.on("renderChatMessageHTML", renderCard);
   Hooks.on("createChatMessage", recordResponse);
@@ -88,8 +101,4 @@ export function onInit(): void {
   Hooks.on("updateActor", (_actor, changed) => {
     if ("ownership" in changed) excuseLost();
   });
-  // Core's user queries, so that only the active GM writes cards and a refused roll's Responder hears of it.
-  CONFIG.queries[`${moduleId}.updateCard`] = onUpdateCardQuery;
-  CONFIG.queries[`${moduleId}.notRecorded`] = notifyNotRecorded;
-  void loadCardTemplate();
 }

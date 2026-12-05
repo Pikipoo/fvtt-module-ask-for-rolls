@@ -1,40 +1,44 @@
+import { actorOf, actorsOf, initialParticipants, playerOwners, selectedActors, uniqueByUuid } from "../actors";
 import { moduleId } from "../constants";
 import { deleteDraft, saveDraft } from "../drafts/drafts";
-import { askModal, holdFocus, loopFocus } from "../focus";
-import { readAloud } from "../read-aloud";
-import { describeCheck, postCard, rollName, type CheckMark } from "../roll-request/card";
+import { askSelect } from "../dialogs";
+import { holdFocus, loopFocus } from "../focus";
+import { notify } from "../read-aloud";
+import { cardRequest, postCard } from "../roll-request/card-message";
+import { describeCheck, rollName, type StatusMark } from "../roll-request/describe";
 import { heldItems, snapshot, worldTestRules } from "../roll-request/launcher";
 import { updateCard } from "../roll-request/recorder";
 import {
   cardWhisper,
   checkRolls,
   editable,
-  hudTokens,
-  isItemKind,
+  isAttack,
+  isItemTest,
   itemNoun,
   settingFields,
-  skillList,
+  underRules,
   view,
-  type Attack,
   type Choices,
   type CompletionRule,
   type ItemKind,
+  type ItemTest,
   type NamedItem,
   type OutcomeVisibility,
   type Participant,
   type RequestedRoll,
+  type RequestedTest,
   type RollChecks,
   type RollRequest,
   type RollRequestEdit,
   type RollView,
   type RowView,
-  type SkillLookup,
 } from "../roll-request/rules";
+import { requestedRoll, rollFields, type RollFields, type RollKind } from "./roll-fields";
+import { lookUpSkills, skillOptions } from "./skills";
 import ApplicationV2 = foundry.applications.api.ApplicationV2;
 import FormDataExtended = foundry.applications.ux.FormDataExtended;
 
-const { HandlebarsApplicationMixin, DialogV2 } = foundry.applications.api;
-const { createFormGroup, createSelectInput } = foundry.applications.fields;
+const { HandlebarsApplicationMixin } = foundry.applications.api;
 
 const templates = `modules/${moduleId}/templates`;
 const composerId = `${moduleId}-composer`;
@@ -50,21 +54,27 @@ const visibilities = {
   gmOnly: "ask-for-rolls.visibility.gmOnly",
 } satisfies Record<OutcomeVisibility, string>;
 
+const kinds = {
+  characteristic: "ask-for-rolls.composer.characteristicTest",
+  skill: "ask-for-rolls.composer.skillTest",
+  weapon: "ask-for-rolls.composer.weaponTest",
+  trait: "ask-for-rolls.composer.traitTest",
+  cast: "ask-for-rolls.composer.castTest",
+  channelling: "ask-for-rolls.composer.channellingTest",
+  prayer: "ask-for-rolls.composer.prayerTest",
+  dice: "ask-for-rolls.composer.diceRoll",
+} satisfies Record<RollKind, string>;
+
+const completionChoices = {
+  any: "ask-for-rolls.composer.any",
+  all: "ask-for-rolls.composer.all",
+} satisfies Record<CompletionRule, string>;
+
 interface ComposerContext {
   /** Prefixes the element ids, since several composers can be open at once. */
   rootId: string;
   participants: ReturnType<typeof participantRow>[];
-  rolls: (RequestedRoll & {
-    number: number;
-    removeLabel: string;
-    autofocus: boolean;
-    isSkill: boolean;
-    /** For a Test of an item. */
-    itemSelect?: ItemSelect;
-    isDice: boolean;
-    formulaInvalid: boolean;
-    settings: SettingInput[];
-  })[];
+  rolls: RollContext[];
   /** Set when the card being edited has a Response: its Requested Rolls can no longer change. */
   rollsLocked: boolean;
   several: boolean;
@@ -72,13 +82,22 @@ interface ComposerContext {
   completionChoices: Record<CompletionRule, string>;
   options: RequestOptions;
   note: string;
-  kinds: Record<NonNullable<RequestedRoll["kind"]>, string>;
-  characteristics: Record<string, string>;
-  skills: Record<string, string>;
+  kinds: Record<RollKind, string>;
   difficulties: Record<string, string>;
   visibilities: Record<OutcomeVisibility, string>;
   visibility: OutcomeVisibility;
   buttons: object[];
+}
+
+/** A Requested Roll's fieldset: its kind, then the fields of a Dice Roll or of a Test. */
+interface RollContext {
+  id: string;
+  kind: RollKind;
+  number: number;
+  removeLabel: string;
+  autofocus: boolean;
+  dice?: { formula: string; label: string; invalid: boolean };
+  test?: { choice: ChoiceSelect; difficulty: string; settings: SettingInput[] };
 }
 
 /** A number field for one of the GM's settings, such as the modifier. */
@@ -96,10 +115,10 @@ interface SelectOption {
 }
 
 /**
- * The select of a Test of an item. Its value is "any" item of the kind, the kind of attack for a Weapon Test, or the
- * id of the item the GM names.
+ * The select of what a Test rolls: its characteristic, its skill, or its item. An item's is "any" item of the kind, the
+ * kind of attack for a Weapon Test, or the id of the item the GM names.
  */
-interface ItemSelect {
+interface ChoiceSelect {
   label: string;
   value: string;
   options: SelectOption[];
@@ -113,8 +132,8 @@ interface ComposerForm extends RequestOptions {
   note?: string;
 }
 
-/** A Requested Roll's fields in the form, with the value of its item select (`ItemSelect`). */
-type RollForm = Partial<RequestedRoll> & { choice?: string };
+/** A Requested Roll's fields in the form, with the value of its select of what a Test rolls (`ChoiceSelect`). */
+type RollForm = Partial<RollFields> & { choice?: string };
 
 /** The GM's window for composing a Roll Request: Participants on the left, the request on the right. */
 export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
@@ -136,8 +155,15 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
 
   static override PARTS = {
     // Every change redraws the Participants' marks, so the list keeps its scroll position.
-    participants: { template: `${templates}/composer-participants.hbs`, scrollable: [".participant-list"] },
-    request: { template: `${templates}/composer-request.hbs` },
+    participants: {
+      template: `${templates}/composer-participants.hbs`,
+      templates: [`${templates}/partials/_participant.hbs`, `${templates}/partials/_status-mark.hbs`],
+      scrollable: [".participant-list"],
+    },
+    request: {
+      template: `${templates}/composer-request.hbs`,
+      templates: [`${templates}/partials/_dice-fields.hbs`, `${templates}/partials/_test-fields.hbs`],
+    },
     footer: { template: "templates/generic/form-footer.hbs" },
   };
 
@@ -212,7 +238,7 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
     composer.#fill(request);
     if (!composer.#participants.length) {
       // As an edit whose card closed meanwhile: the window drew the Draft before its actors were deleted.
-      readAloud(ui.notifications.warn("ask-for-rolls.manager.cannotSend", { localize: true }));
+      notify("warn", "ask-for-rolls.manager.cannotSend", { localize: true });
       return false;
     }
     await postCard(await composer.#request(), composer.#whisper());
@@ -227,9 +253,9 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
     this.#onCard = this.#participants.map((actor) => actor.uuid!);
   }
 
-  /** Everything but the Participants, as `#body` gives them back. */
+  /** Everything but the Participants, as `#choices` gives them back. The settings follow the world's Test Rules. */
   #choose({ rolls, completion, playersMayChange, skipDialog, allowUntrained, visibility, note }: Choices): void {
-    this.#rolls = rolls;
+    this.#rolls = rolls.map((roll) => rollFields(underRules(roll, worldTestRules())));
     this.#completion = completion;
     this.#options = { playersMayChange, skipDialog, allowUntrained };
     this.#visibility = visibility;
@@ -237,85 +263,60 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   override async _prepareContext(): Promise<ApplicationV2.RenderContext & ComposerContext> {
-    const count = this.#participants.length;
-    const { characteristics, difficultyLabels } = game.wfrp4e.config;
-    const edited = this.#card ? game.messages.get(this.#card)?.getFlag(moduleId, "request") : undefined;
+    const edited = this.#card ? cardRequest(this.#card) : undefined;
     const rollsLocked = edited ? !editable(edited).rolls : false;
-    // The settings follow the world's Test Rules, as the system's dialog does.
-    const fields = settingFields[worldTestRules()];
     const skills = await this.#skills();
-    // A Skill Test shows the list's first skill, and a Weapon Test a melee attack, until the GM picks another; the form
-    // then submits it.
-    this.#rolls = this.#rolls.map((roll) => {
-      if (roll.kind === "skill" && !roll.skill) return { ...roll, skill: skills[0] };
-      if (roll.kind === "weapon" && !roll.attack && !roll.item) return { ...roll, attack: "melee" };
-      return roll;
-    });
+    // A Skill Test shows the list's first skill until the GM picks another; the form then submits it.
+    const request = await this.#request(this.#rolls.map((roll) => withSkill(roll, skills[0])));
     // Each Participant's marks are those of its row on the card a GM would see once it is sent.
-    const { rows } = view(await this.#request(), { isGM: true, owned: [] }, {});
+    const { rows } = view(request, { isGM: true }, {});
     return {
       rootId: this.id,
-      participants: this.#participants.map((actor) => participantRow(actor, rows.find((row) => row.uuid === actor.uuid))),
-      rolls: this.#rolls.map((roll, index) => ({
-        ...roll,
-        number: index + 1,
-        removeLabel: game.i18n.format("ask-for-rolls.composer.removeRoll", { number: index + 1 }),
-        // Focus starts on the first control the GM can change: a disabled field cannot take it.
-        autofocus: index === 0 && !rollsLocked,
-        isSkill: roll.kind === "skill",
-        itemSelect: isItemKind(roll.kind) ? this.#itemSelect(roll, roll.kind) : undefined,
-        isDice: roll.kind === "dice",
-        formula: roll.formula ?? defaultFormula,
-        formulaInvalid: !validFormula(roll),
-        settings: fields.map((field) => ({
-          field,
-          label: game.i18n.localize(`ask-for-rolls.composer.${field}`),
-          value: roll[field] ?? 0,
-        })),
-      })),
+      participants: this.#participants.map((actor) =>
+        participantRow(actor, rows.find((row) => row.uuid === actor.uuid)),
+      ),
+      // Focus starts on the first control the GM can change: a disabled field cannot take it.
+      rolls: request.rolls.map((roll, index) =>
+        this.#rollContext(roll, index + 1, { autofocus: !rollsLocked, skills }),
+      ),
       rollsLocked,
-      several: this.#rolls.length > 1,
+      several: request.rolls.length > 1,
       completion: this.#completion,
-      completionChoices: { any: "ask-for-rolls.composer.any", all: "ask-for-rolls.composer.all" },
+      completionChoices,
       options: this.#options,
       note: this.#note,
-      kinds: {
-        characteristic: "ask-for-rolls.composer.characteristicTest",
-        skill: "ask-for-rolls.composer.skillTest",
-        weapon: "ask-for-rolls.composer.weaponTest",
-        trait: "ask-for-rolls.composer.traitTest",
-        cast: "ask-for-rolls.composer.castTest",
-        channelling: "ask-for-rolls.composer.channellingTest",
-        prayer: "ask-for-rolls.composer.prayerTest",
-        dice: "ask-for-rolls.composer.diceRoll",
-      },
-      characteristics,
-      skills: Object.fromEntries(skills.map((name) => [name, name])),
-      difficulties: difficultyLabels,
+      kinds,
+      difficulties: game.wfrp4e.config.difficultyLabels,
       visibilities,
       visibility: this.#visibility,
-      buttons: [
-        {
-          type: "submit",
-          name: "draft",
-          icon: "fa-solid fa-file-pen",
-          label: "ask-for-rolls.composer.saveDraft",
-          // An edit is saved to its card, so only a Roll Request not yet sent can be kept as a Draft.
-          hidden: !!this.#card,
-        },
-        {
-          type: "submit",
-          cssClass: "bright",
-          ...(this.#card
-            ? { icon: "fa-solid fa-floppy-disk", label: "ask-for-rolls.composer.save" }
-            : {
-                icon: "fa-solid fa-paper-plane",
-                label: game.i18n.format(`ask-for-rolls.composer.send.${pluralCategory(count)}`, { count }),
-              }),
-          disabled: count === 0,
-        },
-      ],
+      buttons: footerButtons(this.#participants.length, !!this.#card),
     };
+  }
+
+  /** A Requested Roll's fieldset. Only the first one's kind may take the focus. */
+  #rollContext(
+    roll: RequestedRoll,
+    number: number,
+    { autofocus, skills }: { autofocus: boolean; skills: string[] },
+  ): RollContext {
+    const shared: RollContext = {
+      id: roll.id,
+      kind: roll.kind ?? "characteristic",
+      number,
+      removeLabel: game.i18n.format("ask-for-rolls.composer.removeRoll", { number }),
+      autofocus: autofocus && number === 1,
+    };
+    if (roll.kind === "dice") {
+      const { formula, label = "" } = roll;
+      return { ...shared, dice: { formula, label, invalid: !validFormula(roll) } };
+    }
+    // The settings follow the world's Test Rules, as the system's dialog does.
+    const settings = settingFields[worldTestRules()].map((field) => ({
+      field,
+      label: game.i18n.localize(`ask-for-rolls.composer.${field}`),
+      value: roll[field] ?? 0,
+    }));
+    return { ...shared, test: { choice: this.#choiceSelect(roll, skills), difficulty: roll.difficulty, settings } };
   }
 
   /**
@@ -331,18 +332,24 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
     void this.render({ parts: kind ? ["participants", "request"] : ["participants"] });
   }
 
-  async #skills(): Promise<string[]> {
-    // `warhammer-lib` 3.5.2 warhammer-lib.js:498-524: the world's skill items and the compendiums' skill entries.
-    const found = await warhammer.utility.findAllItems("skill", "", true);
-    return skillList({
-      participants: this.#participants.flatMap((actor) => snapshot(actor).skills),
-      compendiums: found.map((skill) => skill.name),
-      chosen: this.#rolls.flatMap((roll) => (roll.skill ? [roll.skill] : [])),
-    });
+  /** The select of what a Test rolls: the characteristics, the skills, or the items of its kind. */
+  #choiceSelect(roll: RequestedTest, skills: string[]): ChoiceSelect {
+    if (isItemTest(roll)) return this.#itemSelect(roll);
+    if (roll.kind === "skill") {
+      const options = skills.map((name) => ({ value: name, label: name }));
+      return { label: "ask-for-rolls.composer.skill", value: roll.skill, options };
+    }
+    const options = Object.entries(game.wfrp4e.config.characteristics).map(([value, label]) => ({ value, label }));
+    return { label: "ask-for-rolls.composer.characteristic", value: roll.characteristic, options };
+  }
+
+  #skills(): Promise<string[]> {
+    return skillOptions(this.#participants, this.#rolls.flatMap((roll) => (roll.skill ? [roll.skill] : [])));
   }
 
   /** The item select: any item of the kind, or an attack of either kind, then the items the GM may name. */
-  #itemSelect(roll: RequestedRoll, kind: ItemKind): ItemSelect {
+  #itemSelect(roll: ItemTest): ChoiceSelect {
+    const { kind } = roll;
     const noun = itemNoun(kind, worldTestRules());
     const any =
       kind === "weapon"
@@ -363,15 +370,16 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
    * The items the GM may name: those a single Participant has of the kind (`heldItems`). An item already named stays on
    * offer, so that adding a Participant never changes the Requested Roll: the others are marked if they don't have it.
    */
-  #namedItems({ item }: RequestedRoll, kind: ItemKind): NamedItem[] {
+  #namedItems({ item }: { item?: NamedItem }, kind: ItemKind): NamedItem[] {
     const [only, ...others] = this.#participants;
     const offered = only && !others.length ? heldItems(only, kind) : [];
     return item && !offered.some(({ id }) => id === item.id) ? [...offered, item] : offered;
   }
 
   /** The Roll Request as the composer would send it. */
-  async #request(): Promise<RollRequest> {
-    return { participants: await this.#checkedParticipants(this.#rolls), ...this.#body(), responses: [] };
+  async #request(rolls = this.#rolls): Promise<RollRequest> {
+    const choices = this.#choices(rolls);
+    return { participants: await this.#checkedParticipants(choices.rolls), ...choices, responses: [] };
   }
 
   /** The Participants, each checked against the Requested Rolls. */
@@ -421,7 +429,7 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
   static async #addSelected(this: Composer): Promise<void> {
     const actors = selectedActors();
     if (!actors.length) {
-      readAloud(ui.notifications.info("ask-for-rolls.composer.noSelection", { localize: true }));
+      notify("info", "ask-for-rolls.composer.noSelection", { localize: true });
       return;
     }
     await this.#addParticipants(actors);
@@ -431,33 +439,22 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
     const options = game.actors
       .filter((actor) => !this.#participants.some((p) => p.uuid === actor.uuid))
       .map((actor) => ({ value: actor.uuid, label: actor.name }));
-    const input = createSelectInput({ name: "actor", options, sort: true, autofocus: true });
-    const group = createFormGroup({
+    const uuid = await askSelect({
+      title: "ask-for-rolls.composer.addActorTitle",
       label: "ask-for-rolls.composer.actor",
-      localize: true,
-      input,
-      rootId: `${this.id}-add`,
+      options,
+      ok: { label: "ask-for-rolls.composer.add", icon: "fa-solid fa-plus" },
+      sort: true,
     });
-    const data = (await askModal((options) =>
-      DialogV2.input({
-        ...options,
-        window: { title: "ask-for-rolls.composer.addActorTitle" },
-        content: group.outerHTML,
-        ok: { label: "ask-for-rolls.composer.add", icon: "fa-solid fa-plus" },
-      }),
-    )) as { actor?: string } | null;
-    const actor = data?.actor ? fromUuidSync(data.actor) : null;
-    if (actor instanceof Actor) await this.#addParticipants([actor]);
+    const actor = uuid ? actorOf(uuid) : null;
+    if (actor) await this.#addParticipants([actor]);
   }
 
   static async #remove(this: Composer, _event: PointerEvent, target: HTMLElement): Promise<void> {
     const index = this.#participants.findIndex((p) => p.uuid === target.dataset.uuid);
     this.#participants = this.#participants.filter((p) => p.uuid !== target.dataset.uuid);
     await this.#renderParticipants();
-    // The focused button is gone: keep keyboard users in the list rather than dropping focus to the page.
-    const removeButtons = this.element.querySelectorAll<HTMLElement>("[data-action=remove]");
-    const next = removeButtons[Math.min(index, removeButtons.length - 1)];
-    (next ?? this.element.querySelector<HTMLElement>("[data-action=addSelected]"))?.focus();
+    this.#focusAfterRemove("remove", index, "addSelected");
   }
 
   static async #addRoll(this: Composer): Promise<void> {
@@ -473,10 +470,17 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
     const index = this.#rolls.findIndex((roll) => roll.id === target.dataset.id);
     this.#rolls = this.#rolls.filter((roll) => roll.id !== target.dataset.id);
     await this.render({ parts: ["participants", "request"] });
-    // As for Participants: keep keyboard users on a Remove button, or else on the Add button.
-    const removeButtons = this.element.querySelectorAll<HTMLElement>("[data-action=removeRoll]");
+    this.#focusAfterRemove("removeRoll", index, "addRoll");
+  }
+
+  /**
+   * The focused Remove button is gone: keep keyboard users on the one that took its place, or else on the last, or else
+   * on the Add button, rather than dropping the focus to the page.
+   */
+  #focusAfterRemove(action: string, index: number, add: string): void {
+    const removeButtons = this.element.querySelectorAll<HTMLElement>(`[data-action=${action}]`);
     const next = removeButtons[Math.min(index, removeButtons.length - 1)];
-    (next ?? this.element.querySelector<HTMLElement>("[data-action=addRoll]"))?.focus();
+    (next ?? this.element.querySelector<HTMLElement>(`[data-action=${add}]`))?.focus();
   }
 
   /** Keeps what the GM has entered, since rendering the request part redraws its fields. */
@@ -497,17 +501,19 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   /**
-   * A Requested Roll as the form has it. A named item replaces the attack or "any", and they replace the named item. A
-   * new kind starts on its first choice: the item select still holds the last kind's.
+   * A Requested Roll as the form has it. The select of a Test names its characteristic, its skill or its item: a named
+   * item replaces the attack or "any", and they replace the named item. A new kind starts on its first choice: the
+   * select still holds the last kind's.
    */
-  #readRoll(roll: RequestedRoll, { choice, ...fields }: RollForm = {}): RequestedRoll {
+  #readRoll(roll: RollFields, { choice, ...fields }: RollForm = {}): RollFields {
     const read = { ...roll, ...fields };
-    if (choice === undefined) return read;
+    if (choice === undefined || read.kind !== roll.kind || read.kind === "dice") return read;
+    if (read.kind === "characteristic") return { ...read, characteristic: choice };
+    if (read.kind === "skill") return { ...read, skill: choice };
     const { attack, item, ...rest } = read;
-    if (rest.kind !== roll.kind || !isItemKind(rest.kind)) return rest;
-    const named = this.#namedItems(roll, rest.kind).find(({ id }) => id === choice);
+    const named = this.#namedItems(roll, read.kind).find(({ id }) => id === choice);
     if (named) return { ...rest, item: named };
-    return rest.kind === "weapon" ? { ...rest, attack: choice as Attack } : rest;
+    return read.kind === "weapon" && isAttack(choice) ? { ...rest, attack: choice } : rest;
   }
 
   static async #send(
@@ -521,45 +527,55 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
     if (!toDraft && !this.#participants.length) return;
     // Disabled fields are not submitted, so the form holds Requested Rolls only if it let the GM change them.
     const rollsOffered = this.#readForm(formData).rolls !== undefined;
-    // A thrown error keeps the composer open and shows as a notification (application.mjs:2159-2175).
-    const invalid = this.#rolls.findIndex((roll) => !validFormula(roll));
-    if (invalid !== -1) {
-      // Keyboard and screen reader users are taken to the formula, whose error describes it (aria-describedby).
-      this.element.querySelector<HTMLElement>(`[name="rolls.${this.#rolls[invalid]!.id}.formula"]`)?.focus();
-      throw new Error(game.i18n.format("ask-for-rolls.composer.formulaRefused", { number: invalid + 1 }));
-    }
-    if (toDraft) {
-      // Once saved, the composer holds that Draft, so a second click updates it rather than saving a copy.
-      this.#draft ??= foundry.utils.randomID();
-      await saveDraft({ id: this.#draft, request: await this.#request() });
-      readAloud(ui.notifications.info("ask-for-rolls.composer.draftSaved", { localize: true }));
-      return;
-    }
-    if (this.#card) {
-      await this.#save(this.#card, rollsOffered);
-      return;
-    }
+    this.#refuseInvalidFormula();
+    if (toDraft) return this.#saveDraft();
+    if (this.#card) return this.#save(this.#card, rollsOffered);
+    await this.#post();
+  }
+
+  /**
+   * Refuses a Dice Roll whose formula Foundry can't roll. The error keeps the composer open and shows as a notification
+   * (application.mjs:2159-2175).
+   */
+  #refuseInvalidFormula(): void {
+    const invalid = this.#choices().rolls.findIndex((roll) => !validFormula(roll));
+    if (invalid === -1) return;
+    // Keyboard and screen reader users are taken to the formula, whose error describes it (aria-describedby).
+    this.element.querySelector<HTMLElement>(`[name="rolls.${this.#rolls[invalid]!.id}.formula"]`)?.focus();
+    throw new Error(game.i18n.format("ask-for-rolls.composer.formulaRefused", { number: invalid + 1 }));
+  }
+
+  async #saveDraft(): Promise<void> {
+    // Once saved, the composer holds that Draft, so a second click updates it rather than saving a copy.
+    this.#draft ??= foundry.utils.randomID();
+    await saveDraft({ id: this.#draft, request: await this.#request() });
+    notify("info", "ask-for-rolls.composer.draftSaved", { localize: true });
+  }
+
+  /** Posts the card, remembers the choices for the next Roll Request, and removes the Draft it was. */
+  async #post(): Promise<void> {
     await postCard(await this.#request(), this.#whisper());
     // Not awaited: the card is out, and a failure here must not keep the composer open to send it twice.
-    void game.settings.set(moduleId, "choices", this.#body());
+    void game.settings.set(moduleId, "choices", this.#choices());
     if (this.#draft) await deleteDraft(this.#draft);
   }
 
   /** Writes the edit to its card. The rules apply only what may still change, so the GM is told what was not saved. */
   async #save(card: string, rollsOffered: boolean): Promise<void> {
-    const request = game.messages.get(card)?.getFlag(moduleId, "request");
+    const request = cardRequest(card);
     const allowed = request && editable(request);
     if (!request || !allowed?.request) {
-      readAloud(ui.notifications.warn("ask-for-rolls.composer.notOpen", { localize: true }));
+      notify("warn", "ask-for-rolls.composer.notOpen", { localize: true });
       return;
     }
     if (rollsOffered && !allowed.rolls) {
-      readAloud(ui.notifications.warn("ask-for-rolls.composer.rollsKept", { localize: true }));
+      notify("warn", "ask-for-rolls.composer.rollsKept", { localize: true });
     }
+    const choices = this.#choices();
     // Checked against the Requested Rolls the card keeps, which are not the composer's once a Response exists.
-    const participants = await this.#checkedParticipants(allowed.rolls ? this.#rolls : request.rolls);
+    const participants = await this.#checkedParticipants(allowed.rolls ? choices.rolls : request.rolls);
     const edit: RollRequestEdit = {
-      ...this.#body(),
+      ...choices,
       added: participants.filter((p) => !this.#onCard.includes(p.uuid)),
       removed: this.#onCard.filter((uuid) => !participants.some((p) => p.uuid === uuid)),
       checks: Object.fromEntries(participants.map((p) => [p.uuid, p.checks ?? {}])),
@@ -567,10 +583,10 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
     updateCard(card, { type: "rollRequestEdited", edit }, this.#whisper());
   }
 
-  /** What a new Roll Request and an edit share. */
-  #body(): Choices {
+  /** What a new Roll Request and an edit share: everything but the Participants. */
+  #choices(rolls = this.#rolls): Choices {
     return {
-      rolls: this.#rolls,
+      rolls: rolls.map(requestedRoll),
       completion: this.#completion,
       ...this.#options,
       note: this.#note.trim(),
@@ -586,17 +602,39 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 }
 
-/** An empty characteristic or skill shows the list's first option, and the form then supplies it. */
-function newRoll(): RequestedRoll {
-  return { id: foundry.utils.randomID(), kind: "characteristic", characteristic: "", difficulty: "challenging" };
+/** An empty characteristic shows the list's first option, and the form then supplies it. */
+function newRoll(): RollFields {
+  return { id: foundry.utils.randomID(), kind: "characteristic", difficulty: "challenging" };
 }
 
-/** A Dice Roll starts on this formula, so that choosing it never shows an error. */
-const defaultFormula = "1d10";
+function withSkill(roll: RollFields, skill: string | undefined): RollFields {
+  return roll.kind === "skill" && !roll.skill ? { ...roll, skill } : roll;
+}
 
 /** A Dice Roll's formula must be one Foundry can roll. A Test has none. */
-function validFormula({ kind, formula = defaultFormula }: RequestedRoll): boolean {
-  return kind !== "dice" || Roll.validate(formula);
+function validFormula(roll: RequestedRoll): boolean {
+  return roll.kind !== "dice" || Roll.validate(roll.formula);
+}
+
+/** Save as Draft, which only a Roll Request not yet sent has, and Send, or Save for an edit. */
+function footerButtons(count: number, editing: boolean): object[] {
+  const send = editing
+    ? { icon: "fa-solid fa-floppy-disk", label: "ask-for-rolls.composer.save" }
+    : {
+        icon: "fa-solid fa-paper-plane",
+        label: game.i18n.format(`ask-for-rolls.composer.send.${pluralCategory(count)}`, { count }),
+      };
+  return [
+    // An edit is saved to its card, so it can't be kept as a Draft.
+    {
+      type: "submit",
+      name: "draft",
+      icon: "fa-solid fa-file-pen",
+      label: "ask-for-rolls.composer.saveDraft",
+      hidden: editing,
+    },
+    { type: "submit", cssClass: "bright", ...send, disabled: count === 0 },
+  ];
 }
 
 /**
@@ -616,25 +654,6 @@ function markFormula(input: HTMLInputElement): void {
   }
 }
 
-/** Adds "Ask for Rolls" to a GM's token HUD. The HUD draws itself again each time it binds to a token. */
-export function addHudButton(hud: foundry.applications.hud.TokenHUD, html: HTMLElement): void {
-  const token = hud.object;
-  if (!game.user.isGM || !token) return;
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = "control-icon";
-  button.ariaLabel = game.i18n.localize("ask-for-rolls.composer.open");
-  // As on the HUD's own buttons, an empty tooltip shows the label (Foundry 14.371 tooltip-manager.mjs:139, 261).
-  button.dataset.tooltip = "";
-  button.innerHTML = `<i class="fa-solid fa-dice-d10" inert></i>`;
-  // Right-clicking a token to open its HUD selects it, or keeps it among the selected (token.mjs:4666-4676, 4888-4891).
-  button.addEventListener("click", () => {
-    const tokens = hudTokens(token, canvas?.tokens?.controlled ?? []);
-    Composer.open(tokens.flatMap(({ actor }) => (actor ? [actor] : [])));
-  });
-  html.querySelector(".col.left")?.append(button);
-}
-
 function pluralCategory(count: number): Intl.LDMLPluralRule {
   return new Intl.PluralRules(game.i18n.lang).select(count);
 }
@@ -648,64 +667,25 @@ function participantRow(actor: ActorDocument, row?: RowView) {
     img: actor.img,
     owners: owners.join(", ") || game.i18n.localize("ask-for-rolls.composer.noOwner"),
     removeLabel: game.i18n.format("ask-for-rolls.composer.remove", { name: actor.name }),
-    checks: row?.rolls.flatMap((entry) => checkMark(entry) ?? []) ?? [],
-    startsExcused: row?.status === "excused",
+    marks: [...(row?.rolls.flatMap((entry) => checkMark(entry) ?? []) ?? []), ...startsExcused(row)],
   };
 }
 
+/** A Participant that can't make what the Completion Rule asks of it starts Excused. */
+function startsExcused(row?: RowView): StatusMark[] {
+  if (row?.status !== "excused") return [];
+  const text = game.i18n.localize("ask-for-rolls.composer.startsExcused");
+  return [{ text, icon: "fa-solid fa-user-slash", cssClass: "check status-excused" }];
+}
+
 /** The card's mark, named after its Requested Roll: "Lore (Magic): Untrained, rolls Int". */
-function checkMark(entry: RollView): CheckMark | undefined {
+function checkMark(entry: RollView): StatusMark | undefined {
   const mark = describeCheck(entry);
   if (!mark) return undefined;
   return { ...mark, text: game.i18n.format("ask-for-rolls.composer.check", { test: rollName(entry.roll), check: mark.text }) };
 }
 
-/** The actors of the Participants that a composer can show and send to: an actor deleted since is left out. */
-export function actorsOf(participants: readonly Participant[]): ActorDocument[] {
-  return participants.flatMap(({ uuid }) => {
-    const actor = fromUuidSync(uuid);
-    return actor instanceof Actor ? [actor] : [];
-  });
-}
-
 function toParticipant(actor: ActorDocument, checks: RollChecks): Participant {
   // World and token actors always have a uuid; only unsaved documents lack one.
   return { uuid: actor.uuid!, name: actor.name, npc: !playerOwners(actor).length, checks };
-}
-
-/** The skills the Requested Rolls ask for, as the system finds them for an actor that lacks one. */
-async function lookUpSkills(rolls: readonly RequestedRoll[]): Promise<SkillLookup> {
-  const names = new Set(rolls.flatMap((roll) => (roll.kind === "skill" && roll.skill ? [roll.skill] : [])));
-  return Object.fromEntries(await Promise.all([...names].map(async (name) => [name, await findSkill(name)])));
-}
-
-/** As the skill dialogs find a skill the actor lacks (`wfrp4e` 10.2.1 wfrp4e.js:20675-20689, 19350-19364). */
-async function findSkill(name: string): Promise<SkillLookup[string]> {
-  try {
-    const { system } = await game.wfrp4e.utility.findSkill(name);
-    return { advanced: system.advanced.value === "adv", characteristic: system.characteristic.value };
-  } catch {
-    // It throws when no skill has the name, even without its specialisation.
-    return null;
-  }
-}
-
-/** The players who own an actor. An actor with none is an NPC. */
-export function playerOwners(actor: ActorDocument): User.Implementation[] {
-  return game.users.filter((user) => !user.isGM && actor.testUserPermission(user, "OWNER"));
-}
-
-/** The selected tokens' actors, or else every player's assigned character. */
-function initialParticipants(): ActorDocument[] {
-  const selected = selectedActors();
-  if (selected.length) return selected;
-  return game.users.contents.flatMap((user) => (!user.isGM && user.character ? [user.character] : []));
-}
-
-function selectedActors(): ActorDocument[] {
-  return canvas?.tokens?.controlled.flatMap((token) => (token.actor ? [token.actor] : [])) ?? [];
-}
-
-function uniqueByUuid(actors: ActorDocument[]): ActorDocument[] {
-  return [...new Map(actors.map((actor) => [actor.uuid, actor])).values()];
 }

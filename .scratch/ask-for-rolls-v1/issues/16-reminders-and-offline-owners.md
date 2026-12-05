@@ -45,3 +45,5 @@ Verified live on 2026-12-05 in `fvtt-dev-world-1` (Foundry 14.371, `wfrp4e` 10.2
 - **An ownership change doesn't redraw the cards.** The mark follows connections only: an actor given to a connected player keeps its Offline mark until the card's next redraw, any change to the card or a reload.
 - **The GM gets no confirmation of a Remind**, and the card doesn't show when a Participant was last reminded.
 - **The story asks for "the same notification".** The reminder differs only in its wording, as above. If identical text is wanted, `announce` in `notifications.ts` takes the Prompt's key instead.
+
+**Code review, 2026-12-05.** The user chose to keep the reminder's own text, "Roll Request reminder for …", rather than the new Prompt's. Nothing changed.

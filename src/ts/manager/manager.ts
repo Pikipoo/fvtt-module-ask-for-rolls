@@ -1,14 +1,18 @@
-import { Composer, actorsOf } from "../composer/composer";
+import { actorsOf } from "../actors";
+import { Composer } from "../composer/composer";
 import { moduleId } from "../constants";
 import { deleteDraft, drafts, sendDraft } from "../drafts/drafts";
-import { askModal, controlSelector, loopFocus } from "../focus";
-import { readAloud } from "../read-aloud";
-import { currentViewer, describeRolls, drawCard, loadCardTemplate } from "../roll-request/card";
+import { askConfirm } from "../dialogs";
+import { controlSelector, loopFocus } from "../focus";
+import { notify } from "../read-aloud";
+import { currentViewer, drawCard, loadCardTemplate } from "../roll-request/card";
+import { readRequest } from "../roll-request/card-message";
+import { describeRolls } from "../roll-request/describe";
 import { readMark } from "../roll-request/roll-message";
 import { view, type Draft } from "../roll-request/rules";
 import ApplicationV2 = foundry.applications.api.ApplicationV2;
 
-const { HandlebarsApplicationMixin, DialogV2 } = foundry.applications.api;
+const { HandlebarsApplicationMixin } = foundry.applications.api;
 
 const managerId = `${moduleId}-manager`;
 
@@ -60,7 +64,7 @@ export class Manager extends HandlebarsApplicationMixin(ApplicationV2) {
   override async _prepareContext(): Promise<ApplicationV2.RenderContext & ManagerContext> {
     await loadCardTemplate();
     const requests = game.messages.contents.flatMap((message) => {
-      const request = message.getFlag(moduleId, "request");
+      const request = readRequest(message);
       const shown = request && view(request, currentViewer(request), {});
       if (shown?.status !== "open") return [];
       return [{ id: message.id!, progress: game.i18n.format("ask-for-rolls.manager.progress", shown.progress) }];
@@ -132,7 +136,7 @@ export class Manager extends HandlebarsApplicationMixin(ApplicationV2) {
     if (!id) return;
     // A window's actions are not awaited (Foundry 14.371 application.mjs:1984), so a failed Send is told here.
     await sendDraft(id, ({ request }) => Composer.send(request)).catch((error: unknown) =>
-      readAloud(ui.notifications.error(error instanceof Error ? error.message : String(error))),
+      notify("error", error instanceof Error ? error.message : String(error)),
     );
   }
 
@@ -140,13 +144,11 @@ export class Manager extends HandlebarsApplicationMixin(ApplicationV2) {
   static async #deleteDraft(this: Manager, _event: PointerEvent, target: HTMLElement): Promise<void> {
     const id = draftId(target);
     if (!id) return;
-    const confirmed = await askModal((options) =>
-      DialogV2.confirm({
-        ...options,
-        window: { title: "ask-for-rolls.manager.deleteDraftTitle", icon: "fa-solid fa-trash" },
-        content: `<p>${game.i18n.localize("ask-for-rolls.manager.deleteDraftQuestion")}</p>`,
-      }),
-    );
+    const confirmed = await askConfirm({
+      title: "ask-for-rolls.manager.deleteDraftTitle",
+      icon: "fa-solid fa-trash",
+      question: "ask-for-rolls.manager.deleteDraftQuestion",
+    });
     // The window may have been redrawn meanwhile, with a new Delete.
     this.focusBack();
     if (confirmed) await deleteDraft(id);
@@ -161,17 +163,18 @@ export function openManager(): void {
   open.focusBack();
 }
 
-// A burst of changes, such as clearing the chat log, redraws the window once.
-const redraw = foundry.utils.debounce(() => void foundry.applications.instances.get(managerId)?.render(), 100);
+/** How long the window waits for a burst of changes, such as clearing the chat log, to end, so that it redraws once. */
+const redrawDelay = 100;
+
+/** Redraws the open window: as its Drafts change, and as players come and go, which its cards mark. */
+export const redrawManager = foundry.utils.debounce(
+  () => void foundry.applications.instances.get(managerId)?.render(),
+  redrawDelay,
+);
 
 /** Keeps the open window live: a change to a card, or to a roll message that answers one, redraws it. */
 export function refreshManager(message: ChatMessage.Implementation): void {
-  if (message.getFlag(moduleId, "request") || readMark(message)) redraw();
-}
-
-/** Redraws the open window when its Drafts change, and as players come and go, which its cards mark. */
-export function redrawManager(): void {
-  redraw();
+  if (readRequest(message) || readMark(message)) redrawManager();
 }
 
 /** A Draft as the window lists it: what it asks for, of whom, and buttons that name it. */

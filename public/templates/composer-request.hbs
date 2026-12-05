@@ -11,57 +11,12 @@
         {{selectOptions @root.kinds selected=kind localize=true}}
       </select>
     </div>
-    {{#if isDice}}
-    <div class="form-group stacked">
-      <label for="{{@root.rootId}}-formula-{{id}}">{{localize "ask-for-rolls.composer.formula"}}</label>
-      <input id="{{@root.rootId}}-formula-{{id}}" type="text" name="rolls.{{id}}.formula" value="{{formula}}"
-             {{#if formulaInvalid}}aria-invalid="true" aria-describedby="{{@root.rootId}}-formula-{{id}}-error"{{/if}}>
-    </div>
-    <p id="{{@root.rootId}}-formula-{{id}}-error" class="formula-error" {{#unless formulaInvalid}}hidden{{/unless}}>
-      <i class="fa-solid fa-circle-exclamation" inert></i> {{localize "ask-for-rolls.composer.formulaInvalid"}}
-    </p>
-    <div class="form-group stacked">
-      <label for="{{@root.rootId}}-label-{{id}}">{{localize "ask-for-rolls.composer.label"}}</label>
-      <input id="{{@root.rootId}}-label-{{id}}" type="text" name="rolls.{{id}}.label" value="{{label}}">
-    </div>
-    {{else if isSkill}}
-    <div class="form-group stacked">
-      <label for="{{@root.rootId}}-skill-{{id}}">{{localize "ask-for-rolls.composer.skill"}}</label>
-      <select id="{{@root.rootId}}-skill-{{id}}" name="rolls.{{id}}.skill">
-        {{selectOptions @root.skills selected=skill}}
-      </select>
-    </div>
-    {{else if itemSelect}}
-    <div class="form-group stacked">
-      <label for="{{@root.rootId}}-item-{{id}}">{{localize itemSelect.label}}</label>
-      <select id="{{@root.rootId}}-item-{{id}}" name="rolls.{{id}}.choice">
-        {{selectOptions itemSelect.options selected=itemSelect.value}}
-      </select>
-    </div>
+    {{#if dice}}
+    {{> "modules/ask-for-rolls/templates/partials/_dice-fields.hbs" dice id=id rootId=@root.rootId}}
     {{else}}
-    <div class="form-group stacked">
-      <label for="{{@root.rootId}}-characteristic-{{id}}">{{localize "ask-for-rolls.composer.characteristic"}}</label>
-      <select id="{{@root.rootId}}-characteristic-{{id}}" name="rolls.{{id}}.characteristic">
-        {{selectOptions @root.characteristics selected=characteristic}}
-      </select>
-    </div>
+    {{> "modules/ask-for-rolls/templates/partials/_test-fields.hbs" test id=id rootId=@root.rootId
+        difficulties=@root.difficulties}}
     {{/if}}
-    {{#unless isDice}}
-    <div class="roll-settings">
-      <div class="form-group stacked">
-        <label for="{{@root.rootId}}-difficulty-{{id}}">{{localize "ask-for-rolls.composer.difficulty"}}</label>
-        <select id="{{@root.rootId}}-difficulty-{{id}}" name="rolls.{{id}}.difficulty">
-          {{selectOptions @root.difficulties selected=difficulty}}
-        </select>
-      </div>
-      {{#each settings}}
-      <div class="form-group stacked">
-        <label for="{{@root.rootId}}-{{field}}-{{../id}}">{{label}}</label>
-        <input id="{{@root.rootId}}-{{field}}-{{../id}}" type="number" name="rolls.{{../id}}.{{field}}" value="{{value}}">
-      </div>
-      {{/each}}
-    </div>
-    {{/unless}}
     {{#if @root.several}}
     <button type="button" class="icon fa-solid fa-xmark" data-action="removeRoll" data-id="{{id}}"
             aria-label="{{removeLabel}}" data-tooltip></button>
