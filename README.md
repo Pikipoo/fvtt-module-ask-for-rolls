@@ -4,6 +4,10 @@ Ask for Rolls is a Foundry VTT module that lets Game Masters ask their players t
 
 The GM asks for one or more Tests (characteristic, skill, weapon, trait, casting, channelling or prayer) or Dice Rolls, and each Participant's owner rolls them from a chat card. The card shows who has rolled, each Outcome, how many succeeded, and each Dice Roll's totals. The GM chooses who may see the Outcomes.
 
+[![A player rolls a Perception Test the GM asked for, in the system's Test dialog locked to the GM's settings](docs/media/demo-poster.jpg)](docs/media/demo.mp4)
+
+**[Watch the demo](docs/media/demo.mp4)** (1:38, no sound). The GM asks the party for a Test. A player rolls it from the card in the locked Test dialog. The card counts the Outcomes as they come in. Then the GM sends a Sealed Roll Request and reveals it from the Roll Requests window.
+
 > The module is being rebuilt. Every kind of Test and Dice Rolls are in, with the token HUD button, remembered choices, rolling for NPCs and the accessibility pass for 1.0.0.
 
 ## Features
