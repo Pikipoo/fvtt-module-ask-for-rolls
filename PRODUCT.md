@@ -44,7 +44,8 @@ A GM sends a Roll Request, each Responder rolls from its Prompt, and the GM trac
 
 ## Evidence on Hand
 
-- None yet. v0.3.0 has no features, and there are no screenshots, usage figures or user quotes. Do not invent any. Ask A Roll v0.2.0 existed, but there is no data on how it was used.
+- v1.0.0, released 2026-12-05, ships the v1 features. The only media is the README's demo video, `docs/media/demo.mp4`, and its poster, `docs/media/demo-poster.jpg`.
+- No usage figures or user quotes yet. Do not invent any. Ask A Roll v0.2.0 existed, but there is no data on how it was used.
 
 ## Product Principles
 
