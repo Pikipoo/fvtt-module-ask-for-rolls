@@ -2,7 +2,9 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [v1.0.0] - 2026-12-05
+
+The first release of the rebuilt module: the GM asks players for WFRP Tests and Dice Rolls from a chat card that records every Outcome.
 
 ### Added
 
