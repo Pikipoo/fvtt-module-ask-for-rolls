@@ -68,10 +68,25 @@ $spacing-md: 1rem;
     display: flex;
     flex-direction: column;
     gap: $spacing-sm;
+
+    // The pane's gap adds to the heading's margin: its first fieldset then starts as far down as the Participant list.
+    > .pane-heading {
+      margin-block-end: $spacing-sm;
+    }
   }
 
   .form-footer {
     grid-area: footer;
+  }
+
+  // Foundry's standard form sets a stacked label in a line as tall as an input, which leaves it floating between the
+  // legend and its field. It stays on its field instead.
+  .form-group.stacked {
+    gap: $spacing-xs;
+
+    > label {
+      line-height: normal;
+    }
   }
 
   .participant-list {
@@ -167,9 +182,11 @@ $spacing-md: 1rem;
     gap: $spacing-sm;
   }
 
+  // In a row, where Foundry's standard form stacks a fieldset's content.
   .completion-rule,
   .request-options {
     display: flex;
+    flex-direction: row;
     flex-wrap: wrap;
     gap: $spacing-sm;
   }
@@ -223,6 +240,11 @@ $spacing-md: 1rem;
 
   .draft-rolls {
     font-weight: bold;
+  }
+
+  // A step under the window's own headings, which share the card title's h3.
+  .card-title {
+    font-size: var(--font-size-20);
   }
 }
 

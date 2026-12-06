@@ -141,7 +141,12 @@ export class Composer extends HandlebarsApplicationMixin(ApplicationV2) {
     id: composerId,
     tag: "form",
     classes: [moduleId, "composer"],
-    window: { title: "ask-for-rolls.composer.title", icon: "fa-solid fa-dice-d10", resizable: true },
+    window: {
+      title: "ask-for-rolls.composer.title",
+      icon: "fa-solid fa-dice-d10",
+      resizable: true,
+      contentClasses: ["standard-form"],
+    },
     position: { width: 780 },
     form: { handler: Composer.#send, closeOnSubmit: true },
     actions: {

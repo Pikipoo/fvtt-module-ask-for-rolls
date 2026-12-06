@@ -41,7 +41,12 @@ export class Manager extends HandlebarsApplicationMixin(ApplicationV2) {
     // A button in a form keeps Tab and Space from Foundry's keybindings (keyboard-manager.mjs:188-198).
     tag: "form",
     classes: [moduleId, "manager"],
-    window: { title: "ask-for-rolls.manager.title", icon: "fa-solid fa-list-check", resizable: true },
+    window: {
+      title: "ask-for-rolls.manager.title",
+      icon: "fa-solid fa-list-check",
+      resizable: true,
+      contentClasses: ["standard-form"],
+    },
     position: { width: 400 },
     actions: {
       showInChat: Manager.#showInChat,
