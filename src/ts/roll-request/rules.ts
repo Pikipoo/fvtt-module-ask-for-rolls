@@ -730,10 +730,8 @@ export function view(state: RollRequest, viewer: Viewer, outcomes: Outcomes): Ro
 export type CardKind = "ledger" | "roleplay";
 
 /** Which card a viewer gets: GMs always get the ledger, players the roleplay card while the GM's setting is on. */
-export function cardKind(state: RollRequest, viewer: Viewer, roleplayCards: boolean): CardKind {
-  if (viewer.isGM || !roleplayCards) return "ledger";
-  // shortcut: one Participant seen only, until ticket 03 draws several.
-  return seenParticipants(state, viewer).length === 1 ? "roleplay" : "ledger";
+export function cardKind(viewer: Viewer, roleplayCards: boolean): CardKind {
+  return viewer.isGM || !roleplayCards ? "ledger" : "roleplay";
 }
 
 /**
@@ -750,9 +748,14 @@ export function roleplayView(shown: RollRequestView): RollRequestView {
   return { ...shown, rows };
 }
 
-/** What leads a roleplay card: the GM's note, or else the names of the characters called on that the viewer sees. */
-export function narration(state: RollRequest, viewer: Viewer): { note: string } | { names: string[] } {
-  return state.note ? { note: state.note } : { names: seenParticipants(state, viewer).map((p) => p.name) };
+/**
+ * What leads a roleplay card: the GM's note, else the names of the characters called on that the viewer sees, else
+ * nothing, and the Test line leads.
+ */
+export function narration(state: RollRequest, viewer: Viewer): { note: string } | { names: string[] } | undefined {
+  if (state.note) return { note: state.note };
+  const names = seenParticipants(state, viewer).map((p) => p.name);
+  return names.length ? { names } : undefined;
 }
 
 /** The Participants whose rows the viewer sees, in the GM's order. */

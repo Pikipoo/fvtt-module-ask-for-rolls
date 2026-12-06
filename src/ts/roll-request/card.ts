@@ -72,7 +72,7 @@ export function drawCard(message: ChatMessage.Implementation, element: HTMLEleme
   const compiled = cardTemplates.every((path) => typeof Handlebars.partials[path] === "function");
   if (!request || !compiled) return false;
   const viewer = currentViewer(request);
-  const kind = cardKind(request, viewer, game.settings.get(moduleId, "roleplayCards"));
+  const kind = cardKind(viewer, game.settings.get(moduleId, "roleplayCards"));
   const render = Handlebars.partials[cardTemplate[kind]];
   if (typeof render !== "function") return false;
   element.innerHTML = render(cardContext(request, viewer, kind));
@@ -194,6 +194,8 @@ function cardContext(request: RollRequest, viewer: Viewer, kind: CardKind) {
     title: several ? game.i18n.localize(`ask-for-rolls.card.${request.completion}`) : describeRolls(request),
     note: request.note,
     narration: narrate(request, viewer),
+    // The roleplay card highlights the one character a player sees; several share the card with the same weight.
+    highlight: shown.rows.length === 1,
     rows: shown.rows.map((row) => rowContext(row, several)),
     status: statusMark(shown.status),
     tally: tallyLines(shown),
@@ -206,10 +208,10 @@ function cardContext(request: RollRequest, viewer: Viewer, kind: CardKind) {
   };
 }
 
-/** The roleplay card's lead: the GM's note, or "All eyes turn to Amris." */
-function narrate(request: RollRequest, viewer: Viewer): string {
+/** The roleplay card's lead: the GM's note, or "All eyes turn to Amris, Else and Gunnar.", or none. */
+function narrate(request: RollRequest, viewer: Viewer): string | undefined {
   const lead = narration(request, viewer);
-  if ("note" in lead) return lead.note;
+  if (!lead || "note" in lead) return lead?.note;
   const names = game.i18n.getListFormatter({ type: "conjunction" }).format(lead.names);
   return game.i18n.format("ask-for-rolls.card.allEyes", { names });
 }

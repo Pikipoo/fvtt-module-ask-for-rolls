@@ -2092,34 +2092,20 @@ describe("the Roll for NPCs control", () => {
 });
 
 describe("which card a viewer gets", () => {
-  const alone: RollRequest = { ...request, participants: [request.participants[0]!] };
-
   test("is the ledger for a GM, even with roleplay cards on", () => {
-    expect(cardKind(alone, gm, true)).toBe("ledger");
+    expect(cardKind(gm, true)).toBe("ledger");
   });
 
   test("is the ledger for a player while roleplay cards are off", () => {
-    expect(cardKind(alone, ingridsPlayer, false)).toBe("ledger");
+    expect(cardKind(ingridsPlayer, false)).toBe("ledger");
   });
 
+  // Whatever the Roll Request: one Participant, several, or only NPCs, one Requested Roll or several.
   test.each([
-    ["owns", ingridsPlayer],
-    ["doesn't own", brunosPlayer],
-  ])("is the roleplay card for a player who %s its one Participant, asked for one Requested Roll", (_, player) => {
-    expect(cardKind(alone, player, true)).toBe("roleplay");
-  });
-
-  test("is the roleplay card for one Participant a player can see, beside NPCs", () => {
-    expect(cardKind({ ...alone, participants: [...alone.participants, goblin] }, brunosPlayer, true)).toBe("roleplay");
-  });
-
-  // Until the roleplay card draws them (ticket 03).
-  test("is the ledger for a player who can see several Participants", () => {
-    expect(cardKind(request, ingridsPlayer, true)).toBe("ledger");
-  });
-
-  test.each(["any", "all"] as const)("is the roleplay card while several Rolls are requested under %s", (rule) => {
-    expect(cardKind({ ...twoRolls(rule), participants: alone.participants }, ingridsPlayer, true)).toBe("roleplay");
+    ["some of its Participants", ingridsPlayer],
+    ["none of its Participants", { isGM: false, user: "player3", owned: [] } satisfies Viewer],
+  ])("is the roleplay card for a player who owns %s while roleplay cards are on", (_, player) => {
+    expect(cardKind(player, true)).toBe("roleplay");
   });
 });
 
@@ -2133,6 +2119,10 @@ describe("the narration of a roleplay card", () => {
   test("without a note, names the Participants the viewer can see, never an NPC", () => {
     const withNpc = { ...request, participants: [request.participants[0]!, goblin, request.participants[1]!] };
     expect(narration(withNpc, brunosPlayer)).toEqual({ names: ["Ingrid", "Bruno"] });
+  });
+
+  test("without a note, is nothing when the viewer sees only NPCs, so the Test line leads", () => {
+    expect(narration({ ...request, participants: [goblin] }, brunosPlayer)).toBeUndefined();
   });
 });
 

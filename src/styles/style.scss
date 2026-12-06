@@ -271,6 +271,7 @@ $spacing-md: 1rem;
   .card-title,
   .card-note,
   .card-narration,
+  .card-test,
   .character-test {
     margin: 0;
   }
@@ -349,6 +350,19 @@ $spacing-md: 1rem;
       "portrait state";
     gap: $spacing-xs $spacing-sm;
     align-items: center;
+
+    // Several characters share the card's Test line, so each has only its name, then its status and Prompt.
+    &:not(:has(.character-test)) {
+      grid-template-areas:
+        "portrait name"
+        "portrait state";
+    }
+  }
+
+  .card-characters {
+    display: flex;
+    flex-direction: column;
+    gap: $spacing-sm;
   }
 
   .character-state {

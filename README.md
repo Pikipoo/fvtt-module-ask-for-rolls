@@ -35,7 +35,7 @@ Then enable **Ask for Rolls** in your world's **Manage Modules**. The world must
 - **Your settings hold.** The difficulty, your other settings and the roll mode are locked in the Test dialog.
 - **Outcome Visibility.** Outcomes can be Public, Sealed until a Reveal, Private or GM-only.
 - **GM controls on the card.** Remind, Excuse, Reset, Roll for NPCs, Edit, Duplicate, Reveal now and Cancel.
-- **A roleplay card for players.** If you choose, players see your note and the character called on, with its portrait, instead of the ledger.
+- **A roleplay card for players.** If you choose, players see your note and the characters called on, with their portraits, instead of the ledger.
 - **A Roll Requests window.** Every Open Roll Request in one place, and your Drafts to send later.
 - **Notifications.** A notification and a sound for each roll a player owes, and your reminders.
 - **Keyboard and screen readers.** Everything works from the keyboard, to WCAG 2.2 AA.
@@ -95,7 +95,9 @@ If two owners roll the same Requested Roll for a Participant, the first roll rec
 
 ### The roleplay card for players
 
-With **Roleplay cards for players** on, a player sees a Roll Request with one Participant as a moment in the scene rather than a ledger. Your note leads, as narration, or "All eyes turn to Amris Emberfell." when there is none. Under it, the character called on: its portrait, its name in the system's display heading, the Test, its status, and **Roll** for its owners. The card's foot, with its status and count, is the same as on the ledger. Players see a Roll Request with several Participants on the ledger card for now, and GMs, Assistant GMs included, always do.
+With **Roleplay cards for players** on, a player sees a Roll Request as a moment in the scene rather than a ledger. Your note leads, as narration, or "All eyes turn to Amris Emberfell." when there is none. Under it, the character called on: its portrait, its name in the system's display heading, the Test, its status, and **Roll** for its owners. The card's foot, with its status and count, is the same as on the ledger. GMs, Assistant GMs included, always see the ledger.
+
+With several characters called on, none is highlighted. Without a note, the narration names them all: "All eyes turn to Amris Emberfell, Else Sigloben, and Gunnar Hrolfsson." The Test follows once, then each character in the order you added them, with the same weight: its portrait, its name, its status and **Roll** for its owners. Every player sees the same card, except that **Roll** shows only on their own characters. NPCs stay hidden from players, and the narration never names them. A Roll Request for NPCs alone shows players your note, or the Test, over the card's foot.
 
 The card follows the character to the end, with what the ledger would tell the player:
 
@@ -106,7 +108,7 @@ The card follows the character to the end, with what the ledger would tell the p
 - **Complete or Cancelled.** No **Roll** can be pressed.
 - **Keyboard.** Once the character has nothing left to roll, the focus moves to it, as on the ledger.
 
-Under `wfrp4e`'s classic chat font, in Foundry's dark theme, the name takes the system's Caslon Antique small caps. In the light theme, or with the classic font off, it falls back to Foundry's heading.
+Under `wfrp4e`'s classic chat font, in Foundry's dark theme, the name takes the system's Caslon Antique small caps, or Caslon Pro for each of several characters. In the light theme, or with the classic font off, it falls back to Foundry's heading.
 
 ### Outcome Visibility
 
