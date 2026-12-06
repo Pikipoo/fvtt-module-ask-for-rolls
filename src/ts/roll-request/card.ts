@@ -9,8 +9,11 @@ import { launch } from "./launcher";
 import { updateCard } from "./recorder";
 import { readMark, readOutcome } from "./roll-message";
 import {
+  cardKind,
+  narration,
   rollsForNpcs,
   view,
+  type CardKind,
   type Outcome,
   type Outcomes,
   type RollRequest,
@@ -21,9 +24,16 @@ import {
 } from "./rules";
 
 const templates = `modules/${moduleId}/templates`;
-const template = `${templates}/card.hbs`;
-/** The card's template and its partials: a card is drawn once they are all compiled. */
-const cardTemplates = [template, ...["card-row", "card-roll", "card-actions", "status-mark"].map(partial)];
+/** The template of each card a viewer may get (`cardKind`). */
+const cardTemplate: Record<CardKind, string> = {
+  ledger: `${templates}/card.hbs`,
+  roleplay: `${templates}/card-roleplay.hbs`,
+};
+/** The cards' templates and their partials: a card is drawn once they are all compiled. */
+const cardTemplates = [
+  ...Object.values(cardTemplate),
+  ...["card-row", "card-roll", "card-actions", "card-summary", "status-mark"].map(partial),
+];
 
 function partial(name: string): string {
   return `${templates}/partials/_${name}.hbs`;
@@ -58,10 +68,13 @@ export function renderCard(message: ChatMessage.Implementation, html: HTMLElemen
  */
 export function drawCard(message: ChatMessage.Implementation, element: HTMLElement): boolean {
   const request = readRequest(message);
-  const render = Handlebars.partials[template];
   const compiled = cardTemplates.every((path) => typeof Handlebars.partials[path] === "function");
-  if (!request || !compiled || typeof render !== "function") return false;
-  element.innerHTML = render(cardContext(request));
+  if (!request || !compiled) return false;
+  const viewer = currentViewer(request);
+  const kind = cardKind(request, viewer, game.settings.get(moduleId, "roleplayCards"));
+  const render = Handlebars.partials[cardTemplate[kind]];
+  if (typeof render !== "function") return false;
+  element.innerHTML = render(cardContext(request, viewer));
   const actions = buttonActions(message.id!, request);
   for (const button of element.querySelectorAll<HTMLButtonElement>("button")) {
     // Tab and Space reach and press the buttons, as in a form, not cycle tokens and pause
@@ -93,6 +106,11 @@ function buttonActions(card: string, request: RollRequest): Record<string, (data
 /** A GM's card marks the Participants whose owners are all offline, so it is drawn again as players come and go. */
 export function refreshCards(user: User.Implementation): void {
   if (!game.user.isGM || user.isGM) return;
+  redrawCards();
+}
+
+/** Draws every card in the log again, as when the GM turns the roleplay cards on or off. */
+export function redrawCards(): void {
   for (const message of game.messages) {
     // Redrawing a card that the log has not drawn would add it to the log (Foundry 14.371 chat.mjs:1395-1411).
     if (message.logged && readRequest(message)) void ui.chat.updateMessage(message);
@@ -164,15 +182,16 @@ export function currentViewer(request: RollRequest): Viewer {
   return { isGM: false, user: game.user.id, owned };
 }
 
-function cardContext(request: RollRequest) {
+function cardContext(request: RollRequest, viewer: Viewer) {
   // The roll messages reach every client (the server does not filter whispers): `view` decides what shows.
-  const shown = view(request, currentViewer(request), readOutcomes(request));
+  const shown = view(request, viewer, readOutcomes(request));
   const several = request.rolls.length > 1;
   const { canCancel, canEdit, canDuplicate, canRemindAll, canReveal, rollForNpcs } = shown;
   return {
     // Several Requested Rolls are named on each row, so the title states the Completion Rule.
     title: several ? game.i18n.localize(`ask-for-rolls.card.${request.completion}`) : describeRolls(request),
     note: request.note,
+    narration: narrate(request, viewer),
     rows: shown.rows.map((row) => rowContext(row, several)),
     status: statusMark(shown.status),
     tally: tallyLines(shown),
@@ -185,11 +204,21 @@ function cardContext(request: RollRequest) {
   };
 }
 
+/** The roleplay card's lead: the GM's note, or "All eyes turn to Amris." */
+function narrate(request: RollRequest, viewer: Viewer): string {
+  const lead = narration(request, viewer);
+  if ("note" in lead) return lead.note;
+  const names = game.i18n.getListFormatter({ type: "conjunction" }).format(lead.names);
+  return game.i18n.format("ask-for-rolls.card.allEyes", { names });
+}
+
 function rowContext(row: RowView, several: boolean) {
   const { uuid, name, canExcuse, canRemind } = row;
   return {
     uuid,
     name,
+    // The roleplay card's portrait. A deleted actor has none.
+    img: actorOf(uuid)?.img,
     marks: [statusMark(row.status, row), ...(row.offline ? [offlineMark()] : [])],
     rolls: row.rolls.map((entry) => rollContext(entry, name, several)),
     canExcuse,

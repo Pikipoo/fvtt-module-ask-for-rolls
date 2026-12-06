@@ -19,6 +19,8 @@ typography:
   card-name:
     fontFamily: "inherit"
     fontWeight: 700
+  character-name:
+    fontFamily: "inherit"
 rounded:
   portrait: "4px"
 spacing:
@@ -39,6 +41,11 @@ components:
     width: "18rem"
   composer-window:
     width: "780px"
+  player-card-portrait:
+    rounded: "{rounded.portrait}"
+    size: "50px"
+  player-card-name:
+    typography: "{typography.character-name}"
 ---
 
 # Design System: Ask for Rolls
@@ -52,6 +59,8 @@ Ask for Rolls keeps a ledger of who has rolled and what came of it. It adds no l
 The mood is unobtrusive, trustworthy and period-faithful. Unobtrusive: the GM uses it mid-scene with voice chat running, so nothing should draw the eye but the state of the request. Trustworthy: every row shows its status as icon plus text, and the ledger is never ambiguous. Period-faithful: the card sits among `wfrp4e`'s Old World chat cards without looking like a guest. A Foundry user who has never seen the module should read any of them without being taught.
 
 The rejected references are Ask A Roll v0.2.0's portrait grid and checkbox grid of every roll, and any colour or font that belongs to the module rather than to Foundry or `wfrp4e`.
+
+**The player card.** A player may get a second card, the player card, while the GM's world setting "Roleplay cards for players" is on: a Roll Request read as a moment in the scene, not a ledger. It keeps every rule here. Its character comes from the host alone: the GM's own words, the character's portrait, and the system's display heading, which `wfrp4e`'s classic chat font draws in Caslon Antique small caps. "The Quiet Ledger" still governs the GM's surfaces, and GMs always get the ledger.
 
 **Key Characteristics:**
 - No palette and no fonts of its own: every colour and face resolves to a Foundry or `wfrp4e` variable at runtime.
@@ -92,6 +101,7 @@ The module defines no colours of its own. The values below are Foundry 14.371's 
 - **Body** (`--font-size-14`, 0.875rem): rows, labels, controls, note. Set by Foundry, not by the module.
 - **Card name** (bold, inherited size): the Participant's name in each card row, so the eye finds the person first. A Draft's first line in the Manager window, what it asks for, is bold for the same reason.
 - **Label** (`--font-size-12`, 0.75rem, Secondary Text): the owner line under a Participant, as in "No player owner".
+- **Character name** (the host's `h3`): a character's name on the player card. In Foundry's dark theme with `wfrp4e`'s classic chat font, the system draws it in Caslon Antique small caps, bold, at 1.7em. In the light theme, or with the classic font off, it is Foundry's `h3`, Signika at `--font-h3-size`. The module only zeroes its margin and clamps it to two lines.
 
 ### Named Rules
 **The Inherited Type Rule.** Module CSS may set `font-weight` and `font-size: var(--font-size-…)`, never `font-family`.
@@ -108,6 +118,8 @@ The module defines no colours of its own. The values below are Foundry 14.371's 
 
 **Card.** A vertical flex column with 0.5rem gaps: header, rows, summary, then the GM's actions (Roll for NPCs, Remind all, Edit, Duplicate, Reveal now, Cancel) in a wrapping flex row aligned to the end, with 0.5rem gaps. Each row is a two-column grid: the name and status on top, then, for a GM, the Offline mark under the name, then one line per Requested Roll (its label, outcome and Rerolled mark, then its Prompt button and, for a GM, its Reset button), then, for a GM, the Remind and Excuse buttons in a wrapping flex row aligned to the end. Gaps are 0.25rem vertically and 0.5rem horizontally. The summary is a wrapping flex row with the overall status on the left and the tally on the right: the Tests' count, then one line per Dice Roll with its totals, highest first.
 
+**Player card.** A vertical flex column with 0.5rem gaps: the narration, the character, then the ledger's summary unchanged. The narration is the GM's note, which wraps and is never clamped, or else "All eyes turn to {names}.", naming only the Participants the player sees. The character is a grid with named areas: a 50px portrait spanning its height on the left, then the name, the Test ("Perception Test, Hard (-20)") and a wrapping flex row holding the status, the Outcome marks and, for its owners, the Prompt pushed to the end. Gaps are 0.25rem vertically and 0.5rem horizontally. The character is an `li` with `tabindex="-1"` and the Participant's uuid, as a ledger row is, so the focus can come to it.
+
 **Manager window.** A 400px resizable window titled "Roll Requests", opened from the token controls beside the composer's button. Under the "Open Roll Requests" heading and its count, each Open Roll Request is its card as the GM sees it, closed by a wrapping flex row with its progress ("2 of 4 Done") on the left and "Show in chat" on the right. Entries are 1rem apart, in chat order, with no frame of their own, and the card title steps down to `--font-size-20` under the window's own headings. The content is Foundry's `standard-form`, which puts 1rem between the two sections. Under them, the "Drafts" heading and its count list the GM's Drafts in the order they were first saved. Each Draft is plain lines: what it asks for in bold, as the card's title would name it, then its note if it has one, then a users icon and its Participants. The same wrapping row closes it, with Open, Send and Delete. An empty list shows a Foundry `hint` that says how to fill it. The window grows with the list up to 90% of the screen's height, then scrolls. Focus starts on the first button, and stays in place when the list redraws: on the same control, or else on the first button of its entry or of the entry now in its place. An unbound key opens the window too, and brings the focus back to where it was, since Tab can't reach the token controls from the canvas.
 
 **Spacing rhythm.** Three steps only: `xs` 0.25rem inside rows, `sm` 0.5rem between siblings, `md` 1rem between composer panes and between the Manager window's entries. Nothing else.
@@ -120,7 +132,7 @@ The module adds no depth. The composer's window frame, shadow and backdrop are F
 
 ## Shapes
 
-All shapes come from the host: Foundry's buttons and inputs, and `wfrp4e`'s chat button, which is a plain 4px-rounded outline in the light theme and a blue gradient with a ridged gold border in the dark one. The module's one shape decision is a gently rounded portrait (4px radius, `object-fit: cover`, no border). It removes the frame Foundry draws on images, so the 36px portrait reads as a face, not a tile.
+All shapes come from the host: Foundry's buttons and inputs, and `wfrp4e`'s chat button, which is a plain 4px-rounded outline in the light theme and a blue gradient with a ridged gold border in the dark one. The module's one shape decision is a gently rounded portrait (4px radius, `object-fit: cover`, no border). It removes the frame Foundry draws on images, so the portrait reads as a face, not a tile: 36px in the composer, and 50px on the player card, the size `wfrp4e` gives its own chat portraits.
 
 ## Components
 
@@ -152,6 +164,13 @@ The portrait, then the name and owner line, then Remove. Owner text is Secondary
 ### Card Row (signature)
 Each row of the ledger holds the bold name, a status mark (hourglass for Pending, check for Done, user-slash for Excused), for a GM an Offline mark (plug-circle-xmark) under the name of a Pending Participant none of whose owners is connected, an outcome mark per Requested Roll (circle-check for success, circle-xmark for failure, each with its label, or a d6 with a Dice Roll's total, or eye-slash "Rolled" where the viewer may not see it) with a Rerolled mark (dice) under one that a system reroll made, each Requested Roll's Prompt button for the Participant's owners and Reset button for the GM, and the GM's Remind and Excuse buttons closing the row. A Requested Roll the Participant can't make as asked carries the composer's mark under its label, without the roll's name. The summary repeats the overall status (hourglass for Open, circle-check for Complete, ban for Cancelled) with the tally beside it.
 
+### Player Card
+What a player gets for a Roll Request with one Participant they can see and one Requested Roll, while the GM's "Roleplay cards for players" is on. Every other card, and every card a GM sees, Assistant GMs included, is the ledger. One function, `cardKind`, makes that choice, so later cards can widen it. The card's root keeps the ledger's `ask-for-rolls card` classes, adding `roleplay`, so the status colours and the light-theme dimming of a disabled Prompt apply.
+- **Narration** (`p.card-narration`): the GM's note, or "All eyes turn to Amris Emberfell." It carries the voice: no italic, no frame, no font of its own.
+- **Character** (`li.card-character`): the portrait (`alt=""`, decorative, since its name is beside it), the name as an `h3` so a screen reader moves between characters (Two-Line Name Rule), the Test line, then the status mark, the Outcome marks and the Prompt. The Prompt is the ledger's own `chat-button prompt`, drawn only for the character's owners. A deleted actor shows no portrait.
+- **Foot:** the ledger's summary, status and tally, shared through one partial.
+It is not the rejected portrait grid: one portrait per character called on, in a list, never a grid of every roll.
+
 ### Status Mark
 A Font Awesome solid icon (`inert`) followed by localized text, in one span classed `status-<state>`, `outcome-<result>`, `check-<untrained|cannot>` or `offline`. The icon takes Level Success Green, Level Warning Amber or Level Error Red, and the text stays in the theme colour. Excused, Offline, Rerolled and a Dice Roll's total keep the text colour on their icon, since none is a success or a failure.
 
@@ -162,6 +181,7 @@ A Font Awesome solid icon (`inert`) followed by localized text, in one span clas
 - **Do** use Foundry's own classes for controls: `button.bright` for the single primary action, `form-group stacked` for fields, `fieldset` and `legend` for each Requested Roll, and `wfrp4e`'s `chat-button` on the card.
 - **Do** show every status as an `inert` icon plus localized text, coloured on the icon only.
 - **Do** keep spacing to 0.25rem, 0.5rem and 1rem.
+- **Do** give a character's name on the player card the host's `h3`, so `wfrp4e` draws it, never a face of the module's own.
 - **Do** lay out rows with CSS Grid and named areas, and stack the composer below a 600px container width.
 - **Do** check every change in both of Foundry's themes.
 - **Do** stop the module's window animations under `prefers-reduced-motion`, which Foundry ignores.

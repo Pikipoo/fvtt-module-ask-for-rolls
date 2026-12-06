@@ -269,7 +269,9 @@ $spacing-md: 1rem;
   gap: $spacing-sm;
 
   .card-title,
-  .card-note {
+  .card-note,
+  .card-narration,
+  .character-test {
     margin: 0;
   }
 
@@ -333,6 +335,60 @@ $spacing-md: 1rem;
     display: flex;
     flex-direction: column;
     align-items: end;
+  }
+
+  // A player's roleplay card: the portrait beside the name, which takes wfrp4e's display heading, the Test, then the
+  // status, the Requested Roll's Outcome and its Prompt at the end of the line, wrapping where the sidebar is narrow.
+  .card-character {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    grid-template-areas:
+      "portrait name"
+      "portrait test"
+      "portrait state";
+    gap: $spacing-xs $spacing-sm;
+    align-items: center;
+  }
+
+  .character-state {
+    grid-area: state;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: $spacing-xs $spacing-sm;
+
+    // The Requested Roll's marks and Prompt join the status's line.
+    .card-roll,
+    .card-outcome {
+      display: contents;
+    }
+
+    .prompt {
+      margin-inline-start: auto;
+    }
+  }
+
+  .character-portrait {
+    grid-area: portrait;
+    align-self: start;
+    border: none;
+    border-radius: 4px;
+    object-fit: cover;
+  }
+
+  .character-name {
+    grid-area: name;
+    margin: 0;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+  }
+
+  .character-test {
+    grid-area: test;
   }
 }
 

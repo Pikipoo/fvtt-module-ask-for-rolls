@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- **Roleplay cards for players**, a world setting for GMs, off by default. With it on, a player sees a Roll Request with one Participant and one Requested Roll as a moment in the scene: the GM's note leads as narration, or "All eyes turn to {name}." without one, then the character called on, with its portrait, its name in the system's display heading, the Test, its status and its **Roll** button for its owners. The card's foot is unchanged. Other Roll Requests keep the ledger card for now, and GMs always see the ledger. Changing the setting redraws the cards already in every player's chat log.
+
 ## [v1.0.0] - 2026-12-05
 
 The first release of the rebuilt module: the GM asks players for WFRP Tests and Dice Rolls from a chat card that records every Outcome.

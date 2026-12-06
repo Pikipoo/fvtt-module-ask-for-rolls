@@ -19,6 +19,8 @@ typography:
   card-name:
     fontFamily: "inherit"
     fontWeight: 700
+  character-name:
+    fontFamily: "inherit"
 rounded:
   portrait: "4px"
 spacing:
@@ -39,6 +41,11 @@ components:
     width: "18rem"
   composer-window:
     width: "780px"
+  player-card-portrait:
+    rounded: "{rounded.portrait}"
+    size: "50px"
+  player-card-name:
+    typography: "{typography.character-name}"
 ---
 
 # Design System: Ask for Rolls
@@ -46,10 +53,11 @@ components:
 <!-- impeccable:design-map -->
 Name: Ask for Rolls
 Colors (Foundry's own, read only through its variables): primary: bright-fill #ee9b3a (`--color-warm-1`) with bright-ink #0b0a13 (`--color-cool-5`) as its text, on the Send button only; tertiary (status icons): level-success #26b231, level-warning #ee9b3a, level-error #ce0707 (`--color-level-*`); neutral: text-secondary-light #333333 / text-secondary-dark #e7d1b1 (`--color-text-secondary`)
-Fonts: Signika (body, label); inherit (card-name)
+Fonts: Signika (body, label); inherit (card-name); the host's `h3` (character-name)
 Spacing: xs 0.25rem, sm 0.5rem, md 1rem
 Radius: portrait 4px
-North Star: "The Quiet Ledger"
+North Star: "The Quiet Ledger", for the GM's surfaces
+Player card: what a player gets while the GM's "Roleplay cards for players" is on. The GM's note leads as narration, or "All eyes turn to {names}.", then the character called on: a 50px portrait beside its name in the host's `h3`, which `wfrp4e`'s classic chat font draws in Caslon Antique small caps, the Test, then its status, Outcome and Prompt on one wrapping line. The ledger's foot closes it. The same rules hold: it adds no look of its own.
 Rules:
 - The Borrowed Palette Rule. Every colour in module CSS is a `var(--color-…)` from Foundry.
 - The Icon Carries Colour Rule. A status colour goes on the `<i>` only, never on the text beside it.
@@ -68,6 +76,7 @@ Do:
 - Do use Foundry's own classes for controls: `button.bright` for the single primary action, `form-group stacked` for fields, `fieldset` and `legend` for each Requested Roll, and `wfrp4e`'s `chat-button` on the card.
 - Do show every status as an `inert` icon plus localized text, coloured on the icon only.
 - Do keep spacing to 0.25rem, 0.5rem and 1rem.
+- Do give a character's name on the player card the host's `h3`, so `wfrp4e` draws it, never a face of the module's own.
 - Do lay out rows with CSS Grid and named areas, and stack the composer below a 600px container width.
 - Do check every change in both of Foundry's themes.
 - Do stop the module's window animations under `prefers-reduced-motion`, which Foundry ignores.

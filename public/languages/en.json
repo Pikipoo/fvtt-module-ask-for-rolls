@@ -135,6 +135,7 @@
   "ask-for-rolls.card.dice": "{label} ({formula})",
   "ask-for-rolls.card.any": "Roll one of these",
   "ask-for-rolls.card.all": "Roll all of these",
+  "ask-for-rolls.card.allEyes": "All eyes turn to {names}.",
   "ask-for-rolls.card.progress": "{status}, {answered} of {total}",
   "ask-for-rolls.card.pending": "Pending",
   "ask-for-rolls.card.done": "Done",
@@ -173,6 +174,8 @@
 
   "ask-for-rolls.settings.promptSound.name": "Sound on new Prompt",
   "ask-for-rolls.settings.promptSound.hint": "Play a sound when a Roll Request asks one of your characters to roll.",
+  "ask-for-rolls.settings.roleplayCards.name": "Roleplay cards for players",
+  "ask-for-rolls.settings.roleplayCards.hint": "Players see a Roll Request as a moment in the scene: your note, then the character called on, with its portrait. GMs always see the full card.",
 
   "ask-for-rolls.notify.prompt": "New Roll Request for {names}: {test}.",
   "ask-for-rolls.notify.reminder": "Roll Request reminder for {names}: {test}.",

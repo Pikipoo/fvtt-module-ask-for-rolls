@@ -712,7 +712,7 @@ export function rollsForNpcs(state: RollRequest): { participant: string; roll: R
 /** What a viewer sees of a card, given the Outcomes read from its roll messages. */
 export function view(state: RollRequest, viewer: Viewer, outcomes: Outcomes): RollRequestView {
   const viewing = { state, viewer, outcomes };
-  const rows = state.participants.filter((p) => seesRow(viewer, p)).map((p) => rowView(viewing, p));
+  const rows = seenParticipants(state, viewer).map((p) => rowView(viewing, p));
   const shown = rows.map((row) => row.uuid);
   const seen = state.responses.filter((r) => shown.includes(r.participant) && seesOutcome(state, viewer, r));
   return {
@@ -724,6 +724,26 @@ export function view(state: RollRequest, viewer: Viewer, outcomes: Outcomes): Ro
     progress: { done: rows.filter((row) => row.status === "done").length, total: rows.length },
     ...controls(state, viewer, rows),
   };
+}
+
+/** The GM's ledger card, or the roleplay card that players may get instead. */
+export type CardKind = "ledger" | "roleplay";
+
+/** Which card a viewer gets: GMs always get the ledger, players the roleplay card while the GM's setting is on. */
+export function cardKind(state: RollRequest, viewer: Viewer, roleplayCards: boolean): CardKind {
+  if (viewer.isGM || !roleplayCards) return "ledger";
+  // shortcut: one Participant seen and one Requested Roll only, until tickets 02 and 03 draw several.
+  return seenParticipants(state, viewer).length === 1 && state.rolls.length === 1 ? "roleplay" : "ledger";
+}
+
+/** What leads a roleplay card: the GM's note, or else the names of the characters called on that the viewer sees. */
+export function narration(state: RollRequest, viewer: Viewer): { note: string } | { names: string[] } {
+  return state.note ? { note: state.note } : { names: seenParticipants(state, viewer).map((p) => p.name) };
+}
+
+/** The Participants whose rows the viewer sees, in the GM's order. */
+function seenParticipants(state: RollRequest, viewer: Viewer): Participant[] {
+  return state.participants.filter((p) => seesRow(viewer, p));
 }
 
 /** A viewer looking at a card, with the Outcomes read from its roll messages. */

@@ -35,6 +35,7 @@ Then enable **Ask for Rolls** in your world's **Manage Modules**. The world must
 - **Your settings hold.** The difficulty, your other settings and the roll mode are locked in the Test dialog.
 - **Outcome Visibility.** Outcomes can be Public, Sealed until a Reveal, Private or GM-only.
 - **GM controls on the card.** Remind, Excuse, Reset, Roll for NPCs, Edit, Duplicate, Reveal now and Cancel.
+- **A roleplay card for players.** If you choose, players see your note and the character called on, with its portrait, instead of the ledger.
 - **A Roll Requests window.** Every Open Roll Request in one place, and your Drafts to send later.
 - **Notifications.** A notification and a sound for each roll a player owes, and your reminders.
 - **Keyboard and screen readers.** Everything works from the keyboard, to WCAG 2.2 AA.
@@ -91,6 +92,12 @@ Once a roll is in, the Participant can't roll that Requested Roll again unless a
 - A reroll keeps the roll mode of the roll it replaces, so its Outcome stays exactly as visible as before.
 
 If two owners roll the same Requested Roll for a Participant, the first roll recorded counts. The other owner is told that theirs was not recorded, because another roll answered first. A roll that comes in after the Roll Request stopped waiting for it isn't recorded either, and its roller is told why. That happens when the Participant was Excused or removed, or the Roll Request was Cancelled or its card deleted.
+
+### The roleplay card for players
+
+With **Roleplay cards for players** on, a player sees a Roll Request with one Participant and one Requested Roll as a moment in the scene rather than a ledger. Your note leads, as narration, or "All eyes turn to Amris Emberfell." when there is none. Under it, the character called on: its portrait, its name in the system's display heading, the Test, its status and Outcome, and **Roll** for its owners. The card's foot, with its status and count, is the same as on the ledger. Players see every other Roll Request on the ledger card for now, and GMs, Assistant GMs included, always do.
+
+Under `wfrp4e`'s classic chat font, in Foundry's dark theme, the name takes the system's Caslon Antique small caps. In the light theme, or with the classic font off, it falls back to Foundry's heading.
 
 ### Outcome Visibility
 
@@ -149,8 +156,9 @@ Players can roll while no GM is connected. Their rolls show on the card once a G
 | **Open the composer**, a key for GMs | **Configure Controls**, under **Ask for Rolls** | none |
 | **Open the Roll Requests window**, a key for GMs | **Configure Controls**, under **Ask for Rolls** | none |
 | **Sound on new Prompt**, for each player's own browser | **Configure Settings**, under **Ask for Rolls** | on |
+| **Roleplay cards for players**, a world setting only GMs can change | **Configure Settings**, under **Ask for Rolls** | off |
 
-There are no world settings.
+Changing **Roleplay cards for players** redraws the cards already in every player's chat log.
 
 ## Accessibility
 

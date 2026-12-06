@@ -1,0 +1,25 @@
+{{!-- A player's card (cardKind): the GM's words, then the character called on, then the ledger's foot. --}}
+<section class="ask-for-rolls card roleplay">
+  <p class="card-narration">{{narration}}</p>
+
+  <ul class="card-characters">
+    {{#each rows}}
+    {{!-- The focus comes to the character once it has nothing left to roll (focus.ts). --}}
+    <li class="card-character" data-participant="{{uuid}}" tabindex="-1">
+      {{#if img}}<img class="character-portrait" src="{{img}}" alt="" width="50" height="50">{{/if}}
+      <h3 class="character-name">{{name}}</h3>
+      <p class="character-test">{{../title}}</p>
+      <div class="character-state">
+        {{#each marks}}
+        {{> "modules/ask-for-rolls/templates/partials/_status-mark.hbs" this}}
+        {{/each}}
+        {{#each rolls}}
+        {{> "modules/ask-for-rolls/templates/partials/_card-roll.hbs" this participant=../uuid}}
+        {{/each}}
+      </div>
+    </li>
+    {{/each}}
+  </ul>
+
+  {{> "modules/ask-for-rolls/templates/partials/_card-summary.hbs" this}}
+</section>
