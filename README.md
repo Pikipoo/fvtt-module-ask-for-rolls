@@ -1,5 +1,12 @@
 # Ask for Rolls
 
+[![Latest release](https://img.shields.io/github/v/release/Pikipoo/fvtt-module-ask-for-rolls)](https://github.com/Pikipoo/fvtt-module-ask-for-rolls/releases/latest)
+[![Supported Foundry version](https://img.shields.io/endpoint?url=https%3A%2F%2Ffoundryshields.com%2Fversion%3Fstyle%3Dflat%26url%3Dhttps%3A%2F%2Fgithub.com%2FPikipoo%2Ffvtt-module-ask-for-rolls%2Freleases%2Flatest%2Fdownload%2Fmodule.json)](https://foundryvtt.com/releases/)
+[![Supported game system](https://img.shields.io/endpoint?url=https%3A%2F%2Ffoundryshields.com%2Fsystem%3FnameType%3Draw%26style%3Dflat%26url%3Dhttps%3A%2F%2Fgithub.com%2FPikipoo%2Ffvtt-module-ask-for-rolls%2Freleases%2Flatest%2Fdownload%2Fmodule.json)](https://github.com/moo-man/WFRP4e-FoundryVTT)
+[![Downloads](https://img.shields.io/github/downloads/Pikipoo/fvtt-module-ask-for-rolls/module.zip)](https://github.com/Pikipoo/fvtt-module-ask-for-rolls/releases)
+[![CI](https://github.com/Pikipoo/fvtt-module-ask-for-rolls/actions/workflows/ci.yml/badge.svg)](https://github.com/Pikipoo/fvtt-module-ask-for-rolls/actions/workflows/ci.yml)
+[![License](https://img.shields.io/github/license/Pikipoo/fvtt-module-ask-for-rolls)](LICENSE)
+
 Ask for Rolls is a Foundry VTT module that lets Game Masters ask their players to make rolls.
 
 The GM asks for one or more Tests (characteristic, skill, weapon, trait, casting, channelling or prayer) or Dice Rolls, and each Participant's owner rolls them from a chat card. The card shows who has rolled, each Outcome, how many succeeded, and each Dice Roll's totals. The GM chooses who may see the Outcomes.
@@ -9,6 +16,16 @@ The GM asks for one or more Tests (characteristic, skill, weapon, trait, casting
 **[Watch the demo](docs/media/demo.mp4)** (1:38, no sound). The GM asks the party for a Test. A player rolls it from the card in the locked Test dialog. The card counts the Outcomes as they come in. Then the GM sends a Sealed Roll Request and reveals it from the Roll Requests window.
 
 > The module is being rebuilt. Every kind of Test and Dice Rolls are in, with the token HUD button, remembered choices, rolling for NPCs and the accessibility pass for 1.0.0.
+
+## Installation
+
+In Foundry's **Add-on Modules** tab, press **Install Module**, paste this URL into **Manifest URL**, and press **Install**:
+
+```text
+https://github.com/Pikipoo/fvtt-module-ask-for-rolls/releases/latest/download/module.json
+```
+
+Then enable **Ask for Rolls** in your world's **Manage Modules**. The world must use the `wfrp4e` system.
 
 ## Features
 
@@ -43,6 +60,7 @@ A Participant without a basic skill rolls the skill's characteristic, as the sys
 A Weapon Test asks for **Any melee weapon** or **Any ranged weapon**. On **Roll**, the roller picks which of the actor's weapons of that kind to use, and one with a single such weapon rolls it at once. Unarmed counts as a melee weapon, so every Participant can make a melee attack. With a single Participant you can instead pick one of its weapons, under **Only this weapon**: the roller then rolls that weapon, with no choice. Only the weapons a character holds count, which are its equipped ones, as on the system's combat tab. Every weapon of an NPC or a creature counts, since the system means to equip each one they get. A Participant without a ranged weapon equipped can't make a ranged attack, and one added after you pick a weapon can't roll it, since that weapon belongs to the first one. **Allow untrained** doesn't apply to weapons. **Skip dialog** skips the Test dialog but still asks which weapon. Targets, ammunition and opposed Tests work as from the character sheet: the roll uses the roller's targets, spends ammunition, and starts an opposed Test against each target.
 
 Trait, Casting, Channelling and Prayer Tests work the same way. They ask for **Any rollable trait**, **Any spell** or **Any prayer**. On **Roll**, the roller picks one of the actor's, and one with a single choice rolls it at once. With a single Participant you can instead pick one of its own under **Only this trait**, **Only this spell** or **Only this prayer**, and the roller then rolls it with no choice.
+
 - A rollable trait is one the system can roll, such as Bite or Animosity. A trait switched off on the actor doesn't count.
 - Channelling follows the Test Rules. Under 4e the roller channels for one of its spells, but not a petty spell, which the system casts without channelling. Under 5e it channels one of the winds its spells draw on, such as Aqshy, and you pick **Any wind** or **Only this wind**.
 - A Participant without any is marked "no rollable trait", "no spells", "nothing to channel" or "no prayers". One added after you pick an item reads "doesn't have it". Each is handled like any Test it can't make.
@@ -149,7 +167,7 @@ The module aims at WCAG 2.2 AA in both of Foundry's themes.
 
 This scope is defined in `src/module.json`.
 
-## Quick Start
+## Development
 
 Built with TypeScript, Vite, and Bun.
 
