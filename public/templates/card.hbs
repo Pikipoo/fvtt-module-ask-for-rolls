@@ -1,33 +1,21 @@
 <section class="ask-for-rolls card">
   <header class="card-header">
-    <h3 class="card-title">{{test}}</h3>
+    <h3 class="card-title">{{title}}</h3>
     {{#if note}}<p class="card-note">{{note}}</p>{{/if}}
   </header>
 
   <ul class="card-rows">
     {{#each rows}}
-    <li class="card-row">
-      <span class="card-name">{{name}}</span>
-      <span class="status status-{{status}}"><i class="{{statusIcon}}" inert></i> {{statusLabel}}</span>
-      {{#if outcome}}
-      {{#if outcome.succeeded}}
-      <span class="outcome outcome-success"><i class="fa-solid fa-circle-check" inert></i> {{outcome.label}}</span>
-      {{else}}
-      <span class="outcome outcome-failure"><i class="fa-solid fa-circle-xmark" inert></i> {{outcome.label}}</span>
-      {{/if}}
-      {{/if}}
-      {{#if prompt}}
-      <button type="button" class="chat-button prompt" data-participant="{{uuid}}" data-roll="{{prompt.roll}}"
-              aria-label="{{promptLabel}}" {{#unless prompt.enabled}}disabled{{/unless}}>
-        <i class="fa-solid fa-dice-d10" inert></i> {{localize "ask-for-rolls.card.prompt"}}
-      </button>
-      {{/if}}
-    </li>
+    {{> "modules/ask-for-rolls/templates/partials/_card-row.hbs" this}}
     {{/each}}
   </ul>
 
   <footer class="card-summary">
-    <span class="status status-{{status}}"><i class="{{statusIcon}}" inert></i> {{statusLabel}}</span>
-    {{#if tally}}<span class="card-tally">{{tally}}</span>{{/if}}
+    {{> "modules/ask-for-rolls/templates/partials/_status-mark.hbs" status}}
+    {{#if tally.length}}<span class="card-tally">{{#each tally}}<span>{{this}}</span>{{/each}}</span>{{/if}}
   </footer>
+
+  {{#if canDuplicate}}
+  {{> "modules/ask-for-rolls/templates/partials/_card-actions.hbs" this}}
+  {{/if}}
 </section>

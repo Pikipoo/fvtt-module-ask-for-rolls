@@ -1,0 +1,15 @@
+<section class="manager-drafts" aria-labelledby="{{partId}}-heading">
+  <h3 id="{{partId}}-heading" class="pane-heading">
+    {{localize "ask-for-rolls.manager.drafts"}} <span class="count">{{drafts.length}}</span>
+  </h3>
+
+  {{#if drafts.length}}
+  <ul class="manager-list">
+    {{#each drafts}}
+    {{> "modules/ask-for-rolls/templates/partials/_draft.hbs" this}}
+    {{/each}}
+  </ul>
+  {{else}}
+  <p class="hint">{{localize "ask-for-rolls.manager.noDrafts"}}</p>
+  {{/if}}
+</section>
