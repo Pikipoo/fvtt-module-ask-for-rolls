@@ -732,8 +732,22 @@ export type CardKind = "ledger" | "roleplay";
 /** Which card a viewer gets: GMs always get the ledger, players the roleplay card while the GM's setting is on. */
 export function cardKind(state: RollRequest, viewer: Viewer, roleplayCards: boolean): CardKind {
   if (viewer.isGM || !roleplayCards) return "ledger";
-  // shortcut: one Participant seen and one Requested Roll only, until tickets 02 and 03 draw several.
-  return seenParticipants(state, viewer).length === 1 && state.rolls.length === 1 ? "roleplay" : "ledger";
+  // shortcut: one Participant seen only, until ticket 03 draws several.
+  return seenParticipants(state, viewer).length === 1 ? "roleplay" : "ledger";
+}
+
+/**
+ * What a roleplay card shows of a view: a Requested Roll once made shows its Outcome, or that it was rolled, where its
+ * Prompt was.
+ */
+export function roleplayView(shown: RollRequestView): RollRequestView {
+  const rows = shown.rows.map((row) => ({
+    ...row,
+    rolls: row.rolls.map(({ prompt, ...entry }) =>
+      entry.outcome || entry.rolled || !prompt ? entry : { ...entry, prompt },
+    ),
+  }));
+  return { ...shown, rows };
 }
 
 /** What leads a roleplay card: the GM's note, or else the names of the characters called on that the viewer sees. */

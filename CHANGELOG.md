@@ -6,7 +6,8 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
-- **Roleplay cards for players**, a world setting for GMs, off by default. With it on, a player sees a Roll Request with one Participant and one Requested Roll as a moment in the scene: the GM's note leads as narration, or "All eyes turn to {name}." without one, then the character called on, with its portrait, its name in the system's display heading, the Test, its status and its **Roll** button for its owners. The card's foot is unchanged. Other Roll Requests keep the ledger card for now, and GMs always see the ledger. Changing the setting redraws the cards already in every player's chat log.
+- **Roleplay cards for players**, a world setting for GMs, off by default. With it on, a player sees a Roll Request with one Participant as a moment in the scene: the GM's note leads as narration, or "All eyes turn to {name}." without one, then the character called on, with its portrait, its name in the system's display heading, the Test, its status and its **Roll** button for its owners. The card's foot is unchanged. Roll Requests with several Participants keep the ledger card for now, and GMs always see the ledger. Changing the setting redraws the cards already in every player's chat log.
+- The roleplay card covers every state of its character. With several Requested Rolls, the Completion Rule's wording leads, and each roll has its own line and **Roll** button. Once a roll is made, its Outcome takes the place of **Roll**, marked Rerolled after a reroll, and a Reset brings **Roll** back. Excused characters and rolls a character can't make say why. Sealed, Private and GM-only Outcomes show as rolled until the Reveal, and a Complete or Cancelled card has no **Roll** to press. The focus moves to the character once it has nothing left to roll.
 
 ## [v1.0.0] - 2026-12-05
 

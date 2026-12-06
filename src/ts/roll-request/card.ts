@@ -11,6 +11,7 @@ import { readMark, readOutcome } from "./roll-message";
 import {
   cardKind,
   narration,
+  roleplayView,
   rollsForNpcs,
   view,
   type CardKind,
@@ -74,7 +75,7 @@ export function drawCard(message: ChatMessage.Implementation, element: HTMLEleme
   const kind = cardKind(request, viewer, game.settings.get(moduleId, "roleplayCards"));
   const render = Handlebars.partials[cardTemplate[kind]];
   if (typeof render !== "function") return false;
-  element.innerHTML = render(cardContext(request, viewer));
+  element.innerHTML = render(cardContext(request, viewer, kind));
   const actions = buttonActions(message.id!, request);
   for (const button of element.querySelectorAll<HTMLButtonElement>("button")) {
     // Tab and Space reach and press the buttons, as in a form, not cycle tokens and pause
@@ -182,9 +183,10 @@ export function currentViewer(request: RollRequest): Viewer {
   return { isGM: false, user: game.user.id, owned };
 }
 
-function cardContext(request: RollRequest, viewer: Viewer) {
+function cardContext(request: RollRequest, viewer: Viewer, kind: CardKind) {
   // The roll messages reach every client (the server does not filter whispers): `view` decides what shows.
-  const shown = view(request, viewer, readOutcomes(request));
+  const seen = view(request, viewer, readOutcomes(request));
+  const shown = kind === "roleplay" ? roleplayView(seen) : seen;
   const several = request.rolls.length > 1;
   const { canCancel, canEdit, canDuplicate, canRemindAll, canReveal, rollForNpcs } = shown;
   return {

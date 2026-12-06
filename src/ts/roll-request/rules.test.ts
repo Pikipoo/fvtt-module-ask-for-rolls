@@ -19,6 +19,7 @@ import {
   revealedMessages,
   rollMode,
   rollVisibility,
+  roleplayView,
   rollsForNpcs,
   skillList,
   unarmed,
@@ -2112,13 +2113,13 @@ describe("which card a viewer gets", () => {
     expect(cardKind({ ...alone, participants: [...alone.participants, goblin] }, brunosPlayer, true)).toBe("roleplay");
   });
 
-  // Until the roleplay card draws them (tickets 02 and 03).
+  // Until the roleplay card draws them (ticket 03).
   test("is the ledger for a player who can see several Participants", () => {
     expect(cardKind(request, ingridsPlayer, true)).toBe("ledger");
   });
 
-  test("is the ledger for a player while several Rolls are requested", () => {
-    expect(cardKind({ ...twoRolls("any"), participants: alone.participants }, ingridsPlayer, true)).toBe("ledger");
+  test.each(["any", "all"] as const)("is the roleplay card while several Rolls are requested under %s", (rule) => {
+    expect(cardKind({ ...twoRolls(rule), participants: alone.participants }, ingridsPlayer, true)).toBe("roleplay");
   });
 });
 
@@ -2132,5 +2133,28 @@ describe("the narration of a roleplay card", () => {
   test("without a note, names the Participants the viewer can see, never an NPC", () => {
     const withNpc = { ...request, participants: [request.participants[0]!, goblin, request.participants[1]!] };
     expect(narration(withNpc, brunosPlayer)).toEqual({ names: ["Ingrid", "Bruno"] });
+  });
+});
+
+describe("a Requested Roll on a roleplay card", () => {
+  const alone: RollRequest = { ...request, participants: [request.participants[0]!] };
+  const rolls = (state: RollRequest) => roleplayView(view(state, ingridsPlayer, outcomes)).rows[0]?.rolls;
+
+  test("shows its Outcome where its Prompt was, once made", () => {
+    expect(rolls(respond(alone, "Actor.ingrid", "msgIngrid"))).toEqual([
+      { roll: alone.rolls[0], outcome: outcomes.msgIngrid },
+    ]);
+  });
+
+  test("shows that it was rolled where its Prompt was, where the Outcome is hidden", () => {
+    const gmOnly = respond({ ...alone, visibility: "gmOnly" }, "Actor.ingrid", "msgIngrid");
+    expect(rolls(gmOnly)).toEqual([{ roll: alone.rolls[0], rolled: true }]);
+  });
+
+  test("keeps its Prompt until it is made, disabled once the Participant has nothing left to roll", () => {
+    const climbed = (rule: CompletionRule) =>
+      respond({ ...twoRolls(rule), participants: alone.participants }, "Actor.ingrid", "msgIngrid", "climb");
+    expect(rolls(climbed("all"))?.[1]?.prompt).toEqual({ enabled: true });
+    expect(rolls(climbed("any"))?.[1]?.prompt).toEqual({ enabled: false });
   });
 });

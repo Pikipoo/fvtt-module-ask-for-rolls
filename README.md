@@ -95,7 +95,16 @@ If two owners roll the same Requested Roll for a Participant, the first roll rec
 
 ### The roleplay card for players
 
-With **Roleplay cards for players** on, a player sees a Roll Request with one Participant and one Requested Roll as a moment in the scene rather than a ledger. Your note leads, as narration, or "All eyes turn to Amris Emberfell." when there is none. Under it, the character called on: its portrait, its name in the system's display heading, the Test, its status and Outcome, and **Roll** for its owners. The card's foot, with its status and count, is the same as on the ledger. Players see every other Roll Request on the ledger card for now, and GMs, Assistant GMs included, always do.
+With **Roleplay cards for players** on, a player sees a Roll Request with one Participant as a moment in the scene rather than a ledger. Your note leads, as narration, or "All eyes turn to Amris Emberfell." when there is none. Under it, the character called on: its portrait, its name in the system's display heading, the Test, its status, and **Roll** for its owners. The card's foot, with its status and count, is the same as on the ledger. Players see a Roll Request with several Participants on the ledger card for now, and GMs, Assistant GMs included, always do.
+
+The card follows the character to the end, with what the ledger would tell the player:
+
+- **Several Requested Rolls.** "Roll one of these" or "Roll all of these" replaces the Test, and each Requested Roll has its own line and its own **Roll**.
+- **Rolled.** The Outcome takes the place of **Roll**, marked Rerolled after a reroll. A Reset brings **Roll** back, and the character is Pending again.
+- **Excused, or can't roll.** The status says Excused, and why if its actor was deleted or lost its owner. A Requested Roll the character can't make as asked keeps a disabled **Roll**, with the reason.
+- **Outcome Visibility.** Sealed, Private and GM-only Outcomes show as "Rolled" where the player may not see them, until the Reveal shows them.
+- **Complete or Cancelled.** No **Roll** can be pressed.
+- **Keyboard.** Once the character has nothing left to roll, the focus moves to it, as on the ledger.
 
 Under `wfrp4e`'s classic chat font, in Foundry's dark theme, the name takes the system's Caslon Antique small caps. In the light theme, or with the classic font off, it falls back to Foundry's heading.
 

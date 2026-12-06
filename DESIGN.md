@@ -57,7 +57,7 @@ Fonts: Signika (body, label); inherit (card-name); the host's `h3` (character-na
 Spacing: xs 0.25rem, sm 0.5rem, md 1rem
 Radius: portrait 4px
 North Star: "The Quiet Ledger", for the GM's surfaces
-Player card: what a player gets while the GM's "Roleplay cards for players" is on. The GM's note leads as narration, or "All eyes turn to {names}.", then the character called on: a 50px portrait beside its name in the host's `h3`, which `wfrp4e`'s classic chat font draws in Caslon Antique small caps, the Test, then its status, Outcome and Prompt on one wrapping line. The ledger's foot closes it. The same rules hold: it adds no look of its own.
+Player card: what a player gets while the GM's "Roleplay cards for players" is on. The GM's note leads as narration, or "All eyes turn to {names}.", then the character called on: a 50px portrait beside its name in the host's `h3`, which `wfrp4e`'s classic chat font draws in Caslon Antique small caps, the Test, then its status, Outcome and Prompt on one wrapping line. Several Requested Rolls follow the Completion Rule's wording, each on its own line with its Prompt. Once a roll is made its Outcome takes the Prompt's place at the line's end, and every other state shows the ledger's marks. The ledger's foot closes it. The same rules hold: it adds no look of its own.
 Rules:
 - The Borrowed Palette Rule. Every colour in module CSS is a `var(--color-…)` from Foundry.
 - The Icon Carries Colour Rule. A status colour goes on the `<i>` only, never on the text beside it.

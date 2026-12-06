@@ -339,6 +339,7 @@ $spacing-md: 1rem;
 
   // A player's roleplay card: the portrait beside the name, which takes wfrp4e's display heading, the Test, then the
   // status, the Requested Roll's Outcome and its Prompt at the end of the line, wrapping where the sidebar is narrow.
+  // Several Requested Rolls follow the Completion Rule's wording, under the status, one named line each.
   .card-character {
     display: grid;
     grid-template-columns: auto 1fr;
@@ -354,17 +355,32 @@ $spacing-md: 1rem;
     grid-area: state;
     display: flex;
     flex-wrap: wrap;
+    // The marks and the Prompt keep to the end of the line, even wrapped: the Outcome stands where the Prompt was
+    // (`roleplayView`), with its Rerolled mark.
+    justify-content: flex-end;
     align-items: center;
-    gap: $spacing-xs $spacing-sm;
+    // Wider than the gaps inside a Requested Roll's line, so each roll reads as one group.
+    gap: $spacing-sm;
 
-    // The Requested Roll's marks and Prompt join the status's line.
+    > .status,
+    .roll-label {
+      margin-inline-end: auto;
+    }
+
+    // One Requested Roll's marks and Prompt join the status's line.
     .card-roll,
     .card-outcome {
       display: contents;
     }
 
-    .prompt {
-      margin-inline-start: auto;
+    // Several, each named, take a line each.
+    .card-roll:has(.roll-label) {
+      display: flex;
+      flex-wrap: wrap;
+      flex-basis: 100%;
+      justify-content: flex-end;
+      align-items: center;
+      gap: $spacing-xs $spacing-sm;
     }
   }
 
