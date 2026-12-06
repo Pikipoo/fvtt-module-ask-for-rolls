@@ -1,0 +1,75 @@
+---
+name: Ask for Rolls
+description: Roll Requests for WFRP in Foundry VTT 14, drawn entirely in Foundry's and wfrp4e's own visual language.
+colors:
+  level-success: "#26b231"
+  level-warning: "#ee9b3a"
+  level-error: "#ce0707"
+  text-secondary-light: "#333333"
+  text-secondary-dark: "#e7d1b1"
+  bright-fill: "#ee9b3a"
+  bright-ink: "#0b0a13"
+typography:
+  body:
+    fontFamily: "Signika, ui-sans-serif, sans-serif"
+    fontSize: "0.875rem"
+  label:
+    fontFamily: "Signika, ui-sans-serif, sans-serif"
+    fontSize: "0.75rem"
+  card-name:
+    fontFamily: "inherit"
+    fontWeight: 700
+rounded:
+  portrait: "4px"
+spacing:
+  xs: "0.25rem"
+  sm: "0.5rem"
+  md: "1rem"
+components:
+  button-send:
+    backgroundColor: "{colors.bright-fill}"
+    textColor: "{colors.bright-ink}"
+  participant-portrait:
+    rounded: "{rounded.portrait}"
+    size: "36px"
+  participant-owners:
+    textColor: "{colors.text-secondary-light}"
+    typography: "{typography.label}"
+  participants-pane:
+    width: "18rem"
+  composer-window:
+    width: "780px"
+---
+
+# Design System: Ask for Rolls
+
+<!-- impeccable:design-map -->
+Name: Ask for Rolls
+Colors (Foundry's own, read only through its variables): primary: bright-fill #ee9b3a (`--color-warm-1`) with bright-ink #0b0a13 (`--color-cool-5`) as its text, on the Send button only; tertiary (status icons): level-success #26b231, level-warning #ee9b3a, level-error #ce0707 (`--color-level-*`); neutral: text-secondary-light #333333 / text-secondary-dark #e7d1b1 (`--color-text-secondary`)
+Fonts: Signika (body, label); inherit (card-name)
+Spacing: xs 0.25rem, sm 0.5rem, md 1rem
+Radius: portrait 4px
+North Star: "The Quiet Ledger"
+Rules:
+- The Borrowed Palette Rule. Every colour in module CSS is a `var(--color-…)` from Foundry.
+- The Icon Carries Colour Rule. A status colour goes on the `<i>` only, never on the text beside it.
+- The Inherited Type Rule. Module CSS may set `font-weight` and `font-size: var(--font-size-…)`, never `font-family`.
+- The Two-Line Name Rule. A long Participant name wraps to at most two lines (`line-clamp: 2`, `overflow-wrap: anywhere`).
+- The No Extra Layer Rule. A module element never draws a background, border or shadow of its own.
+Don't:
+- Don't add a font, a colour literal, or a module-owned colour variable.
+- Don't build a portrait grid or a checkbox grid of every roll, as Ask A Roll v0.2.0 did.
+- Don't split the composer into tabs or a wizard.
+- Don't convey status by colour alone, or colour the status text itself.
+- Don't add shadows, backgrounds, borders or motion beyond what Foundry and `wfrp4e` already draw.
+- Don't restyle Foundry's or `wfrp4e`'s buttons.
+Do:
+- Do read every colour from a Foundry variable: `--color-level-success`, `--color-level-warning`, `--color-level-error`, `--color-text-secondary`.
+- Do use Foundry's own classes for controls: `button.bright` for the single primary action, `form-group stacked` for fields, `fieldset` and `legend` for each Requested Roll, and `wfrp4e`'s `chat-button` on the card.
+- Do show every status as an `inert` icon plus localized text, coloured on the icon only.
+- Do keep spacing to 0.25rem, 0.5rem and 1rem.
+- Do lay out rows with CSS Grid and named areas, and stack the composer below a 600px container width.
+- Do check every change in both of Foundry's themes.
+- Do stop the module's window animations under `prefers-reduced-motion`, which Foundry ignores.
+Map: src/styles/
+Full: .impeccable/design-full.md (read a section when you need its detail)

@@ -1,0 +1,18 @@
+<li class="manager-entry" data-entry="{{id}}" data-draft="{{id}}">
+  <p class="draft-rolls">{{rolls}}</p>
+  {{#if note}}<p class="draft-note">{{note}}</p>{{/if}}
+  <p class="draft-participants">
+    <i class="fa-solid fa-users" inert></i> {{participants}}
+  </p>
+  <div class="manager-entry-footer">
+    <button type="button" data-action="openDraft" aria-label="{{openLabel}}">
+      <i class="fa-solid fa-pen-to-square" inert></i> {{localize "ask-for-rolls.manager.openDraft"}}
+    </button>
+    <button type="button" data-action="sendDraft" aria-label="{{sendLabel}}" {{#unless canSend}}disabled{{/unless}}>
+      <i class="fa-solid fa-paper-plane" inert></i> {{localize "ask-for-rolls.manager.sendDraft"}}
+    </button>
+    <button type="button" data-action="deleteDraft" aria-label="{{deleteLabel}}">
+      <i class="fa-solid fa-trash" inert></i> {{localize "ask-for-rolls.manager.deleteDraft"}}
+    </button>
+  </div>
+</li>

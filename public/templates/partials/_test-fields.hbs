@@ -1,0 +1,20 @@
+<div class="form-group stacked">
+  <label for="{{rootId}}-choice-{{id}}">{{localize choice.label}}</label>
+  <select id="{{rootId}}-choice-{{id}}" name="rolls.{{id}}.choice">
+    {{selectOptions choice.options selected=choice.value}}
+  </select>
+</div>
+<div class="roll-settings">
+  <div class="form-group stacked">
+    <label for="{{rootId}}-difficulty-{{id}}">{{localize "ask-for-rolls.composer.difficulty"}}</label>
+    <select id="{{rootId}}-difficulty-{{id}}" name="rolls.{{id}}.difficulty">
+      {{selectOptions difficulties selected=difficulty}}
+    </select>
+  </div>
+  {{#each settings}}
+  <div class="form-group stacked">
+    <label for="{{../rootId}}-{{field}}-{{../id}}">{{label}}</label>
+    <input id="{{../rootId}}-{{field}}-{{../id}}" type="number" name="rolls.{{../id}}.{{field}}" value="{{value}}">
+  </div>
+  {{/each}}
+</div>

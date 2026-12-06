@@ -30,7 +30,40 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Test
-        run: bun run test:run
+        run: bun run test:coverage
+
+      - name: Upload coverage summary
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-summary
+          path: coverage/coverage-summary.json
 
       - name: Build
         run: bun run build
+
+  # Its own job, so the write token never meets the dependencies that check installs.
+  coverage-badge:
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download coverage summary
+        uses: actions/download-artifact@v8
+        with:
+          name: coverage-summary
+
+      - name: Publish badge to the badges branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          jq '{schemaVersion: 1, label: "coverage", message: "\(.total.lines.pct)%", color: (.total.lines.pct | if . >= 90 then "brightgreen" elif . >= 75 then "green" elif . >= 60 then "yellow" elif . >= 40 then "orange" else "red" end)}' \
+            coverage-summary.json > coverage.json
+          git init -q -b badges
+          git add coverage.json
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -qm "Update coverage badge"
+          # One commit, force-pushed, so the branch never grows.
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" badges

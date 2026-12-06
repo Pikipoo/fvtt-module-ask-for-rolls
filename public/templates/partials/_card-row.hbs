@@ -1,0 +1,22 @@
+{{!-- The focus comes to the row once its Participant has nothing left to roll (focus.ts). --}}
+<li class="card-row" data-participant="{{uuid}}" tabindex="-1">
+  <span class="card-name">{{name}}</span>
+  {{#each marks}}
+  {{> "modules/ask-for-rolls/templates/partials/_status-mark.hbs" this}}
+  {{/each}}
+  {{#each rolls}}
+  {{> "modules/ask-for-rolls/templates/partials/_card-roll.hbs" this participant=../uuid}}
+  {{/each}}
+  {{#if canExcuse}}
+  <div class="row-actions">
+    {{#if canRemind}}
+    <button type="button" class="chat-button remind" data-participant="{{uuid}}" aria-label="{{remindLabel}}">
+      <i class="fa-solid fa-bell" inert></i> {{localize "ask-for-rolls.card.remind"}}
+    </button>
+    {{/if}}
+    <button type="button" class="chat-button excuse" data-participant="{{uuid}}" aria-label="{{excuseLabel}}">
+      <i class="fa-solid fa-user-slash" inert></i> {{localize "ask-for-rolls.card.excuse"}}
+    </button>
+  </div>
+  {{/if}}
+</li>

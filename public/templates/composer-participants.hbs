@@ -1,0 +1,26 @@
+<section class="composer-participants" aria-labelledby="{{rootId}}-participants-heading">
+  <h3 id="{{rootId}}-participants-heading" class="pane-heading">
+    {{localize "ask-for-rolls.composer.participants"}} <span class="count">{{participants.length}}</span>
+  </h3>
+
+  {{#if participants.length}}
+  <ul class="participant-list">
+    {{#each participants}}
+    {{> "modules/ask-for-rolls/templates/partials/_participant.hbs" this}}
+    {{/each}}
+  </ul>
+  {{else}}
+  <p class="hint empty">{{localize "ask-for-rolls.composer.empty"}}</p>
+  {{/if}}
+
+  <div class="participant-actions">
+    {{!-- An id keeps the focus on the button as the list is redrawn. --}}
+    <button type="button" id="{{rootId}}-add-selected" data-action="addSelected" aria-label="{{localize 'ask-for-rolls.composer.addSelectedLabel'}}">
+      <i class="fa-solid fa-plus" inert></i> {{localize "ask-for-rolls.composer.addSelected"}}
+    </button>
+    <button type="button" id="{{rootId}}-add-actor" data-action="addActor" aria-label="{{localize 'ask-for-rolls.composer.addActorLabel'}}">
+      <i class="fa-solid fa-plus" inert></i> {{localize "ask-for-rolls.composer.addActor"}}
+    </button>
+  </div>
+  {{#if participants.length}}<p class="hint">{{localize "ask-for-rolls.composer.dropHint"}}</p>{{/if}}
+</section>

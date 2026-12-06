@@ -1,6 +1,6 @@
 {
   "name": "ask-for-rolls",
-  "version": "0.3.0",
+  "version": "1.0.0",
   "description": "Ask your players to make rolls for you.",
   "license": "MIT",
   "private": true,
@@ -10,11 +10,13 @@
     "build": "tsc && vite build",
     "test": "vitest",
     "test:run": "vitest run",
+    "test:coverage": "vitest run --coverage",
     "watch": "vite build --watch",
     "deploy": "bash scripts/deploy.sh"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
+    "@vitest/coverage-v8": "^5.1.2",
     "fvtt-types": "github:League-of-Foundry-Developers/foundry-vtt-types#main",
     "sass": "^1.108.2",
     "typescript": "^7.0.2",

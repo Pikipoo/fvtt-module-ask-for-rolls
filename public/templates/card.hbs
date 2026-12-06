@@ -1,0 +1,21 @@
+<section class="ask-for-rolls card">
+  <header class="card-header">
+    <h3 class="card-title">{{title}}</h3>
+    {{#if note}}<p class="card-note">{{note}}</p>{{/if}}
+  </header>
+
+  <ul class="card-rows">
+    {{#each rows}}
+    {{> "modules/ask-for-rolls/templates/partials/_card-row.hbs" this}}
+    {{/each}}
+  </ul>
+
+  <footer class="card-summary">
+    {{> "modules/ask-for-rolls/templates/partials/_status-mark.hbs" status}}
+    {{#if tally.length}}<span class="card-tally">{{#each tally}}<span>{{this}}</span>{{/each}}</span>{{/if}}
+  </footer>
+
+  {{#if canDuplicate}}
+  {{> "modules/ask-for-rolls/templates/partials/_card-actions.hbs" this}}
+  {{/if}}
+</section>
