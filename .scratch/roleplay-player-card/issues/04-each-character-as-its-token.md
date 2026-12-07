@@ -4,15 +4,15 @@
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] The image is chosen in one pure, tested function: placed token, then prototype token, then the actor's picture for a random-image wildcard or no image.
 - [x] A token with a dynamic ring shows its image without the ring.
-- [ ] The token keeps its whole shape: no crop, no rounded corners, no frame.
+- [x] The token keeps its whole shape: no crop, no rounded corners, no frame.
 - [x] Only the Roleplay card changes: the composer and the Ledger card keep the actor's picture.
 - [x] DESIGN.md, README and CHANGELOG describe the token.
 - [x] `bun run test:run` and `bun run build` pass.
-- [ ] Verified live with the starter set's popout tokens, one character and three, in both of Foundry's themes, and with a placed unlinked token if one can be placed on the test scene.
+- [x] Verified live with the starter set's popout tokens, one character and three, in both of Foundry's themes, and with a placed unlinked token if one can be placed on the test scene.
 
 ## Comments
 
@@ -30,3 +30,17 @@ Built on 2026-12-07, on branch `worktree-agent-a4daf7ca69cd9ef61` from the integ
 **Open:**
 - Tickets 05 and 06 make the same markup change and own the paper, the rows' layout and the one-character 104px token: expect a merge in `_card-character.hbs` and the `.character-token` rule.
 - A ring's subject is often a cut-out sized to sit inside the ring (`ring.subject.scale`); shown whole at 52px it may look smaller than a plain token. To confirm on a ring-enabled token in the live check, if the world has one.
+
+Verified live on 2026-12-07 in `fvtt-dev-world-1` (Foundry 14.371, `wfrp4e` 10.2.1), under the 4e Test Rules, by ticket 05's agent, on branch `worktree-agent-ad88cee89949bb030` with the integration branch (`3f139fb`) merged in, so on ticket 05's paper. The smoke test passed after the deploy and reload, in the Gamemaster's and Player1's clients, deployed hashes matching. Ticket 05's comment lists the cards, the cast and the cleanup.
+- The placed unlinked token: `[ask-for-rolls-test] Scene` `DmfrF2MY44lLhQOl` was created, never activated, so no player saw it, with `[ask-for-rolls-test] Gunnar` `P2A9hO4muZhjNcFY`, a token of Gunnar with `actorLink: false` and its image set to `modules/wfrp4e-starter-set/art/gunnar.webp`, where Gunnar's prototype has `tokens/popout/gunnar.webp`. The Gamemaster viewed that scene, selected the token, and the composer took its synthetic actor (`Scene.DmfrF2MY44lLhQOl.Token.P2A9hO4muZhjNcFY.Actor.qbWReZE7UL1p6JXG`, owned by Player2) as its Participant. The scene was deleted afterwards, and the Gamemaster viewed Reikland again.
+
+**Live:**
+- **Popout tokens.** On Player1's cards, Amris, Else and Gunnar showed `modules/wfrp4e-starter-set/tokens/popout/*.webp`, their prototype tokens, not their portraits (`art/*.webp`): 52x52, `object-fit: contain`, `border-radius: 0px`, no border, every image loaded. The figures stand whole in their square, nothing cropped or framed.
+- **One character and three.** One (Amris, and Gunnar): the token beside the `h3` name, the Test line and the status. Three (Amris, Else, Gunnar): a token on each row, in the GM's order.
+- **Both themes.** Dark with the classic chat font, and light: the same tokens, sizes and whole shapes.
+- **The placed unlinked token.** Player1's card showed `art/gunnar.webp`, the placed token's image, not the prototype's popout, beside "[ask-for-rolls-test] Gunnar", although the token sat on a scene Player1 never viewed.
+- **The Gamemaster** kept the Ledger card, with no picture, on every card.
+
+**Open:**
+- No actor in the world has a dynamic ring, so the ring's subject was checked only by the unit tests. A random-image wildcard was not checked live either; the unit tests cover it. The composer's portraits weren't measured; their rule (`.participant img`) is unchanged.
+- The starter set's popout figures fill only part of their square, so at 52px they read smaller than the full-body portraits they replace. Ticket 06's 104px token for one character is where that matters most.
