@@ -1,4 +1,4 @@
-import { actorOf, playerOwners } from "../actors";
+import { actorOf, playerOwners, tokenImage } from "../actors";
 import { Composer } from "../composer/composer";
 import { moduleId } from "../constants";
 import { askConfirm } from "../dialogs";
@@ -220,8 +220,11 @@ function roleplayContext(request: RollRequest, viewer: Viewer, shown: RollReques
     narrationText: narration && describeNarration(narration),
     // The one character a player sees is highlighted; several, or none, share the card's Test line.
     isHighlighted: shown.rows.length === 1,
-    // A deleted actor has no portrait.
-    rows: shared.rows.map((row) => ({ ...row, img: actorOf(row.uuid)?.img })),
+    // A deleted actor has no token.
+    rows: shared.rows.map((row) => {
+      const actor = actorOf(row.uuid);
+      return { ...row, img: actor && tokenImage(actor) };
+    }),
   };
 }
 

@@ -7,6 +7,29 @@ export function actorOf(uuid: string): Actor.Stored | null {
   return actor instanceof Actor ? (actor as Actor.Stored) : null;
 }
 
+type TokenImage = {
+  texture: { src: string | null };
+  ring: { enabled: boolean; subject: { texture: string | null } };
+};
+
+type TokenImageSource = {
+  img: string | null;
+  token: TokenImage | null;
+  prototypeToken: TokenImage;
+};
+
+/**
+ * An actor's token image, without its dynamic ring: its placed token's for an unlinked token's actor, else its
+ * prototype's, else its portrait.
+ */
+export function tokenImage(actor: TokenImageSource): string | null {
+  const { texture, ring } = actor.token ?? actor.prototypeToken;
+  // The canvas draws the ring itself, and draws the ring's subject, when set, in place of the token's image.
+  const src = (ring.enabled && ring.subject.texture) || texture.src;
+  // A random-image prototype names its images with a wildcard, which no <img> can load.
+  return src && !src.includes("*") ? src : actor.img;
+}
+
 /** The actors of the Participants that a composer can show and send to: an actor deleted since is left out. */
 export function actorsOf(participants: readonly Participant[]): Actor.Implementation[] {
   return participants.flatMap(({ uuid }) => actorOf(uuid) ?? []);
