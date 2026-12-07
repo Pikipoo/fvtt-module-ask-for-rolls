@@ -10,6 +10,7 @@ import {
   describeOutcome,
   describeRoll,
   describeRolls,
+  keepModifierWithWord,
   type StatusMark,
 } from "./describe";
 import { launch } from "./launcher";
@@ -215,22 +216,30 @@ function ledgerContext(request: RollRequest, shown: RollRequestView) {
 function roleplayContext(request: RollRequest, viewer: Viewer, shown: RollRequestView) {
   const shared = sharedContext(request, shown);
   const narration = cardNarration(request, viewer);
-  // A deleted actor has no token.
-  const rows = shared.rows.map((row) => {
-    const actor = actorOf(row.uuid);
-    return { ...row, img: actor && tokenImage(actor) };
-  });
   // The one character a player sees is highlighted; several, or none, share the card's Test line.
-  const isHighlighted = rows.length === 1;
-  const img = isHighlighted && rows[0]!.img;
+  const highlighted = shared.rows.length === 1 ? shared.rows[0] : undefined;
   return {
     ...shared,
     narrationText: narration && describeNarration(narration),
-    isHighlighted,
-    // The highlighted character's token opens the sheet, and the words wrap its figure.
-    figure: img ? { img, shape: tokenShape(img, document.baseURI) } : undefined,
-    rows,
+    isHighlighted: highlighted !== undefined,
+    // The highlighted character's Test line sits beside its token, where no `text-wrap` keeps "(+20)" with its word.
+    title: highlighted ? keepModifierWithWord(shared.title) : shared.title,
+    // The highlighted character's token opens the sheet, and the words wrap its figure. Several have theirs on rows.
+    figure: highlighted && figureOf(highlighted.uuid),
+    rows: highlighted ? shared.rows : shared.rows.map((row) => ({ ...row, img: tokenOf(row.uuid) })),
   };
+}
+
+/** A character's token, or none for a deleted actor. */
+function tokenOf(uuid: string): string | null {
+  const actor = actorOf(uuid);
+  return actor ? tokenImage(actor) : null;
+}
+
+/** The one character's token on the sheet, with the outline the words wrap. */
+function figureOf(uuid: string) {
+  const img = tokenOf(uuid);
+  return img ? { img, shape: tokenShape(img, document.baseURI) } : undefined;
 }
 
 /** What both cards show: the Test line, the Participants' rows, and the foot. */

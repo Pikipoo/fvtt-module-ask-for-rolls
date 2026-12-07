@@ -302,7 +302,7 @@
       "Do give a character's name on the Roleplay card the host's `h3`, or `h4` for each of several under the Test's `h3`, so `wfrp4e` draws it, never a face of the module's own.",
       "Do show a character on the Roleplay card as its token, whole (`object-fit: contain`, no radius, no border), so a popout figure breaks out of its ring. The composer keeps the actor's portrait.",
       "Do let the words wrap the one character's token by its own outline, with its URL absolute, escaped for CSS, and only from Foundry's origin (`tokenShape`).",
-      "Do lay out rows with CSS Grid and named areas, and stack the composer below a 600px container width.",
+      "Do lay out rows with CSS Grid and named areas, and stack the composer below a 600px container width. The Roleplay card's one character is the exception: its list and row are plain blocks (`display: block`), so the words wrap its floated token.",
       "Do check every change in both of Foundry's themes.",
       "Do stop the module's window animations under `prefers-reduced-motion`, which Foundry ignores."
     ],

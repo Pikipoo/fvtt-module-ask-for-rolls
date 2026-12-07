@@ -1,26 +1,16 @@
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { describeRoll } from "./describe";
+import { describe, expect, test } from "vitest";
+import { keepModifierWithWord } from "./describe";
 
-describe("a Test line", () => {
-  beforeEach(() => {
-    const format = (_key: string, { name, difficulty }: Record<string, string>) => `${name} Test, ${difficulty}`;
-    vi.stubGlobal("game", {
-      i18n: { format },
-      wfrp4e: { config: { difficultyLabels: { average: "Average (+20)", vhard: "Very Hard (-30)" } } },
-    });
-  });
-
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
-  // Beside the Roleplay card's token, no line breaking keeps "(+20)" from standing alone, so a space must.
+describe("a Test line beside the Roleplay card's token", () => {
+  // Beside the token, no line breaking keeps "(+20)" from standing alone, so a no-break space must.
   test("keeps a difficulty's modifier with its word", () => {
-    expect(describeRoll({ id: "r", kind: "skill", skill: "Athletics", difficulty: "average" })).toBe(
-      "Athletics Test, Average (+20)",
+    expect(keepModifierWithWord("Athletics Test, Average (+20)")).toBe("Athletics Test, Average\u00a0(+20)");
+    expect(keepModifierWithWord("Lore (Reikland) Test, Very Hard (-30)")).toBe(
+      "Lore (Reikland) Test, Very Hard\u00a0(-30)",
     );
-    expect(describeRoll({ id: "r", kind: "skill", skill: "Lore (Reikland)", difficulty: "vhard" })).toBe(
-      "Lore (Reikland) Test, Very Hard (-30)",
-    );
+  });
+
+  test("leaves a line with no modifier as it is", () => {
+    expect(keepModifierWithWord("Roll one of these")).toBe("Roll one of these");
   });
 });
