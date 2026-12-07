@@ -15,7 +15,7 @@ function actor(prototype: string | null, placed?: string | null) {
   };
 }
 
-describe("tokenImage", () => {
+describe("the token that shows a character", () => {
   test("takes the prototype token's image for a world actor", () => {
     expect(tokenImage(actor("tokens/amris.webp"))).toBe("tokens/amris.webp");
   });
@@ -47,7 +47,7 @@ describe("tokenImage", () => {
   });
 });
 
-describe("tokenShape", () => {
+describe("the outline the words wrap round a token", () => {
   const BASE = "http://localhost:30000/game";
 
   // A url() in a custom property resolves against the stylesheet that reads it, the module's, so it must be absolute.

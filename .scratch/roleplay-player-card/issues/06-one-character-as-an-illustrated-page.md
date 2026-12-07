@@ -49,3 +49,21 @@ Verified live on 2026-12-07 in `fvtt-dev-world-1` (Foundry 14.371, `wfrp4e` 10.2
 - **No ellipsis** on the one character's name when it passes two lines: it clips. The rule holds; only the "…" is gone. Several characters keep `line-clamp`.
 - **A token on another origin** gets a straight edge even when its server sends CORS headers (an S3 bucket set up for Foundry). Telling those apart would need a request first.
 - Not verified: a route prefix (the URL is absolute from `document.baseURI` by construction), a ring-enabled token, Firefox, a real screen reader, 5e Test Rules (nothing here depends on them), a chat notification.
+
+Review fixes, verified live on 2026-12-07 in the same world, Test Rules 4e, on branch `worktree-agent-ace4ebf453c26815a` from the integration branch's tip (`b124fbf`).
+
+**Changed:**
+- **"(+20)".** `describeRoll` is back as it was, so the Ledger card, the Manager, the notifications and the content `postCard` stores keep a plain space. The no-break space now joins only the Roleplay card's Test line beside the token: `roleplayContext` passes the highlighted character's Test line through `keepModifierWithWord` (`describe.ts`, tested in `describe.test.ts`), which joins its last bracket to the word before it, written `\u00a0` in code and tests. CHANGELOG (05 and 06), DESIGN.md, `.impeccable/design-full.md` and spec.md's open decision say so: `text-wrap: balance` where nothing floats beside the line, the no-break space beside the token.
+- **Spec.** The narration's face is Caslon Antique where `wfrp4e`'s classic chat font sets the names in Caslon, the host's face elsewhere. States and ranges records the one character's name clipped at two lines, with no ellipsis.
+- **DESIGN.md**, `design-full.md` and `design.json`: the Do on CSS Grid and named areas names the one character's exception (`display: block`, so the words wrap the floated token).
+- **Code.** The token sizes are `$roleplay-card-token` and `$roleplay-card-figure` (twice the first), and `shape-image-threshold: 0.35` says why. `TokenImage` is `TokenTextureAndRing`; `actors.test.ts`'s suites are named for behaviour. `roleplayContext` keeps the highlighted token in `figure` only, from `figureOf`; the rows of several get `img` (`string | null`) from `tokenOf`.
+- **Focus ring.** The sheet drops its drop-shadow while it holds the character's ring, so the ring is no longer shaded.
+- `bun run test:run` (377 tests) and `bun run build` pass.
+
+**Live:** smoke test passed in the Gamemaster's and Player1's clients, deployed hashes matching. Cards sent from the composer, Athletics, Average: A, Amris, "Roll it."; B, Amris, Else and Gunnar, no note.
+- **Player1, A.** "Athletics Test," over "Average (+20)" beside the figure, "Average" and "(+20)" on one line, the space before "(" U+00A0 (160), the others 32. The figure 104px with its `--token` outline, threshold 0.35.
+- **Player1, B.** Unchanged: the `h3` Test balanced over two lines with plain spaces, three 52px tokens on grid rows, `h4` names.
+- **Focus.** Keyboard focus on A's character: the sheet's ring `auto 1px` with `filter: none`, crisp; with the shadow forced back for comparison, the ring was haloed.
+- **The GM.** The Ledger card on A and B, its Test and the stored content "Athletics Test, Average (+20)" with plain spaces (32) only.
+- Cleanup: both cards deleted (no roll made), the Gamemaster's `ask-for-rolls.choices` set back. The world matched its baseline: 13 messages, the last `8fcpI26Ubc0xFJdN`, 74 settings, 372 actors, 44 scenes, 105 journals.
+- Not verified: the light theme, the classic font off and the chat popout after these fixes (no layout rule changed), and a real screen reader.

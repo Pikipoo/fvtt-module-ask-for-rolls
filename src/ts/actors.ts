@@ -7,15 +7,15 @@ export function actorOf(uuid: string): Actor.Stored | null {
   return actor instanceof Actor ? (actor as Actor.Stored) : null;
 }
 
-type TokenImage = {
+type TokenTextureAndRing = {
   texture: { src: string | null };
   ring: { enabled: boolean; subject: { texture: string | null } };
 };
 
 type TokenImageSource = {
   img: string | null;
-  token: TokenImage | null;
-  prototypeToken: TokenImage;
+  token: TokenTextureAndRing | null;
+  prototypeToken: TokenTextureAndRing;
 };
 
 /**

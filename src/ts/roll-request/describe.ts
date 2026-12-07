@@ -30,9 +30,13 @@ export function describeRoll(roll: RequestedRoll): string {
   const { difficultyLabels } = game.wfrp4e.config;
   return game.i18n.format("ask-for-rolls.card.test", {
     name: rollName(roll),
-    // "(+20)" never stands alone on a line: beside the Roleplay card's token, no `text-wrap` keeps it with its word.
-    difficulty: (difficultyLabels[roll.difficulty] ?? roll.difficulty).replace(" (", " ("),
+    difficulty: difficultyLabels[roll.difficulty] ?? roll.difficulty,
   });
+}
+
+/** Joins a Test line's last bracket, its difficulty's "(+20)", to the word before it with a no-break space. */
+export function keepModifierWithWord(testLine: string): string {
+  return testLine.replace(/ \((?=[^(]*$)/, "\u00a0(");
 }
 
 /**

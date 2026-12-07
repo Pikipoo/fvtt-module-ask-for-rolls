@@ -6,6 +6,10 @@ $spacing-xs: 0.25rem;
 $spacing-sm: 0.5rem;
 $spacing-md: 1rem;
 
+// The Roleplay card's tokens (DESIGN.md): each of several characters', and the one character's figure, twice the size.
+$roleplay-card-token: 3.25rem;
+$roleplay-card-figure: 2 * $roleplay-card-token;
+
 .ask-for-rolls {
   box-sizing: border-box;
 
@@ -417,8 +421,8 @@ $spacing-md: 1rem;
   .character-token {
     grid-area: portrait;
     align-self: start;
-    inline-size: 3.25rem;
-    block-size: 3.25rem;
+    inline-size: $roleplay-card-token;
+    block-size: $roleplay-card-token;
     border: none;
     border-radius: 0;
     object-fit: contain;
@@ -434,12 +438,13 @@ $spacing-md: 1rem;
   // draws (`--token`). An opaque token, or one from another origin, which has no `--token`, gives a straight edge.
   .card-scene > .character-token {
     float: inline-end;
-    inline-size: 6.5rem;
-    block-size: 6.5rem;
+    inline-size: $roleplay-card-figure;
+    block-size: $roleplay-card-figure;
     // Into the paper's edge, as a figure stepping off the page.
     margin-block: (-$spacing-sm) $spacing-xs;
     margin-inline: $spacing-xs (-$spacing-sm);
     shape-outside: var(--token, none);
+    // The figure's solid pixels draw the outline, not the faint shadow and soft edge round a popout token.
     shape-image-threshold: 0.35;
     shape-margin: $spacing-sm;
   }
@@ -467,10 +472,12 @@ $spacing-md: 1rem;
     }
   }
 
-  // The character's box runs under its token, so its focus ring would cross the figure: the sheet takes the ring.
+  // The character's box runs under its token, so its focus ring would cross the figure: the sheet takes the ring,
+  // without the paper's drop-shadow, which would also shade the ring.
   .card-scene:has(> .character-token) {
     &:has(.card-character:focus-visible) {
       outline: auto 1px;
+      filter: none;
     }
 
     .card-character:focus-visible {
@@ -478,8 +485,8 @@ $spacing-md: 1rem;
     }
   }
 
-  // A Roleplay card's Test line breaks evenly where nothing floats beside it. Its "(+20)" keeps to its word by a no-break
-  // space (`describeRoll`), since beside the token no `text-wrap` value does.
+  // A Roleplay card's Test line breaks evenly where nothing floats beside it. Beside the token, where no `text-wrap`
+  // value keeps "(+20)" with its word, a no-break space does (`keepModifierWithWord`).
   &.roleplay :is(.card-title, .character-test) {
     text-wrap: balance;
   }
