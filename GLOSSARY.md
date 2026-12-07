@@ -93,5 +93,5 @@ The chat card that tracks a Roll Request row by row, with the GM's controls. GMs
 _Avoid_: Full card, GM card, ledger
 
 **Roleplay card**:
-The chat card a Player gets instead of the Ledger card when the GM chooses: the GM's words, then the characters called on, with their portraits.
+The chat card a Player gets instead of the Ledger card when the GM chooses: the GM's words on `wfrp4e`'s read-aloud paper, then the characters called on, as their tokens.
 _Avoid_: Player card, immersive card

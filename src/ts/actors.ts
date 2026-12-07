@@ -7,6 +7,19 @@ export function actorOf(uuid: string): Actor.Stored | null {
   return actor instanceof Actor ? (actor as Actor.Stored) : null;
 }
 
+type TokenImageSource = {
+  img: string | null;
+  token: { texture: { src: string | null } } | null;
+  prototypeToken: { texture: { src: string | null } };
+};
+
+/** An actor's token image: its placed token's for an unlinked token's actor, else its prototype's, else its portrait. */
+export function tokenImage(actor: TokenImageSource): string | null {
+  const src = (actor.token ?? actor.prototypeToken).texture.src;
+  // A random-image prototype names its images with a wildcard, which no <img> can load.
+  return src && !src.includes("*") ? src : actor.img;
+}
+
 /** The actors of the Participants that a composer can show and send to: an actor deleted since is left out. */
 export function actorsOf(participants: readonly Participant[]): Actor.Implementation[] {
   return participants.flatMap(({ uuid }) => actorOf(uuid) ?? []);
