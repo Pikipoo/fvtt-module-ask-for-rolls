@@ -46,3 +46,18 @@ Verified live on 2026-12-06 in `fvtt-dev-world-1` (Foundry 14.371, `wfrp4e` 10.2
 **Open:**
 - Not verified: 5e Test Rules (nothing here depends on them), a Sealed, Private or GM-only card with several characters (02's marks are per character, from the same code), the classic font off, the chat popout, and a real screen reader.
 - The several-character rows don't join the name and status on one line in a wide chat popout: the two-line grid holds at every width.
+
+Review fixes, verified live on 2026-12-06 in the same world, Test Rules 4e, on branch `feature/roleplay-card-review`.
+
+**Changed:**
+- **Outline.** With several characters, or none, the Test line is the card's `h3.card-title` under the narration, and each name an `h4`, so no level is skipped. One character keeps 01's highlight. Two rows per character stay. The spec's Voice and Presence decisions, its sketch and its Accessibility section say so; Presence now allows the marks Outcome Visibility gives a Responder.
+- **Code.** `cardNarration` returns a `Narration` union discriminated by `kind`, which `describeNarration` turns into text. `cardContext` builds the Roleplay card's context (narration, `isHighlighted`, portraits) only for that card. `roleplayView` drops the Prompt of a made roll without taking it apart. The character is a partial, `_card-character.hbs`, and its marks and rolls loops are `_card-state.hbs`, shared with `_card-row.hbs`. `_card-summary.hbs` gets `status` and `tally`. The portrait and two-line-name rules share one selector list with the composer's.
+- **Terms.** "Roleplay card" and "Ledger card" are in GLOSSARY.md and used in the code, en.json, DESIGN.md, the `.impeccable` files, README and CHANGELOG.
+
+**Live:** smoke test passed, deployed hash matched. The Goblin `7L54AIm7FXiSwJq7` was created for the test. Cards sent from the composer, Perception, Hard: A (Amris, Else, Gunnar), B (Amris and the Goblin), C (the Goblin), and with the three characters D (Sealed), E (Private), F (GM-only).
+- **A, B, C as Player1, Player2, Player3, both themes.** A: narration, `h3` Test (Caslon Antique small caps, 23.8px, margin 0 under the classic font), three `h4` names (Caslon Pro 16.8px), each 50px tall, **Roll** only on the viewer's own. B: Amris highlighted, `h3` name with the Test under it. C: the `h3` Test, then the foot. Light theme: Foundry's `h3` (28px) and `h4` (24px), nothing overflowing. Portraits borderless with 4px corners, no background, border or shadow on the card's elements.
+- **Sealed, Private, GM-only.** Player1 rolled Amris and Player2 Gunnar on D, E and F. Sealed: each saw its own Outcome and "Rolled" on the other; Player3 saw "Rolled" on both, then both Outcomes and "1 of 2 succeeded" after the GM's Reveal. Private: own Outcome, the other only "Done". GM-only: own "Rolled", the other "Done". Player3 got neither E nor F (whispered to owners).
+- **Classic font off** (Player1): Signika `h3` 28px and `h4` 24px. **Chat popout** (Player1, 340px): the same outline; "Gunnar Hrolfsson" wrapped to two lines, nothing overflowing. A long name clamped at two lines.
+- **The GM** kept the Ledger card on all six cards. The composer's portrait and name still take the shared rules.
+- Cleanup: the 6 cards, their 6 roll messages, the Goblin and the `ask-for-rolls.roleplayCards` Setting document (`x5AXctu9q6cKxpnv`) deleted, the Gamemaster's `ask-for-rolls.choices` set back, each player's theme and Player1's chat font restored. The world matched its baseline: 6 messages, the last `ntOqFA2FtgathfVW`, 73 settings, 372 actors.
+- Not verified: 5e Test Rules and a real screen reader. `wfrp4e`'s known `insertBefore` error (v1 ticket 09) showed on the GM-only roll messages.
