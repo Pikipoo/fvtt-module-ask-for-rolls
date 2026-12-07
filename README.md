@@ -35,7 +35,7 @@ Then enable **Ask for Rolls** in your world's **Manage Modules**. The world must
 - **Your settings hold.** The difficulty, your other settings and the roll mode are locked in the Test dialog.
 - **Outcome Visibility.** Outcomes can be Public, Sealed until a Reveal, Private or GM-only.
 - **GM controls on the card.** Remind, Excuse, Reset, Roll for NPCs, Edit, Duplicate, Reveal now and Cancel.
-- **A Roleplay card for players.** If you choose, players see your note on `wfrp4e`'s own read-aloud paper, and the characters called on as their tokens, instead of the Ledger card.
+- **A Roleplay card for players.** If you choose, players see your note and the characters called on, with their portraits, instead of the Ledger card.
 - **A Roll Requests window.** Every Open Roll Request in one place, and your Drafts to send later.
 - **Notifications.** A notification and a sound for each roll a player owes, and your reminders.
 - **Keyboard and screen readers.** Everything works from the keyboard, to WCAG 2.2 AA.
@@ -95,11 +95,9 @@ If two owners roll the same Requested Roll for a Participant, the first roll rec
 
 ### The Roleplay card for players
 
-With **Roleplay cards for players** on, a player sees a Roll Request as a moment in the scene rather than a ledger. Your note leads, as narration on `wfrp4e`'s read-aloud paper, or "All eyes turn to Amris Emberfell." when there is none. Under `wfrp4e`'s classic chat font, it is set in the system's Caslon Antique. Under it, the character called on: its token, its name in the system's display heading, the Test, its status, and **Roll** for its owners. The card's foot, with its status and count, is the same as on the Ledger card. GMs, Assistant GMs included, always see the Ledger card.
+With **Roleplay cards for players** on, a player sees a Roll Request as a moment in the scene rather than a ledger. Your note leads, as narration, or "All eyes turn to Amris Emberfell." when there is none. Under it, the character called on: its portrait, its name in the system's display heading, the Test, its status, and **Roll** for its owners. The card's foot, with its status and count, is the same as on the Ledger card. GMs, Assistant GMs included, always see the Ledger card.
 
-With several characters called on, none is highlighted. Without a note, the narration names them all: "All eyes turn to Amris Emberfell, Else Sigloben, and Gunnar Hrolfsson." The Test follows once, as a heading, then each character in the order you added them, with the same weight: its token beside its name, with its status and **Roll** for its owners under the name. Every player sees the same card, except that **Roll** shows only on their own characters, and that Private and GM-only Outcomes show as "Rolled" only on them. NPCs stay hidden from players, and the narration never names them. A Roll Request for NPCs alone shows players your note, or the Test, over the card's foot.
-
-Each character is shown by its token, whole, as on the scene: the placed token for an unlinked token, else the actor's prototype token, or its portrait when the token uses random images or has none.
+With several characters called on, none is highlighted. Without a note, the narration names them all: "All eyes turn to Amris Emberfell, Else Sigloben, and Gunnar Hrolfsson." The Test follows once, as a heading, then each character in the order you added them, with the same weight: its portrait beside its name, with its status and **Roll** for its owners under the name. Every player sees the same card, except that **Roll** shows only on their own characters, and that Private and GM-only Outcomes show as "Rolled" only on them. NPCs stay hidden from players, and the narration never names them. A Roll Request for NPCs alone shows players your note, or the Test, over the card's foot.
 
 The card follows the character to the end, with what the Ledger card would tell the player:
 

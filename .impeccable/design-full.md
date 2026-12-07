@@ -23,9 +23,6 @@ typography:
     fontFamily: "inherit"
   character-name-several:
     fontFamily: "inherit"
-  narration:
-    fontFamily: "inherit"
-    fontSize: "1rem"
 rounded:
   portrait: "4px"
 spacing:
@@ -46,12 +43,9 @@ components:
     width: "18rem"
   composer-window:
     width: "780px"
-  roleplay-card-narration:
-    typography: "{typography.narration}"
-  roleplay-card-token:
-    size: "72px"
-  roleplay-card-token-several:
-    size: "56px"
+  roleplay-card-portrait:
+    rounded: "{rounded.portrait}"
+    size: "50px"
   roleplay-card-name:
     typography: "{typography.character-name}"
   roleplay-card-name-several:
@@ -70,7 +64,7 @@ The mood is unobtrusive, trustworthy and period-faithful. Unobtrusive: the GM us
 
 The rejected references are Ask A Roll v0.2.0's portrait grid and checkbox grid of every roll, and any colour or font that belongs to the module rather than to Foundry or `wfrp4e`.
 
-**The Roleplay card.** A player may get a second card, the Roleplay card, instead of the Ledger card while the GM's world setting "Roleplay cards for players" is on: a Roll Request read as a moment in the scene, not a ledger. It keeps every rule here, with the one exception three of them name: it may draw `wfrp4e`'s own art, font variables and shadow, but nothing of the module's own. Its character comes from the host alone: the GM's own words on `wfrp4e`'s read-aloud paper, the characters' tokens as they stand on the scene, and the system's heading levels, which `wfrp4e`'s classic chat font draws in Caslon Antique small caps for one character, or for the Test line above several, and Caslon Pro for the several names. "The Quiet Ledger" still governs the GM's surfaces, and GMs always get the Ledger card.
+**The Roleplay card.** A player may get a second card, the Roleplay card, instead of the Ledger card while the GM's world setting "Roleplay cards for players" is on: a Roll Request read as a moment in the scene, not a ledger. It keeps every rule here. Its character comes from the host alone: the GM's own words, the characters' portraits, and the system's heading levels, which `wfrp4e`'s classic chat font draws in Caslon Antique small caps for one character, or for the Test line above several, and Caslon Pro for the several names. "The Quiet Ledger" still governs the GM's surfaces, and GMs always get the Ledger card.
 
 **Key Characteristics:**
 - No palette and no fonts of its own: every colour and face resolves to a Foundry or `wfrp4e` variable at runtime.
@@ -95,7 +89,7 @@ The module defines no colours of its own. The values below are Foundry 14.371's 
 - **Secondary Text** (`text-secondary-light` in the light theme, `text-secondary-dark` in the dark one; Foundry `--color-text-secondary`): the owner line under each Participant's name. Everything else inherits Foundry's or `wfrp4e`'s primary text colour.
 
 ### Named Rules
-**The Borrowed Palette Rule.** Every colour in module CSS is a `var(--color-…)` from Foundry. A hex value, an `rgb()` value or a module-defined colour variable in `src/styles/` is a defect. On the Roleplay card alone, the narration may also draw `wfrp4e`'s own art, its read-aloud paper, with its shadow in Foundry's `--color-shadow-dark`, never an image or colour of the module's own.
+**The Borrowed Palette Rule.** Every colour in module CSS is a `var(--color-…)` from Foundry. A hex value, an `rgb()` value or a module-defined colour variable in `src/styles/` is a defect.
 
 **The Icon Carries Colour Rule.** A status colour goes on the `<i>` only, never on the text beside it. The text keeps its theme contrast, and the icon is a redundant cue. Level Warning Amber and Level Success Green fall under 3:1 on the card in both themes, down to 1.7:1 and 2.1:1 against the parchment's lightest pixels, which is acceptable only because the text, not the icon, carries the meaning.
 
@@ -111,12 +105,11 @@ The module defines no colours of its own. The values below are Foundry 14.371's 
 - **Body** (`--font-size-14`, 0.875rem): rows, labels, controls, note. Set by Foundry, not by the module.
 - **Card name** (bold, inherited size): the Participant's name in each card row, so the eye finds the person first. A Draft's first line in the Manager window, what it asks for, is bold for the same reason.
 - **Label** (`--font-size-12`, 0.75rem, Secondary Text): the owner line under a Participant, as in "No player owner".
-- **Character name** (the host's `h3`): a character's name on the Roleplay card. In Foundry's dark theme with `wfrp4e`'s classic chat font, the system draws it in Caslon Antique small caps, bold, at 1.7em. In the light theme, or with the classic font off, it is Foundry's `h3`, Signika at `--font-h3-size`. The module only zeroes its margin, clamps it to two lines and balances its lines (`text-wrap: balance`).
-- **Narration** (inherited, `--font-size-16`): the GM's note on the Roleplay card's paper. Under `wfrp4e`'s classic chat font outside the light theme, in the sidebar chat and the notifications, it takes the system's `--header-font`, Caslon Antique; in the light theme, with the readable font, and in the chat popout it keeps Foundry's Signika, as the names do. It is the one place module CSS sets a `font-family`, and only to a `wfrp4e` variable.
-- **Character name, several** (the host's `h4`): each of several characters on the Roleplay card, one step under the Test line's `h3`, so none stands out and the outline skips no level. Under the classic chat font it is Caslon Pro bold at 1.2em, else Foundry's `h4`, Signika at `--font-h4-size`. The same zeroed margin, two-line clamp and balanced lines, as the Test line's `h3` above them has.
+- **Character name** (the host's `h3`): a character's name on the Roleplay card. In Foundry's dark theme with `wfrp4e`'s classic chat font, the system draws it in Caslon Antique small caps, bold, at 1.7em. In the light theme, or with the classic font off, it is Foundry's `h3`, Signika at `--font-h3-size`. The module only zeroes its margin and clamps it to two lines.
+- **Character name, several** (the host's `h4`): each of several characters on the Roleplay card, one step under the Test line's `h3`, so none stands out and the outline skips no level. Under the classic chat font it is Caslon Pro bold at 1.2em, else Foundry's `h4`, Signika at `--font-h4-size`. The same zeroed margin and two-line clamp.
 
 ### Named Rules
-**The Inherited Type Rule.** Module CSS may set `font-weight` and `font-size: var(--font-size-…)`, never `font-family`. The one exception is the Roleplay card's narration, which takes `wfrp4e`'s `var(--header-font)` where the system's classic chat font sets the names in Caslon (the sidebar chat and the notifications, outside the light theme), never a face of the module's own.
+**The Inherited Type Rule.** Module CSS may set `font-weight` and `font-size: var(--font-size-…)`, never `font-family`.
 
 **The Two-Line Name Rule.** A long Participant name wraps to at most two lines (`line-clamp: 2`, `overflow-wrap: anywhere`). It never truncates to one line and never pushes the Remove button out of its row.
 
@@ -130,7 +123,7 @@ The module defines no colours of its own. The values below are Foundry 14.371's 
 
 **Card.** A vertical flex column with 0.5rem gaps: header, rows, summary, then the GM's actions (Roll for NPCs, Remind all, Edit, Duplicate, Reveal now, Cancel) in a wrapping flex row aligned to the end, with 0.5rem gaps. Each row is a two-column grid: the name and status on top, then, for a GM, the Offline mark under the name, then one line per Requested Roll (its label, outcome and Rerolled mark, then its Prompt button and, for a GM, its Reset button), then, for a GM, the Remind and Excuse buttons in a wrapping flex row aligned to the end. Gaps are 0.25rem vertically and 0.5rem horizontally. The summary is a wrapping flex row with the overall status on the left and the tally on the right: the Tests' count, then one line per Dice Roll with its totals, highest first.
 
-**Roleplay card.** A vertical flex column with 0.5rem gaps: the narration, the character, then the Ledger card's summary unchanged. The narration is the GM's note, which wraps and is never clamped, or else "All eyes turn to {names}.", naming only the Participants the player sees, set on `wfrp4e`'s paper inside a 1rem transparent border that the paper's `border-image` fills. The character is a grid with named areas: its token spanning its height on the left, 72px, the height of its three rows, then the name, the Test ("Perception Test, Hard (-20)"), or with several Requested Rolls the Completion Rule's wording ("Roll one of these"), and a wrapping flex row. That row starts with the status; one Requested Roll's marks and, for its owners, its Prompt join it, while several each take a full line of their own, the roll's label first. Everything after the status or the label keeps to the end of the line, even wrapped: the Prompt, and once the roll is made the Outcome in its place with its Rerolled mark. Gaps are 0.25rem vertically and 0.5rem horizontally in the character's grid and inside a roll's line. The row's own gaps are 0.5rem, so each roll's line reads as one group. The character is an `li` with `tabindex="-1"` and the Participant's uuid, as a Ledger card's row is, so the focus can come to it. With several characters, the Test line moves out of them to follow the narration once, as an `h3`, and the characters are a flex column 0.5rem apart. Each keeps the same grid without its Test row: the name, then the status line, beside a 56px token, the height of those two rows. At the chat sidebar's width that is two lines a character for one Requested Roll, the status and Prompt on the second, and several rolls still take a line each under the status. With no character to show, there is no list: the narration, if any, and the Test line lead to the summary.
+**Roleplay card.** A vertical flex column with 0.5rem gaps: the narration, the character, then the Ledger card's summary unchanged. The narration is the GM's note, which wraps and is never clamped, or else "All eyes turn to {names}.", naming only the Participants the player sees. The character is a grid with named areas: a 50px portrait spanning its height on the left, then the name, the Test ("Perception Test, Hard (-20)"), or with several Requested Rolls the Completion Rule's wording ("Roll one of these"), and a wrapping flex row. That row starts with the status; one Requested Roll's marks and, for its owners, its Prompt join it, while several each take a full line of their own, the roll's label first. Everything after the status or the label keeps to the end of the line, even wrapped: the Prompt, and once the roll is made the Outcome in its place with its Rerolled mark. Gaps are 0.25rem vertically and 0.5rem horizontally in the character's grid and inside a roll's line. The row's own gaps are 0.5rem, so each roll's line reads as one group. The character is an `li` with `tabindex="-1"` and the Participant's uuid, as a Ledger card's row is, so the focus can come to it. With several characters, the Test line moves out of them to follow the narration once, as an `h3`, and the characters are a flex column 0.5rem apart. Each keeps the same grid without its Test row: the name, then the status line, beside its portrait. At the chat sidebar's width that is two lines a character for one Requested Roll, the status and Prompt on the second, and several rolls still take a line each under the status. With no character to show, there is no list: the narration, if any, and the Test line lead to the summary.
 
 **Manager window.** A 400px resizable window titled "Roll Requests", opened from the token controls beside the composer's button. Under the "Open Roll Requests" heading and its count, each Open Roll Request is its card as the GM sees it, closed by a wrapping flex row with its progress ("2 of 4 Done") on the left and "Show in chat" on the right. Entries are 1rem apart, in chat order, with no frame of their own, and the card title steps down to `--font-size-20` under the window's own headings. The content is Foundry's `standard-form`, which puts 1rem between the two sections. Under them, the "Drafts" heading and its count list the GM's Drafts in the order they were first saved. Each Draft is plain lines: what it asks for in bold, as the card's title would name it, then its note if it has one, then a users icon and its Participants. The same wrapping row closes it, with Open, Send and Delete. An empty list shows a Foundry `hint` that says how to fill it. The window grows with the list up to 90% of the screen's height, then scrolls. Focus starts on the first button, and stays in place when the list redraws: on the same control, or else on the first button of its entry or of the entry now in its place. An unbound key opens the window too, and brings the focus back to where it was, since Tab can't reach the token controls from the canvas.
 
@@ -138,13 +131,13 @@ The module defines no colours of its own. The values below are Foundry 14.371's 
 
 ## Elevation & Depth
 
-The module adds no depth of its own. The composer's window frame, shadow and backdrop are Foundry's ApplicationV2 chrome, and the card's frame is `wfrp4e`'s chat message. The module never adds a `box-shadow`, `backdrop-filter` or layered surface, and it shows hierarchy with grid structure and weight alone. The one raised surface is borrowed: the Roleplay card's narration lies on `wfrp4e`'s read-aloud paper, `filter: drop-shadow(0 0 3px var(--color-shadow-dark))`, as the system draws it in its journals.
+The module adds no depth. The composer's window frame, shadow and backdrop are Foundry's ApplicationV2 chrome, and the card's frame is `wfrp4e`'s chat message. The module never adds a `box-shadow`, `backdrop-filter` or layered surface, and it shows hierarchy with grid structure and weight alone.
 
-**The No Extra Layer Rule.** A module element never draws a background, border or shadow of its own. Grouping comes from Foundry's `fieldset` and the host frame. The one exception is the Roleplay card's narration, which draws `wfrp4e`'s read-aloud paper and its drop-shadow as the system's `blockquote.parchment` does, without the wax seal, and nothing of the module's own.
+**The No Extra Layer Rule.** A module element never draws a background, border or shadow of its own. Grouping comes from Foundry's `fieldset` and the host frame.
 
 ## Shapes
 
-All shapes come from the host: Foundry's buttons and inputs, and `wfrp4e`'s chat button, which is a plain 4px-rounded outline in the light theme and a blue gradient with a ridged gold border in the dark one. The module's shape decisions are two. The composer's 36px portrait is gently rounded (4px radius, `object-fit: cover`, no border): it removes the frame Foundry draws on images, so the portrait reads as a face, not a tile. The Roleplay card's token has no shape of its own: drawn whole (`object-fit: contain`, no radius, no border), its own ring and a popout figure breaking out of it are the shape, 72px for one character and 56px for each of several. The narration's torn edge is `wfrp4e`'s paper.
+All shapes come from the host: Foundry's buttons and inputs, and `wfrp4e`'s chat button, which is a plain 4px-rounded outline in the light theme and a blue gradient with a ridged gold border in the dark one. The module's one shape decision is a gently rounded portrait (4px radius, `object-fit: cover`, no border). It removes the frame Foundry draws on images, so the portrait reads as a face, not a tile: 36px in the composer, and 50px on the Roleplay card, the size `wfrp4e` gives its own chat portraits.
 
 ## Components
 
@@ -178,12 +171,12 @@ Each row of the Ledger card holds the bold name, a status mark (hourglass for Pe
 
 ### Roleplay Card
 What a player gets for every Roll Request while the GM's "Roleplay cards for players" is on, whatever the Participants they see: one, several, or only NPCs. Every card a GM sees, Assistant GMs included, is the Ledger card. One function, `cardKind`, makes that choice, so later cards can widen it. The card's root keeps the Ledger card's `ask-for-rolls card` classes, adding `roleplay`, so the status colours and the light-theme dimming of a disabled Prompt apply.
-- **Narration** (`p.card-narration`): the GM's note, or "All eyes turn to Amris Emberfell, Else Sigloben, and Gunnar Hrolfsson.", the names in the language's list format, never an NPC's. With no note and only NPCs to see, there is none. It carries the voice on `wfrp4e`'s read-aloud paper: the system's `blockquote.parchment` sheet without its wax seal, at `--font-size-16`, in Caslon Antique (`--header-font`) under the classic chat font in the sidebar chat and the notifications. No italic, and nothing of the module's own.
-- **Test line** (`h3.card-title`, as on the Ledger card): with several characters, or none, the Test, or the Completion Rule's wording, once for the card, under the narration, its lines balanced.
-- **Character** (`li.card-character`): the token (`img.character-token`, `alt=""`, decorative, since its name is beside it): the placed token's image for an unlinked token's actor, else the prototype token's, else the portrait for a random-image wildcard or no image (`tokenImage`), 72px for one character and 56px for each of several, the name as a heading so a screen reader moves between characters (Two-Line Name Rule), an `h3` for one character, with the Test line (`p.character-test`) under it, or an `h4` for each of several (`_card-character.hbs`), then the status mark, the Outcome marks and the Prompt. Several characters keep the GM's order and the same weight: the player's own differ only by their Prompts and the marks Outcome Visibility gives a Responder. The Prompt is the Ledger card's own `chat-button prompt`, drawn only for the character's owners. A deleted actor shows no token.
+- **Narration** (`p.card-narration`): the GM's note, or "All eyes turn to Amris Emberfell, Else Sigloben, and Gunnar Hrolfsson.", the names in the language's list format, never an NPC's. With no note and only NPCs to see, there is none. It carries the voice: no italic, no frame, no font of its own.
+- **Test line** (`h3.card-title`, as on the Ledger card): with several characters, or none, the Test, or the Completion Rule's wording, once for the card, under the narration.
+- **Character** (`li.card-character`): the portrait (`alt=""`, decorative, since its name is beside it), the name as a heading so a screen reader moves between characters (Two-Line Name Rule), an `h3` for one character, with the Test line (`p.character-test`) under it, or an `h4` for each of several (`_card-character.hbs`), then the status mark, the Outcome marks and the Prompt. Several characters keep the GM's order and the same weight: the player's own differ only by their Prompts and the marks Outcome Visibility gives a Responder. The Prompt is the Ledger card's own `chat-button prompt`, drawn only for the character's owners. A deleted actor shows no portrait.
 - **States:** the Ledger card's marks, shared through one partial, in the card's layout. Pending (hourglass), with "1 of 2" under *all*; Done; Excused (user-slash), with why when its actor was deleted or lost its owner; Cancelled (ban). A Requested Roll once made shows its Outcome, or eye-slash "Rolled" where Sealed, Private or GM-only hides it, where its Prompt was (`roleplayView`), so a Reset that clears it brings the Prompt back. A roll the character can't make as asked keeps its Prompt disabled, beside the composer's ban or warning mark. Prompts that can no longer act stay disabled, as on the Ledger card, and the focus moves to the `li` once the character has nothing left to roll.
 - **Foot:** the Ledger card's summary, status and tally, shared through one partial.
-It is not the rejected portrait grid: one token per character called on, in a list, never a grid of every roll.
+It is not the rejected portrait grid: one portrait per character called on, in a list, never a grid of every roll.
 
 ### Status Mark
 A Font Awesome solid icon (`inert`) followed by localized text, in one span classed `status-<state>`, `outcome-<result>`, `check-<untrained|cannot>` or `offline`. The icon takes Level Success Green, Level Warning Amber or Level Error Red, and the text stays in the theme colour. Excused, Offline, Rerolled and a Dice Roll's total keep the text colour on their icon, since none is a success or a failure.
@@ -196,7 +189,6 @@ A Font Awesome solid icon (`inert`) followed by localized text, in one span clas
 - **Do** show every status as an `inert` icon plus localized text, coloured on the icon only.
 - **Do** keep spacing to 0.25rem, 0.5rem and 1rem.
 - **Do** give a character's name on the Roleplay card the host's `h3`, or `h4` for each of several under the Test's `h3`, so `wfrp4e` draws it, never a face of the module's own.
-- **Do** show a character on the Roleplay card as its token, whole (`object-fit: contain`, no radius, no border, so a popout figure breaks out of its ring), at the height of its rows: 72px for one, 56px for each of several.
 - **Do** lay out rows with CSS Grid and named areas, and stack the composer below a 600px container width.
 - **Do** check every change in both of Foundry's themes.
 - **Do** stop the module's window animations under `prefers-reduced-motion`, which Foundry ignores.
@@ -206,5 +198,5 @@ A Font Awesome solid icon (`inert`) followed by localized text, in one span clas
 - **Don't** build a portrait grid or a checkbox grid of every roll, as Ask A Roll v0.2.0 did.
 - **Don't** split the composer into tabs or a wizard.
 - **Don't** convey status by colour alone, or colour the status text itself.
-- **Don't** add shadows, backgrounds, borders or motion beyond what Foundry and `wfrp4e` already draw. The Roleplay card's narration alone borrows `wfrp4e`'s read-aloud paper and its shadow.
+- **Don't** add shadows, backgrounds, borders or motion beyond what Foundry and `wfrp4e` already draw.
 - **Don't** restyle Foundry's or `wfrp4e`'s buttons. The only override is the light-theme dimming of a disabled Prompt.

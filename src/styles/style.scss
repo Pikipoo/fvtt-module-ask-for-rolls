@@ -6,10 +6,6 @@ $spacing-xs: 0.25rem;
 $spacing-sm: 0.5rem;
 $spacing-md: 1rem;
 
-// A Roleplay card's token: the height of a character's rows beside it, two for each of several, three for one.
-$token-size: 56px;
-$token-size-highlighted: 72px;
-
 .ask-for-rolls {
   box-sizing: border-box;
 
@@ -48,7 +44,8 @@ $token-size-highlighted: 72px;
   }
 
   // Without Foundry's frame on images, a portrait reads as a face, not a tile.
-  .participant img {
+  .participant img,
+  .character-portrait {
     border: none;
     border-radius: 4px;
     object-fit: cover;
@@ -344,31 +341,22 @@ $token-size-highlighted: 72px;
     align-items: end;
   }
 
-  // The Roleplay card's narration, on wfrp4e's read-aloud paper: its `blockquote.parchment` sheet, without the wax
-  // seal (wfrp4e.css:4125-4132). Its edge is narrower than the journals' 25px, for the chat's width.
-  .card-narration {
-    border: $spacing-md solid transparent;
-    border-image: url("../../systems/wfrp4e/ui/backgrounds/stamp-background.webp") 150 fill;
-    filter: drop-shadow(0 0 3px var(--color-shadow-dark));
-    font-size: var(--font-size-16);
-  }
-
-  // A Roleplay card's character: its token beside its name, its Test line when highlighted, then its state.
+  // A Roleplay card's character: its portrait beside its name, its Test line when highlighted, then its state.
   .card-character {
     display: grid;
     grid-template-columns: auto 1fr;
     grid-template-areas:
-      "token name"
-      "token test"
-      "token state";
+      "portrait name"
+      "portrait test"
+      "portrait state";
     gap: $spacing-xs $spacing-sm;
     align-items: center;
 
     // Several characters, or none, share the card's Test line, so each has only its name, then its state.
     &:not(:has(.character-test)) {
       grid-template-areas:
-        "token name"
-        "token state";
+        "portrait name"
+        "portrait state";
     }
   }
 
@@ -410,19 +398,9 @@ $token-size-highlighted: 72px;
     }
   }
 
-  // The token whole, as on the scene: a popout figure breaks out of its ring, so nothing crops or frames it.
-  .character-token {
-    grid-area: token;
+  .character-portrait {
+    grid-area: portrait;
     align-self: start;
-    inline-size: $token-size;
-    block-size: $token-size;
-    border: none;
-    object-fit: contain;
-  }
-
-  .card-character:has(.character-test) .character-token {
-    inline-size: $token-size-highlighted;
-    block-size: $token-size-highlighted;
   }
 
   .character-name {
@@ -430,21 +408,8 @@ $token-size-highlighted: 72px;
     margin: 0;
   }
 
-  // The Roleplay card's headings break evenly, so a difficulty's "(-20)" or a surname never stands alone on a line.
-  &.roleplay :is(.card-title, .character-name) {
-    text-wrap: balance;
-  }
-
   .character-test {
     grid-area: test;
-  }
-}
-
-// Where wfrp4e's classic chat font sets the names in Caslon, the narration takes its header face. It does not reach the
-// chat popout or the light theme, where the names keep Foundry's face.
-#interface:not(.theme-light) :is(#sidebar, #chat-notifications).classic-font {
-  .ask-for-rolls.card .card-narration {
-    font-family: var(--header-font);
   }
 }
 
