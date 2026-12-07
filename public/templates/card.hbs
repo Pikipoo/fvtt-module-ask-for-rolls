@@ -10,7 +10,7 @@
     {{/each}}
   </ul>
 
-  {{> "modules/ask-for-rolls/templates/partials/_card-summary.hbs" this}}
+  {{> "modules/ask-for-rolls/templates/partials/_card-summary.hbs" status=status tally=tally}}
 
   {{#if canDuplicate}}
   {{> "modules/ask-for-rolls/templates/partials/_card-actions.hbs" this}}

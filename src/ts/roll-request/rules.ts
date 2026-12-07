@@ -726,36 +726,31 @@ export function view(state: RollRequest, viewer: Viewer, outcomes: Outcomes): Ro
   };
 }
 
-/** The GM's ledger card, or the roleplay card that players may get instead. */
+/** The GM's Ledger card, or the Roleplay card that players may get instead. */
 export type CardKind = "ledger" | "roleplay";
 
-/** Which card a viewer gets: GMs always get the ledger, players the roleplay card while the GM's setting is on. */
+/** Which card a viewer gets: GMs always the Ledger card, players the Roleplay card while the GM's setting is on. */
 export function cardKind(viewer: Viewer, roleplayCards: boolean): CardKind {
   return viewer.isGM || !roleplayCards ? "ledger" : "roleplay";
 }
 
-/**
- * What a roleplay card shows of a view: a Requested Roll once made shows its Outcome, or that it was rolled, where its
- * Prompt was.
- */
+/** What a Roleplay card shows of a view: a made Requested Roll's Outcome, or "Rolled", where its Prompt was. */
 export function roleplayView(shown: RollRequestView): RollRequestView {
   const rows = shown.rows.map((row) => ({
     ...row,
-    rolls: row.rolls.map(({ prompt, ...entry }) =>
-      entry.outcome || entry.rolled || !prompt ? entry : { ...entry, prompt },
-    ),
+    rolls: row.rolls.map((entry) => (entry.outcome || entry.rolled ? { ...entry, prompt: undefined } : entry)),
   }));
   return { ...shown, rows };
 }
 
-/**
- * What leads a roleplay card: the GM's note, else the names of the characters called on that the viewer sees, else
- * nothing, and the Test line leads.
- */
-export function narration(state: RollRequest, viewer: Viewer): { note: string } | { names: string[] } | undefined {
-  if (state.note) return { note: state.note };
+/** What leads a Roleplay card, by its kind: the GM's note, or the names of the characters called on. */
+export type Narration = { kind: "note"; note: string } | { kind: "names"; names: string[] };
+
+/** A Roleplay card's narration: the GM's note, else the characters the viewer sees, else none: the Test line leads. */
+export function cardNarration(state: RollRequest, viewer: Viewer): Narration | undefined {
+  if (state.note) return { kind: "note", note: state.note };
   const names = seenParticipants(state, viewer).map((p) => p.name);
-  return names.length ? { names } : undefined;
+  return names.length ? { kind: "names", names } : undefined;
 }
 
 /** The Participants whose rows the viewer sees, in the GM's order. */

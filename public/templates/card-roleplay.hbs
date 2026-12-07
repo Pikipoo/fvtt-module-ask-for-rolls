@@ -1,33 +1,16 @@
-{{!-- A player's card (cardKind): the GM's words, then the characters called on, then the ledger's foot. One character
-      seen is highlighted, under the system's display heading; several share the card's Test line, with the same weight. --}}
+{{!-- The Roleplay card (cardKind): the Test line goes under the one character's name, else heads the characters. --}}
 <section class="ask-for-rolls card roleplay">
-  {{#if narration}}<p class="card-narration">{{narration}}</p>{{/if}}
-  {{#unless highlight}}<p class="card-test">{{title}}</p>{{/unless}}
+  {{#if narrationText}}<p class="card-narration">{{narrationText}}</p>{{/if}}
+  {{#unless isHighlighted}}<h3 class="card-title">{{title}}</h3>{{/unless}}
 
   {{#if rows.length}}
   <ul class="card-characters">
     {{#each rows}}
-    {{!-- The focus comes to the character once it has nothing left to roll (focus.ts). --}}
-    <li class="card-character" data-participant="{{uuid}}" tabindex="-1">
-      {{#if img}}<img class="character-portrait" src="{{img}}" alt="" width="50" height="50">{{/if}}
-      {{#if ../highlight}}
-      <h3 class="character-name">{{name}}</h3>
-      <p class="character-test">{{../title}}</p>
-      {{else}}
-      <h4 class="character-name">{{name}}</h4>
-      {{/if}}
-      <div class="character-state">
-        {{#each marks}}
-        {{> "modules/ask-for-rolls/templates/partials/_status-mark.hbs" this}}
-        {{/each}}
-        {{#each rolls}}
-        {{> "modules/ask-for-rolls/templates/partials/_card-roll.hbs" this participant=../uuid}}
-        {{/each}}
-      </div>
-    </li>
+    {{> "modules/ask-for-rolls/templates/partials/_card-character.hbs" this
+        isHighlighted=../isHighlighted test=../title}}
     {{/each}}
   </ul>
   {{/if}}
 
-  {{> "modules/ask-for-rolls/templates/partials/_card-summary.hbs" this}}
+  {{> "modules/ask-for-rolls/templates/partials/_card-summary.hbs" status=status tally=tally}}
 </section>

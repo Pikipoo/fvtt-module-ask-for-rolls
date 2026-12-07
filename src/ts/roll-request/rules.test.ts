@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import {
   apply,
   cardKind,
+  cardNarration,
   cardWhisper,
   checkRolls,
   dialogFields,
@@ -13,7 +14,6 @@ import {
   lockedFields,
   lostReason,
   messageMode,
-  narration,
   notices,
   refusal,
   revealedMessages,
@@ -2092,11 +2092,11 @@ describe("the Roll for NPCs control", () => {
 });
 
 describe("which card a viewer gets", () => {
-  test("is the ledger for a GM, even with roleplay cards on", () => {
+  test("is the Ledger card for a GM, even with Roleplay cards on", () => {
     expect(cardKind(gm, true)).toBe("ledger");
   });
 
-  test("is the ledger for a player while roleplay cards are off", () => {
+  test("is the Ledger card for a player while Roleplay cards are off", () => {
     expect(cardKind(ingridsPlayer, false)).toBe("ledger");
   });
 
@@ -2104,29 +2104,30 @@ describe("which card a viewer gets", () => {
   test.each([
     ["some of its Participants", ingridsPlayer],
     ["none of its Participants", { isGM: false, user: "player3", owned: [] } satisfies Viewer],
-  ])("is the roleplay card for a player who owns %s while roleplay cards are on", (_, player) => {
+  ])("is the Roleplay card for a player who owns %s while Roleplay cards are on", (_, player) => {
     expect(cardKind(player, true)).toBe("roleplay");
   });
 });
 
-describe("the narration of a roleplay card", () => {
+describe("the narration of a Roleplay card", () => {
   test("is the GM's note", () => {
-    expect(narration({ ...request, note: "Something stirs in the reeds." }, ingridsPlayer)).toEqual({
+    expect(cardNarration({ ...request, note: "Something stirs in the reeds." }, ingridsPlayer)).toEqual({
+      kind: "note",
       note: "Something stirs in the reeds.",
     });
   });
 
   test("without a note, names the Participants the viewer can see, never an NPC", () => {
     const withNpc = { ...request, participants: [request.participants[0]!, goblin, request.participants[1]!] };
-    expect(narration(withNpc, brunosPlayer)).toEqual({ names: ["Ingrid", "Bruno"] });
+    expect(cardNarration(withNpc, brunosPlayer)).toEqual({ kind: "names", names: ["Ingrid", "Bruno"] });
   });
 
   test("without a note, is nothing when the viewer sees only NPCs, so the Test line leads", () => {
-    expect(narration({ ...request, participants: [goblin] }, brunosPlayer)).toBeUndefined();
+    expect(cardNarration({ ...request, participants: [goblin] }, brunosPlayer)).toBeUndefined();
   });
 });
 
-describe("a Requested Roll on a roleplay card", () => {
+describe("a Requested Roll on a Roleplay card", () => {
   const alone: RollRequest = { ...request, participants: [request.participants[0]!] };
   const rolls = (state: RollRequest) => roleplayView(view(state, ingridsPlayer, outcomes)).rows[0]?.rolls;
 

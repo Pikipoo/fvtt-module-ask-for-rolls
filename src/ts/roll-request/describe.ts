@@ -1,11 +1,19 @@
 import {
   isItemTest,
   type ItemTest,
+  type Narration,
   type RequestedRoll,
   type RollCheck,
   type RollRequest,
   type RollView,
 } from "./rules";
+
+/** A Roleplay card's narration as it reads: the GM's note, or "All eyes turn to Amris, Else and Gunnar." */
+export function describeNarration(narration: Narration): string {
+  if (narration.kind === "note") return narration.note;
+  const names = game.i18n.getListFormatter({ type: "conjunction" }).format(narration.names);
+  return game.i18n.format("ask-for-rolls.card.allEyes", { names });
+}
 
 /** Names the Requested Rolls: "A or B" under *any*, "A and B" under *all*. */
 export function describeRolls(request: RollRequest): string {

@@ -4,13 +4,20 @@ import { moduleId } from "../constants";
 import { askConfirm } from "../dialogs";
 import { holdFocus } from "../focus";
 import { readRequest } from "./card-message";
-import { describeCheck, describeOutcome, describeRoll, describeRolls, type StatusMark } from "./describe";
+import {
+  describeCheck,
+  describeNarration,
+  describeOutcome,
+  describeRoll,
+  describeRolls,
+  type StatusMark,
+} from "./describe";
 import { launch } from "./launcher";
 import { updateCard } from "./recorder";
 import { readMark, readOutcome } from "./roll-message";
 import {
   cardKind,
-  narration,
+  cardNarration,
   roleplayView,
   rollsForNpcs,
   view,
@@ -33,7 +40,9 @@ const cardTemplate: Record<CardKind, string> = {
 /** The cards' templates and their partials: a card is drawn once they are all compiled. */
 const cardTemplates = [
   ...Object.values(cardTemplate),
-  ...["card-row", "card-roll", "card-actions", "card-summary", "status-mark"].map(partial),
+  ...["card-row", "card-character", "card-state", "card-roll", "card-actions", "card-summary", "status-mark"].map(
+    partial,
+  ),
 ];
 
 function partial(name: string): string {
@@ -110,7 +119,7 @@ export function refreshCards(user: User.Implementation): void {
   redrawCards();
 }
 
-/** Draws every card in the log again, as when the GM turns the roleplay cards on or off. */
+/** Draws every card in the log again, as when the GM turns Roleplay cards on or off. */
 export function redrawCards(): void {
   for (const message of game.messages) {
     // Redrawing a card that the log has not drawn would add it to the log (Foundry 14.371 chat.mjs:1395-1411).
@@ -185,20 +194,15 @@ export function currentViewer(request: RollRequest): Viewer {
 
 function cardContext(request: RollRequest, viewer: Viewer, kind: CardKind) {
   // The roll messages reach every client (the server does not filter whispers): `view` decides what shows.
-  const seen = view(request, viewer, readOutcomes(request));
-  const shown = kind === "roleplay" ? roleplayView(seen) : seen;
-  const several = request.rolls.length > 1;
+  const shown = view(request, viewer, readOutcomes(request));
+  return kind === "roleplay" ? roleplayContext(request, viewer, roleplayView(shown)) : ledgerContext(request, shown);
+}
+
+function ledgerContext(request: RollRequest, shown: RollRequestView) {
   const { canCancel, canEdit, canDuplicate, canRemindAll, canReveal, rollForNpcs } = shown;
   return {
-    // Several Requested Rolls are named on each row, so the title states the Completion Rule.
-    title: several ? game.i18n.localize(`ask-for-rolls.card.${request.completion}`) : describeRolls(request),
+    ...sharedContext(request, shown),
     note: request.note,
-    narration: narrate(request, viewer),
-    // The roleplay card highlights the one character a player sees; several share the card with the same weight.
-    highlight: shown.rows.length === 1,
-    rows: shown.rows.map((row) => rowContext(row, several)),
-    status: statusMark(shown.status),
-    tally: tallyLines(shown),
     canCancel,
     canEdit,
     canDuplicate,
@@ -208,12 +212,29 @@ function cardContext(request: RollRequest, viewer: Viewer, kind: CardKind) {
   };
 }
 
-/** The roleplay card's lead: the GM's note, or "All eyes turn to Amris, Else and Gunnar.", or none. */
-function narrate(request: RollRequest, viewer: Viewer): string | undefined {
-  const lead = narration(request, viewer);
-  if (!lead || "note" in lead) return lead?.note;
-  const names = game.i18n.getListFormatter({ type: "conjunction" }).format(lead.names);
-  return game.i18n.format("ask-for-rolls.card.allEyes", { names });
+function roleplayContext(request: RollRequest, viewer: Viewer, shown: RollRequestView) {
+  const shared = sharedContext(request, shown);
+  const narration = cardNarration(request, viewer);
+  return {
+    ...shared,
+    narrationText: narration && describeNarration(narration),
+    // The one character a player sees is highlighted; several, or none, share the card's Test line.
+    isHighlighted: shown.rows.length === 1,
+    // A deleted actor has no portrait.
+    rows: shared.rows.map((row) => ({ ...row, img: actorOf(row.uuid)?.img })),
+  };
+}
+
+/** What both cards show: the Test line, the Participants' rows, and the foot. */
+function sharedContext(request: RollRequest, shown: RollRequestView) {
+  const several = request.rolls.length > 1;
+  return {
+    // Several Requested Rolls are named on each row, so the title states the Completion Rule.
+    title: several ? game.i18n.localize(`ask-for-rolls.card.${request.completion}`) : describeRolls(request),
+    rows: shown.rows.map((row) => rowContext(row, several)),
+    status: statusMark(shown.status),
+    tally: tallyLines(shown),
+  };
 }
 
 function rowContext(row: RowView, several: boolean) {
@@ -221,8 +242,6 @@ function rowContext(row: RowView, several: boolean) {
   return {
     uuid,
     name,
-    // The roleplay card's portrait. A deleted actor has none.
-    img: actorOf(uuid)?.img,
     marks: [statusMark(row.status, row), ...(row.offline ? [offlineMark()] : [])],
     rolls: row.rolls.map((entry) => rollContext(entry, name, several)),
     canExcuse,

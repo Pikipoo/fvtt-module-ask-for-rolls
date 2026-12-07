@@ -1,0 +1,13 @@
+{{!-- The focus comes to the character once it has nothing left to roll (focus.ts). --}}
+<li class="card-character" data-participant="{{uuid}}" tabindex="-1">
+  {{#if img}}<img class="character-portrait" src="{{img}}" alt="" width="50" height="50">{{/if}}
+  {{#if isHighlighted}}
+  <h3 class="character-name">{{name}}</h3>
+  <p class="character-test">{{test}}</p>
+  {{else}}
+  <h4 class="character-name">{{name}}</h4>
+  {{/if}}
+  <div class="character-state">
+    {{> "modules/ask-for-rolls/templates/partials/_card-state.hbs" this}}
+  </div>
+</li>

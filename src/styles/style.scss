@@ -42,6 +42,25 @@ $spacing-md: 1rem;
   .formula-error i {
     color: var(--color-level-error);
   }
+
+  // Without Foundry's frame on images, a portrait reads as a face, not a tile.
+  .participant img,
+  .character-portrait {
+    border: none;
+    border-radius: 4px;
+    object-fit: cover;
+  }
+
+  // The Two-Line Name Rule.
+  .participant-name,
+  .character-name {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+  }
 }
 
 .ask-for-rolls.composer {
@@ -100,27 +119,12 @@ $spacing-md: 1rem;
     gap: $spacing-sm;
     align-items: center;
     padding-block: $spacing-xs;
-
-    img {
-      border: none;
-      border-radius: 4px;
-      object-fit: cover;
-    }
   }
 
   .participant-details {
     display: flex;
     flex-direction: column;
     min-inline-size: 0;
-  }
-
-  .participant-name {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    overflow: hidden;
-    overflow-wrap: anywhere;
   }
 
   .participant-owners {
@@ -271,7 +275,6 @@ $spacing-md: 1rem;
   .card-title,
   .card-note,
   .card-narration,
-  .card-test,
   .character-test {
     margin: 0;
   }
@@ -338,9 +341,7 @@ $spacing-md: 1rem;
     align-items: end;
   }
 
-  // A player's roleplay card: the portrait beside the name, which takes wfrp4e's display heading, the Test, then the
-  // status, the Requested Roll's Outcome and its Prompt at the end of the line, wrapping where the sidebar is narrow.
-  // Several Requested Rolls follow the Completion Rule's wording, under the status, one named line each.
+  // A Roleplay card's character: its portrait beside its name, its Test line when highlighted, then its state.
   .card-character {
     display: grid;
     grid-template-columns: auto 1fr;
@@ -351,7 +352,7 @@ $spacing-md: 1rem;
     gap: $spacing-xs $spacing-sm;
     align-items: center;
 
-    // Several characters share the card's Test line, so each has only its name, then its status and Prompt.
+    // Several characters, or none, share the card's Test line, so each has only its name, then its state.
     &:not(:has(.character-test)) {
       grid-template-areas:
         "portrait name"
@@ -369,8 +370,7 @@ $spacing-md: 1rem;
     grid-area: state;
     display: flex;
     flex-wrap: wrap;
-    // The marks and the Prompt keep to the end of the line, even wrapped: the Outcome stands where the Prompt was
-    // (`roleplayView`), with its Rerolled mark.
+    // The Prompt, or the Outcome in its place (`roleplayView`), keeps to the end of the line, even wrapped.
     justify-content: flex-end;
     align-items: center;
     // Wider than the gaps inside a Requested Roll's line, so each roll reads as one group.
@@ -401,20 +401,11 @@ $spacing-md: 1rem;
   .character-portrait {
     grid-area: portrait;
     align-self: start;
-    border: none;
-    border-radius: 4px;
-    object-fit: cover;
   }
 
   .character-name {
     grid-area: name;
     margin: 0;
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    overflow: hidden;
-    overflow-wrap: anywhere;
   }
 
   .character-test {
