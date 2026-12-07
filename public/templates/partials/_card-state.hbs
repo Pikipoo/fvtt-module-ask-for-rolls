@@ -1,0 +1,6 @@
+{{#each marks}}
+{{> "modules/ask-for-rolls/templates/partials/_status-mark.hbs" this}}
+{{/each}}
+{{#each rolls}}
+{{> "modules/ask-for-rolls/templates/partials/_card-roll.hbs" this participant=../uuid}}
+{{/each}}

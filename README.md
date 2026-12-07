@@ -35,6 +35,7 @@ Then enable **Ask for Rolls** in your world's **Manage Modules**. The world must
 - **Your settings hold.** The difficulty, your other settings and the roll mode are locked in the Test dialog.
 - **Outcome Visibility.** Outcomes can be Public, Sealed until a Reveal, Private or GM-only.
 - **GM controls on the card.** Remind, Excuse, Reset, Roll for NPCs, Edit, Duplicate, Reveal now and Cancel.
+- **A Roleplay card for players.** If you choose, players see your note and the characters called on, as their tokens, instead of the Ledger card.
 - **A Roll Requests window.** Every Open Roll Request in one place, and your Drafts to send later.
 - **Notifications.** A notification and a sound for each roll a player owes, and your reminders.
 - **Keyboard and screen readers.** Everything works from the keyboard, to WCAG 2.2 AA.
@@ -91,6 +92,25 @@ Once a roll is in, the Participant can't roll that Requested Roll again unless a
 - A reroll keeps the roll mode of the roll it replaces, so its Outcome stays exactly as visible as before.
 
 If two owners roll the same Requested Roll for a Participant, the first roll recorded counts. The other owner is told that theirs was not recorded, because another roll answered first. A roll that comes in after the Roll Request stopped waiting for it isn't recorded either, and its roller is told why. That happens when the Participant was Excused or removed, or the Roll Request was Cancelled or its card deleted.
+
+### The Roleplay card for players
+
+With **Roleplay cards for players** on, a player sees a Roll Request as a moment in the scene rather than a ledger. Your note leads, as narration, or "All eyes turn to Amris Emberfell." when there is none. Under `wfrp4e`'s classic chat font, it is set in the system's Caslon Antique. With one character called on, the card reads as an illustrated page: the character's token stands at the end of the first line, and your words, then its name in the system's display heading and the Test, wrap round the figure. Its status and **Roll**, for its owners, follow under the token. The card's foot, with its status and count, closes it, the same as on the Ledger card. GMs, Assistant GMs included, always see the Ledger card.
+
+With several characters called on, none is highlighted. Without a note, the narration names them all: "All eyes turn to Amris Emberfell, Else Sigloben, and Gunnar Hrolfsson." The Test follows once, as a heading, then each character in the order you added them, with the same weight: its token beside its name, with its status and **Roll** for its owners under the name. Every player sees the same card, except that **Roll** shows only on their own characters, and that Private and GM-only Outcomes show as "Rolled" only on them. NPCs stay hidden from players, and the narration never names them. A Roll Request for NPCs alone shows players your note, or without a note just the Test, over the card's foot.
+
+Each character is shown by its token, whole, as on the scene: the placed token for an unlinked token, else the actor's prototype token, without its dynamic ring, or the actor's portrait when the token uses random images or has none. The words follow a token's own outline where its image is transparent, as the popout tokens of the Starter Set are. Square art with a painted background, or a token stored on another server, such as an S3 bucket, gives the text a straight edge.
+
+The card follows the character to the end, with what the Ledger card would tell the player:
+
+- **Several Requested Rolls.** "Roll one of these" or "Roll all of these" replaces the Test, and each Requested Roll has its own line and its own **Roll**.
+- **Rolled.** The Outcome takes the place of **Roll**, marked Rerolled after a reroll. A Reset brings **Roll** back, and the character is Pending again.
+- **Excused, or can't roll.** The status says Excused, and why if its actor was deleted or lost its owner. A Requested Roll the character can't make as asked keeps a disabled **Roll**, with the reason.
+- **Outcome Visibility.** Sealed, Private and GM-only Outcomes show as "Rolled" where the player may not see them, until the Reveal shows them.
+- **Complete or Cancelled.** No **Roll** can be pressed.
+- **Keyboard.** Once the character has nothing left to roll, the focus moves to it, as on the Ledger card.
+
+Under `wfrp4e`'s classic chat font, in Foundry's dark theme, the name takes the system's Caslon Antique small caps. With several characters, the Test takes them instead, and each name takes Caslon Pro. In the light theme, or with the classic font off, it falls back to Foundry's heading.
 
 ### Outcome Visibility
 
@@ -149,8 +169,9 @@ Players can roll while no GM is connected. Their rolls show on the card once a G
 | **Open the composer**, a key for GMs | **Configure Controls**, under **Ask for Rolls** | none |
 | **Open the Roll Requests window**, a key for GMs | **Configure Controls**, under **Ask for Rolls** | none |
 | **Sound on new Prompt**, for each player's own browser | **Configure Settings**, under **Ask for Rolls** | on |
+| **Roleplay cards for players**, a world setting only GMs can change | **Configure Settings**, under **Ask for Rolls** | off |
 
-There are no world settings.
+Changing **Roleplay cards for players** redraws the cards already in every player's chat log.
 
 ## Accessibility
 

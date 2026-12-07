@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- **Roleplay cards for players**, a world setting for GMs, off by default. With it on, a player sees a Roll Request with one Participant as a moment in the scene: the GM's note leads as narration, or "All eyes turn to {name}." without one, then the character called on, with its portrait, its name in the system's display heading, the Test, its status and its **Roll** button for its owners. The card's foot is unchanged. GMs always see the Ledger card. Changing the setting redraws the cards already in every player's chat log.
+- The Roleplay card covers every state of its character. With several Requested Rolls, the Completion Rule's wording leads, and each roll has its own line and **Roll** button. Once a roll is made, its Outcome takes the place of **Roll**, marked Rerolled after a reroll, and a Reset brings **Roll** back. Excused characters and rolls a character can't make say why. Sealed, Private and GM-only Outcomes show as rolled until the Reveal, and a Complete or Cancelled card has no **Roll** to press. The focus moves to the character once it has nothing left to roll.
+- The Roleplay card draws Roll Requests with several Participants. Every character the player can see has the same weight, in the GM's order: its portrait beside its name, then its status and its Requested Rolls, under the Test they share as a heading, with **Roll** only on the player's own characters. Without a note, "All eyes turn to {names}." names them all in the language's list format, never an NPC. A Roll Request for NPCs alone shows players the note, or the Test, over the card's foot, and one character beside NPCs is highlighted as when it is alone.
+- The Roleplay card shows each character as its token, whole, instead of a crop of its portrait: the placed token for an unlinked token, else the actor's prototype token, without its dynamic ring, or the portrait when the token uses random images or has none. The composer keeps the portraits.
+- On the Roleplay card, the narration leads a step larger than the text, in the system's Caslon Antique under its classic chat font, on the chat message's own ground, with no background of its own. The Test line breaks evenly, so a difficulty such as "(+20)" doesn't stand alone on a line.
+- With one character, the Roleplay card reads as an illustrated page: the character's token, twice the size, stands at the end of the first line, and the narration, its name and the Test wrap round the figure, following the token's own outline where its image is transparent. Its status and **Roll** follow under the token. A token without transparency, or one stored on another server, gives a straight text edge. Beside the token, where the Test line can't break evenly, a no-break space keeps a difficulty such as "(+20)" with its word.
+
 ## [v1.0.0] - 2026-12-05
 
 The first release of the rebuilt module: the GM asks players for WFRP Tests and Dice Rolls from a chat card that records every Outcome.

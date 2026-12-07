@@ -6,6 +6,10 @@ $spacing-xs: 0.25rem;
 $spacing-sm: 0.5rem;
 $spacing-md: 1rem;
 
+// The Roleplay card's tokens (DESIGN.md): each of several characters', and the one character's figure, twice the size.
+$roleplay-card-token: 3.25rem;
+$roleplay-card-figure: 2 * $roleplay-card-token;
+
 .ask-for-rolls {
   box-sizing: border-box;
 
@@ -41,6 +45,24 @@ $spacing-md: 1rem;
   .check-cannot i,
   .formula-error i {
     color: var(--color-level-error);
+  }
+
+  // Without Foundry's frame on images, a portrait reads as a face, not a tile.
+  .participant img {
+    border: none;
+    border-radius: 4px;
+    object-fit: cover;
+  }
+
+  // The Two-Line Name Rule.
+  .participant-name,
+  .character-name {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
   }
 }
 
@@ -100,27 +122,12 @@ $spacing-md: 1rem;
     gap: $spacing-sm;
     align-items: center;
     padding-block: $spacing-xs;
-
-    img {
-      border: none;
-      border-radius: 4px;
-      object-fit: cover;
-    }
   }
 
   .participant-details {
     display: flex;
     flex-direction: column;
     min-inline-size: 0;
-  }
-
-  .participant-name {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    overflow: hidden;
-    overflow-wrap: anywhere;
   }
 
   .participant-owners {
@@ -269,7 +276,9 @@ $spacing-md: 1rem;
   gap: $spacing-sm;
 
   .card-title,
-  .card-note {
+  .card-note,
+  .card-narration,
+  .character-test {
     margin: 0;
   }
 
@@ -333,6 +342,156 @@ $spacing-md: 1rem;
     display: flex;
     flex-direction: column;
     align-items: end;
+  }
+
+  // With no sheet round the scene, space alone parts the last character's status from the card's foot.
+  &.roleplay {
+    gap: $spacing-md;
+  }
+
+  // The Roleplay card's scene: the narration, the Test line and the characters, on the chat message's own ground. It
+  // holds the one character's floated token, so the foot starts under it.
+  .card-scene {
+    display: flow-root;
+
+    // More space above the Test line's heading than below it.
+    > .card-narration {
+      margin-block-end: $spacing-md;
+      font-size: var(--font-size-16);
+    }
+
+    > .card-title:not(:last-child) {
+      margin-block-end: $spacing-sm;
+    }
+  }
+
+  // One of several characters on a Roleplay card: its token beside two rows, its name, then its state. They share the
+  // card's Test line.
+  .card-character {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    grid-template-areas:
+      "portrait name"
+      "portrait state";
+    gap: $spacing-xs $spacing-sm;
+    align-items: center;
+  }
+
+  .card-characters {
+    display: flex;
+    flex-direction: column;
+    gap: $spacing-sm;
+  }
+
+  .character-state {
+    grid-area: state;
+    display: flex;
+    flex-wrap: wrap;
+    // The Prompt, or the Outcome in its place (`roleplayView`), keeps to the end of the line, even wrapped.
+    justify-content: flex-end;
+    align-items: center;
+    // Wider than the gaps inside a Requested Roll's line, so each roll reads as one group.
+    gap: $spacing-sm;
+
+    > .status,
+    .roll-label {
+      margin-inline-end: auto;
+    }
+
+    // One Requested Roll's marks and Prompt join the status's line.
+    .card-roll,
+    .card-outcome {
+      display: contents;
+    }
+
+    // Several, each named, take a line each.
+    .card-roll:has(.roll-label) {
+      display: flex;
+      flex-wrap: wrap;
+      flex-basis: 100%;
+      justify-content: flex-end;
+      align-items: center;
+      gap: $spacing-xs $spacing-sm;
+    }
+  }
+
+  // The token is drawn whole, uncropped and unframed, so a popout figure can break out of its ring.
+  .character-token {
+    grid-area: portrait;
+    align-self: start;
+    inline-size: $roleplay-card-token;
+    block-size: $roleplay-card-token;
+    border: none;
+    border-radius: 0;
+    object-fit: contain;
+  }
+
+  .character-name {
+    grid-area: name;
+    margin: 0;
+  }
+
+  // The one character a player sees, as an illustrated page: its token, twice the size of several's, stands at the
+  // line's end at the sheet's start, and the narration, the name and the Test line wrap the outline its transparency
+  // draws (`--token`). An opaque token, or one from another origin, which has no `--token`, gives a straight edge.
+  .card-scene > .character-token {
+    float: inline-end;
+    inline-size: $roleplay-card-figure;
+    block-size: $roleplay-card-figure;
+    margin-block: 0 $spacing-xs;
+    margin-inline: $spacing-xs 0;
+    shape-outside: var(--token, none);
+    // The figure's solid pixels draw the outline, not the faint shadow and soft edge round a popout token.
+    shape-image-threshold: 0.35;
+    shape-margin: $spacing-sm;
+  }
+
+  // A grid or flex box would stand beside the token whole: the name and the Test line flow as the narration does.
+  .card-characters:has(.character-test),
+  .card-character:has(.character-test) {
+    display: block;
+
+    // So does the name. `line-clamp`'s box would too, so the Two-Line Name Rule clips it at two lines instead, with
+    // no ellipsis: `overflow: clip`, unlike `hidden`, lets its lines wrap the figure.
+    .character-name {
+      display: block;
+      max-block-size: 2lh;
+      overflow: clip;
+    }
+  }
+
+  // The status line starts under the token.
+  .character-test {
+    margin-block-end: $spacing-sm;
+
+    + .character-state {
+      clear: both;
+    }
+  }
+
+  // The character's box runs under its token, so its focus ring would cross the figure: the scene takes the ring.
+  .card-scene:has(> .character-token) {
+    &:has(.card-character:focus-visible) {
+      outline: auto 1px;
+    }
+
+    .card-character:focus-visible {
+      outline: none;
+    }
+  }
+
+  // A Roleplay card's Test line breaks evenly where nothing floats beside it. Beside the token, where no `text-wrap`
+  // value keeps "(+20)" with its word, a no-break space does (`keepModifierWithWord`).
+  &.roleplay :is(.card-title, .character-test) {
+    text-wrap: balance;
+  }
+}
+
+// Where wfrp4e's classic chat font sets the names in Caslon (wfrp4e.css:2893, 2946), the narration takes its header
+// face. Elsewhere, as in the chat popout and the light theme, it keeps the host's face, as the names do.
+#interface:not(.theme-light) :is(#sidebar:not(.no-theme), #chat-notifications).classic-font {
+  .ask-for-rolls.card .card-narration {
+    font-family: var(--header-font);
   }
 }
 

@@ -26,6 +26,7 @@ declare module "fvtt-types/configuration" {
 
   interface SettingConfig {
     "ask-for-rolls.promptSound": boolean;
+    "ask-for-rolls.roleplayCards": boolean;
     "ask-for-rolls.drafts": Draft[];
     /** Null until the GM sends a first Roll Request. */
     "ask-for-rolls.choices": Choices | null;
