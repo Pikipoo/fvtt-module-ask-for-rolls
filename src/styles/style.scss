@@ -44,8 +44,7 @@ $spacing-md: 1rem;
   }
 
   // Without Foundry's frame on images, a portrait reads as a face, not a tile.
-  .participant img,
-  .character-portrait {
+  .participant img {
     border: none;
     border-radius: 4px;
     object-fit: cover;
@@ -341,7 +340,7 @@ $spacing-md: 1rem;
     align-items: end;
   }
 
-  // A Roleplay card's character: its portrait beside its name, its Test line when highlighted, then its state.
+  // A Roleplay card's character: its token beside its name, its Test line when highlighted, then its state.
   .card-character {
     display: grid;
     grid-template-columns: auto 1fr;
@@ -398,9 +397,15 @@ $spacing-md: 1rem;
     }
   }
 
-  .character-portrait {
+  // The token is drawn whole, uncropped and unframed, so a popout figure can break out of its ring.
+  .character-token {
     grid-area: portrait;
     align-self: start;
+    inline-size: 3.25rem;
+    block-size: 3.25rem;
+    border: none;
+    border-radius: 0;
+    object-fit: contain;
   }
 
   .character-name {
