@@ -4,7 +4,7 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] With several Requested Rolls, the Completion Rule's "any one" or "each" wording leads the character's rolls, and each roll has its own line and Prompt.
 - [x] Done shows the Outcome where the line had the Prompt. A Rerolled Response is marked. A Reset puts the line back to Pending.

@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] The setting is a world setting that only a GM can change, off by default. Changing it redraws the Roll Request cards already in the chat log for every player.
 - [x] With the setting on, a player who owns the Participant sees the roleplay card and rolls from its Prompt. A player who doesn't own it sees the same card without the Prompt.

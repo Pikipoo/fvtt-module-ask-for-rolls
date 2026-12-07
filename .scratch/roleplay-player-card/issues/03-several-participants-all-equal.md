@@ -4,7 +4,7 @@
 
 **Blocked by:** 01, 02
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Every Participant the player can see has the same weight, in the GM's order. NPCs stay hidden from players and are never named.
 - [x] The player's own characters carry their Prompts. Everything else on the card is the same for every player.
