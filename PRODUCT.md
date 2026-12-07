@@ -40,7 +40,7 @@ A GM sends a Roll Request, each Responder rolls from its Prompt, and the GM trac
 ## Brand Commitments
 
 - Name: **Ask for Rolls** (`ask-for-rolls`), renamed from Ask A Roll (`askaroll`) in 0.3.0. MIT license.
-- Binding visual constraint: no fonts or palette of its own. Windows use Foundry's standard window and form styles. The card uses the `wfrp4e` chat-card and chat-button look and follows Foundry's light and dark themes. Module CSS covers only layout and status markers. The one exception is the Roleplay card, which may draw `wfrp4e`'s own art, font variables and shadow, such as its read-aloud paper, but nothing of the module's own.
+- Binding visual constraint: no fonts or palette of its own. Windows use Foundry's standard window and form styles. The card uses the `wfrp4e` chat-card and chat-button look and follows Foundry's light and dark themes. Module CSS covers only layout and status markers. The one exception is the Roleplay card's narration, which may take `wfrp4e`'s own header font variable, but nothing of the module's own.
 
 ## Evidence on Hand
 

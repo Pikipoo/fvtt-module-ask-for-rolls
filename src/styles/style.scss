@@ -344,17 +344,15 @@ $roleplay-card-figure: 2 * $roleplay-card-token;
     align-items: end;
   }
 
-  // The Roleplay card's scene, on one sheet of wfrp4e's read-aloud paper: its `blockquote.parchment` without the wax
-  // seal (wfrp4e.css:4123-4131), with an edge narrower than its 25px for the chat's width. The art's path is relative to
-  // this file, so it loads under a route prefix too. No narration, no sheet: the Test line then leads to the foot.
+  // With no sheet round the scene, space alone parts the last character's status from the card's foot.
+  &.roleplay {
+    gap: $spacing-md;
+  }
+
+  // The Roleplay card's scene: the narration, the Test line and the characters, on the chat message's own ground. It
+  // holds the one character's floated token, so the foot starts under it.
   .card-scene {
     display: flow-root;
-
-    &:has(> .card-narration) {
-      border: $spacing-md solid transparent;
-      border-image: url("../../systems/wfrp4e/ui/backgrounds/stamp-background.webp") 150 fill;
-      filter: drop-shadow(0 0 3px var(--color-shadow-dark));
-    }
 
     // More space above the Test line's heading than below it.
     > .card-narration {
@@ -440,9 +438,8 @@ $roleplay-card-figure: 2 * $roleplay-card-token;
     float: inline-end;
     inline-size: $roleplay-card-figure;
     block-size: $roleplay-card-figure;
-    // Into the paper's edge, as a figure stepping off the page.
-    margin-block: (-$spacing-sm) $spacing-xs;
-    margin-inline: $spacing-xs (-$spacing-sm);
+    margin-block: 0 $spacing-xs;
+    margin-inline: $spacing-xs 0;
     shape-outside: var(--token, none);
     // The figure's solid pixels draw the outline, not the faint shadow and soft edge round a popout token.
     shape-image-threshold: 0.35;
@@ -472,12 +469,10 @@ $roleplay-card-figure: 2 * $roleplay-card-token;
     }
   }
 
-  // The character's box runs under its token, so its focus ring would cross the figure: the sheet takes the ring,
-  // without the paper's drop-shadow, which would also shade the ring.
+  // The character's box runs under its token, so its focus ring would cross the figure: the scene takes the ring.
   .card-scene:has(> .character-token) {
     &:has(.card-character:focus-visible) {
       outline: auto 1px;
-      filter: none;
     }
 
     .card-character:focus-visible {
