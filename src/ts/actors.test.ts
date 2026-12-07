@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { tokenImage } from "./actors";
+import { tokenImage, tokenShape } from "./actors";
 
 const PORTRAIT = "art/amris.webp";
 
@@ -44,5 +44,36 @@ describe("tokenImage", () => {
     expect(tokenImage(ringed(true, null))).toBe("tokens/amris-framed.webp");
     // With the ring off, the canvas ignores the subject.
     expect(tokenImage(ringed(false, "tokens/amris-subject.webp"))).toBe("tokens/amris-framed.webp");
+  });
+});
+
+describe("tokenShape", () => {
+  const BASE = "http://localhost:30000/game";
+
+  // A url() in a custom property resolves against the stylesheet that reads it, the module's, so it must be absolute.
+  test("draws the shape from a token served by Foundry, by its absolute URL", () => {
+    expect(tokenShape("modules/wfrp4e-starter-set/tokens/popout/amris.webp", BASE)).toBe(
+      'url("http://localhost:30000/modules/wfrp4e-starter-set/tokens/popout/amris.webp")',
+    );
+    expect(tokenShape("http://localhost:30000/worlds/w/amris.webp", BASE)).toBe(
+      'url("http://localhost:30000/worlds/w/amris.webp")',
+    );
+  });
+
+  // Chromium fetches a shape's image under CORS, so another origin's would fail with a console error.
+  test("gives no shape for a token served from another origin", () => {
+    expect(tokenShape("https://bucket.example.com/amris.webp", BASE)).toBeUndefined();
+    expect(tokenShape("//cdn.example.com/amris.webp", BASE)).toBeUndefined();
+    expect(tokenShape("data:image/webp;base64,AAAA", BASE)).toBeUndefined();
+  });
+
+  // An owner can edit the path, so it must not end the url() and add declarations of its own.
+  test("keeps a quote, a bracket, a backslash or a line break in the path inside the url()", () => {
+    expect(tokenShape('tokens/a"); background: red; --x: ("b.webp', BASE)).toBe(
+      'url("http://localhost:30000/tokens/a%22);%20background:%20red;%20--x:%20(%22b.webp")',
+    );
+    expect(tokenShape("tokens/a\nb'(c).webp?v=1\\", BASE)).toBe(
+      String.raw`url("http://localhost:30000/tokens/ab'(c).webp?v=1\5c ")`,
+    );
   });
 });

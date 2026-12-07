@@ -1,4 +1,4 @@
-import { actorOf, playerOwners, tokenImage } from "../actors";
+import { actorOf, playerOwners, tokenImage, tokenShape } from "../actors";
 import { Composer } from "../composer/composer";
 import { moduleId } from "../constants";
 import { askConfirm } from "../dialogs";
@@ -215,16 +215,21 @@ function ledgerContext(request: RollRequest, shown: RollRequestView) {
 function roleplayContext(request: RollRequest, viewer: Viewer, shown: RollRequestView) {
   const shared = sharedContext(request, shown);
   const narration = cardNarration(request, viewer);
+  // A deleted actor has no token.
+  const rows = shared.rows.map((row) => {
+    const actor = actorOf(row.uuid);
+    return { ...row, img: actor && tokenImage(actor) };
+  });
+  // The one character a player sees is highlighted; several, or none, share the card's Test line.
+  const isHighlighted = rows.length === 1;
+  const img = isHighlighted && rows[0]!.img;
   return {
     ...shared,
     narrationText: narration && describeNarration(narration),
-    // The one character a player sees is highlighted; several, or none, share the card's Test line.
-    isHighlighted: shown.rows.length === 1,
-    // A deleted actor has no token.
-    rows: shared.rows.map((row) => {
-      const actor = actorOf(row.uuid);
-      return { ...row, img: actor && tokenImage(actor) };
-    }),
+    isHighlighted,
+    // The highlighted character's token opens the sheet, and the words wrap its figure.
+    figure: img ? { img, shape: tokenShape(img, document.baseURI) } : undefined,
+    rows,
   };
 }
 

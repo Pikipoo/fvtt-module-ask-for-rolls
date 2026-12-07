@@ -1,10 +1,10 @@
 {{!-- The focus comes to the character once it has nothing left to roll (focus.ts). --}}
 <li class="card-character" data-participant="{{uuid}}" tabindex="-1">
-  {{#if img}}<img class="character-token" src="{{img}}" alt="">{{/if}}
   {{#if isHighlighted}}
   <h3 class="character-name">{{name}}</h3>
   <p class="character-test">{{test}}</p>
   {{else}}
+  {{#if img}}<img class="character-token" src="{{img}}" alt="">{{/if}}
   <h4 class="character-name">{{name}}</h4>
   {{/if}}
   <div class="character-state">

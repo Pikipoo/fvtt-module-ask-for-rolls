@@ -363,23 +363,16 @@ $spacing-md: 1rem;
     }
   }
 
-  // A Roleplay card's character: its token beside its name, its Test line when highlighted, then its state.
+  // One of several characters on a Roleplay card: its token beside two rows, its name, then its state. They share the
+  // card's Test line.
   .card-character {
     display: grid;
     grid-template-columns: auto 1fr;
     grid-template-areas:
       "portrait name"
-      "portrait test"
       "portrait state";
     gap: $spacing-xs $spacing-sm;
     align-items: center;
-
-    // Several characters, or none, share the card's Test line, so each has only its name, then its state.
-    &:not(:has(.character-test)) {
-      grid-template-areas:
-        "portrait name"
-        "portrait state";
-    }
   }
 
   .card-characters {
@@ -436,11 +429,57 @@ $spacing-md: 1rem;
     margin: 0;
   }
 
-  .character-test {
-    grid-area: test;
+  // The one character a player sees, as an illustrated page: its token, twice the size of several's, stands at the
+  // line's end at the sheet's start, and the narration, the name and the Test line wrap the outline its transparency
+  // draws (`--token`). An opaque token, or one from another origin, which has no `--token`, gives a straight edge.
+  .card-scene > .character-token {
+    float: inline-end;
+    inline-size: 6.5rem;
+    block-size: 6.5rem;
+    // Into the paper's edge, as a figure stepping off the page.
+    margin-block: (-$spacing-sm) $spacing-xs;
+    margin-inline: $spacing-xs (-$spacing-sm);
+    shape-outside: var(--token, none);
+    shape-image-threshold: 0.35;
+    shape-margin: $spacing-sm;
   }
 
-  // A Roleplay card's Test line breaks evenly, so a difficulty's "(+20)" never stands alone on a line.
+  // A grid or flex box would stand beside the token whole: the name and the Test line flow as the narration does.
+  .card-characters:has(.character-test),
+  .card-character:has(.character-test) {
+    display: block;
+
+    // So does the name. `line-clamp`'s box would too, so the Two-Line Name Rule clips it at two lines instead, with
+    // no ellipsis: `overflow: clip`, unlike `hidden`, lets its lines wrap the figure.
+    .character-name {
+      display: block;
+      max-block-size: 2lh;
+      overflow: clip;
+    }
+  }
+
+  // The status line starts under the token.
+  .character-test {
+    margin-block-end: $spacing-sm;
+
+    + .character-state {
+      clear: both;
+    }
+  }
+
+  // The character's box runs under its token, so its focus ring would cross the figure: the sheet takes the ring.
+  .card-scene:has(> .character-token) {
+    &:has(.card-character:focus-visible) {
+      outline: auto 1px;
+    }
+
+    .card-character:focus-visible {
+      outline: none;
+    }
+  }
+
+  // A Roleplay card's Test line breaks evenly where nothing floats beside it. Its "(+20)" keeps to its word by a no-break
+  // space (`describeRoll`), since beside the token no `text-wrap` value does.
   &.roleplay :is(.card-title, .character-test) {
     text-wrap: balance;
   }

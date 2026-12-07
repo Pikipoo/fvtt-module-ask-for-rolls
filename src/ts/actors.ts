@@ -30,6 +30,18 @@ export function tokenImage(actor: TokenImageSource): string | null {
   return src && !src.includes("*") ? src : actor.img;
 }
 
+/**
+ * The CSS `url()` that draws a token's outline from its transparency (`shape-outside`), or none for a token from
+ * another origin: Chromium fetches a shape's image under CORS, which another origin's would fail with a console error.
+ * Absolute, since a `url()` in a custom property resolves against the stylesheet that reads it, the module's.
+ */
+export function tokenShape(src: string, base: string): string | undefined {
+  const url = URL.parse(src, base);
+  if (url?.origin !== new URL(base).origin) return undefined;
+  // An owner can edit the path: escaped, a quote, backslash or line break can't end the string.
+  return `url("${url.href.replace(/["\\\n\r\f]/g, (c) => `\\${c.charCodeAt(0).toString(16)} `)}")`;
+}
+
 /** The actors of the Participants that a composer can show and send to: an actor deleted since is left out. */
 export function actorsOf(participants: readonly Participant[]): Actor.Implementation[] {
   return participants.flatMap(({ uuid }) => actorOf(uuid) ?? []);

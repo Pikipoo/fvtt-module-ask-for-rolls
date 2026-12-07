@@ -28,7 +28,7 @@ To settle in the live check, not by the builder alone:
 
 - **Wax seal:** `wfrp4e`'s sheet carries a 62px wax seal (`ui/misc/stamp.webp`). Recommended off, using the system's own no-seal variant: at the chat sidebar's width it would dwarf a one-line note.
 - **Token sizes:** settled by the Illustrated page: about 104px for one character, 52px each for several.
-- **The Test line's break:** "Athletics Test, Average (+20)" leaves "(+20)" alone on a line beside a token. Keep the difficulty with its word.
+- **The Test line's break:** "Athletics Test, Average (+20)" left "(+20)" alone on a line beside a token. Ticket 06 keeps it with its word by a no-break space, on every card, since beside the token no `text-wrap` value does; for the user to confirm.
 - **Light theme:** the sheet is recommended there too, to be confirmed in that theme.
 
 ## Sketches
