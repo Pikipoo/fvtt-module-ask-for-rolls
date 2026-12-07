@@ -1,16 +1,19 @@
 {{!-- The Roleplay card (cardKind): the Test line goes under the one character's name, else heads the characters. --}}
 <section class="ask-for-rolls card roleplay">
-  {{#if narrationText}}<p class="card-narration">{{narrationText}}</p>{{/if}}
-  {{#unless isHighlighted}}<h3 class="card-title">{{title}}</h3>{{/unless}}
+  {{!-- The scene: on wfrp4e's paper when it has narration, which only a note-less card for NPCs alone lacks. --}}
+  <div class="card-scene">
+    {{#if narrationText}}<p class="card-narration">{{narrationText}}</p>{{/if}}
+    {{#unless isHighlighted}}<h3 class="card-title">{{title}}</h3>{{/unless}}
 
-  {{#if rows.length}}
-  <ul class="card-characters">
-    {{#each rows}}
-    {{> "modules/ask-for-rolls/templates/partials/_card-character.hbs" this
-        isHighlighted=../isHighlighted test=../title}}
-    {{/each}}
-  </ul>
-  {{/if}}
+    {{#if rows.length}}
+    <ul class="card-characters">
+      {{#each rows}}
+      {{> "modules/ask-for-rolls/templates/partials/_card-character.hbs" this
+          isHighlighted=../isHighlighted test=../title}}
+      {{/each}}
+    </ul>
+    {{/if}}
+  </div>
 
   {{> "modules/ask-for-rolls/templates/partials/_card-summary.hbs" status=status tally=tally}}
 </section>

@@ -44,8 +44,7 @@ $spacing-md: 1rem;
   }
 
   // Without Foundry's frame on images, a portrait reads as a face, not a tile.
-  .participant img,
-  .character-portrait {
+  .participant img {
     border: none;
     border-radius: 4px;
     object-fit: cover;
@@ -341,7 +340,30 @@ $spacing-md: 1rem;
     align-items: end;
   }
 
-  // A Roleplay card's character: its portrait beside its name, its Test line when highlighted, then its state.
+  // The Roleplay card's scene, on one sheet of wfrp4e's read-aloud paper: its `blockquote.parchment` without the wax
+  // seal (wfrp4e.css:4123-4131), with an edge narrower than its 25px for the chat's width. The art's path is relative to
+  // this file, so it loads under a route prefix too. No narration, no sheet: the Test line then leads to the foot.
+  .card-scene {
+    display: flow-root;
+
+    &:has(> .card-narration) {
+      border: $spacing-md solid transparent;
+      border-image: url("../../systems/wfrp4e/ui/backgrounds/stamp-background.webp") 150 fill;
+      filter: drop-shadow(0 0 3px var(--color-shadow-dark));
+    }
+
+    // More space above the Test line's heading than below it.
+    > .card-narration {
+      margin-block-end: $spacing-md;
+      font-size: var(--font-size-16);
+    }
+
+    > .card-title:not(:last-child) {
+      margin-block-end: $spacing-sm;
+    }
+  }
+
+  // A Roleplay card's character: its token beside its name, its Test line when highlighted, then its state.
   .card-character {
     display: grid;
     grid-template-columns: auto 1fr;
@@ -398,9 +420,11 @@ $spacing-md: 1rem;
     }
   }
 
-  .character-portrait {
+  .character-token {
     grid-area: portrait;
     align-self: start;
+    inline-size: 3.25rem;
+    block-size: 3.25rem;
   }
 
   .character-name {
@@ -410,6 +434,19 @@ $spacing-md: 1rem;
 
   .character-test {
     grid-area: test;
+  }
+
+  // A Roleplay card's Test line breaks evenly, so a difficulty's "(+20)" never stands alone on a line.
+  &.roleplay :is(.card-title, .character-test) {
+    text-wrap: balance;
+  }
+}
+
+// Where wfrp4e's classic chat font sets the names in Caslon (wfrp4e.css:2893, 2946), the narration takes its header
+// face. Elsewhere, as in the chat popout and the light theme, it keeps the host's face, as the names do.
+#interface:not(.theme-light) :is(#sidebar:not(.no-theme), #chat-notifications).classic-font {
+  .ask-for-rolls.card .card-narration {
+    font-family: var(--header-font);
   }
 }
 
