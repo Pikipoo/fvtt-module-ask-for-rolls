@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en" style="font-size: 16px;">
+<head>
+  <meta charset="utf-8">
+  <!-- Every relative URL resolves at Foundry's root, which the harness server proxies. -->
+  <base href="/">
+  <title>Roleplay card: layout variants</title>
+  <link rel="stylesheet" href="css/foundry2.css">
+  <style>
+    @import "modules/warhammer-lib/warhammer.css" layer(system);
+    @import "fonts/fontawesome/css/all.min.css" layer(variables);
+  </style>
+  <style>
+    @import "systems/wfrp4e/wfrp4e.css" layer(system);
+    @import "modules/ask-for-rolls/style.css" layer(modules);
+  </style>
+  <style>
+    /* Harness only: Foundry's chat column at the sidebar's width, on its own, with room to scroll. */
+    body.harness {
+      overflow: auto;
+      block-size: auto;
+      min-block-size: 100vh;
+      display: block;
+    }
+
+    body.harness #interface {
+      position: static;
+      display: block;
+      pointer-events: auto;
+      inline-size: auto;
+      block-size: auto;
+      padding: 2rem 0 6rem;
+    }
+
+    body.harness #ui-right,
+    body.harness #sidebar,
+    body.harness #sidebar-content,
+    body.harness #chat,
+    body.harness .chat-scroll {
+      position: static;
+      display: block;
+      block-size: auto;
+      overflow: visible;
+      pointer-events: auto;
+    }
+
+    body.harness #sidebar {
+      inline-size: 300px;
+      margin-inline: auto;
+    }
+
+    /* The accepted layout, Illustrated page (live session 5d322728: density 1, text wrapped round the figure). One
+       sheet of wfrp4e's read-aloud paper holds the whole scene, and with one character the words wrap its figure. */
+    .ask-for-rolls.card.roleplay {
+      gap: 0.5rem;
+    }
+
+    .ask-for-rolls.card .card-scene {
+      display: flow-root;
+      border: 1rem solid transparent;
+      border-image: url("systems/wfrp4e/ui/backgrounds/stamp-background.webp") 150 fill;
+      filter: drop-shadow(0 0 3px var(--color-shadow-dark));
+    }
+
+    .ask-for-rolls.card .card-scene .card-narration {
+      border: none;
+      border-image: none;
+      filter: none;
+      margin: 0 0 0.75rem;
+      font-family: var(--header-font);
+      font-size: var(--font-size-16);
+    }
+
+    .ask-for-rolls.card .card-scene > .character-token {
+      float: inline-end;
+      inline-size: 6.5rem;
+      block-size: 6.5rem;
+      margin: -0.5rem -0.5rem 0.25rem 0.25rem;
+      border: none;
+      object-fit: contain;
+      shape-outside: var(--token);
+      shape-image-threshold: 0.35;
+      shape-margin: 0.375rem;
+    }
+
+    .ask-for-rolls.card .card-scene .card-characters:not(:has(h4)),
+    .ask-for-rolls.card .card-scene .card-character:has(.character-test) {
+      display: block;
+    }
+
+    .ask-for-rolls.card .card-scene .character-test,
+    .ask-for-rolls.card .card-scene .card-title {
+      margin: 0 0 0.5rem;
+    }
+
+    .ask-for-rolls.card .card-scene .card-character:has(.character-test) .character-state {
+      clear: both;
+    }
+
+    .ask-for-rolls.card .card-scene .card-characters:has(h4) {
+      gap: 0.5rem;
+    }
+
+    .ask-for-rolls.card .card-scene .card-character:not(:has(.character-test)) .character-token {
+      inline-size: 3.25rem;
+      block-size: 3.25rem;
+    }
+  </style>
+</head>
+<body class="vtt game system-wfrp4e performance-high theme-dark classic-font harness">
+  <div id="interface" class="themed theme-dark">
+    <section id="ui-right" class="flexrow">
+      <aside id="sidebar" class="classic-font">
+        <div id="sidebar-content" class="flexcol active-chat">
+          <section id="chat" class="tab sidebar-tab flexcol chat-sidebar active" data-tab="chat" data-group="primary">
+            <div class="chat-scroll" data-application-part="log">
+              <ol class="chat-log plain themed theme-light">
+                    <li class="chat-message message flexcol" data-message-id="harness-one">
+                      <header class="message-header flexrow">
+                        <h4 class="message-sender">Gamemaster</h4>
+                        <span class="message-metadata"><time class="message-timestamp">2m ago</time></span>
+                      </header>
+                      <div class="message-content"><section class="ask-for-rolls card roleplay">
+                        <div class="card-scene">
+                          <img class="character-token" src="modules/wfrp4e-starter-set/tokens/popout/amris.webp" alt="" style="--token: url('modules/wfrp4e-starter-set/tokens/popout/amris.webp')">
+                          <p class="card-narration">The ferryman's lantern gutters out. Something heavy shifts beneath the hull, close enough to rock the boat.</p>
+                          <ul class="card-characters">
+                            <li class="card-character" data-participant="Actor.amris" tabindex="-1">
+                              <h3 class="character-name">Amris Emberfell</h3>
+                              <p class="character-test">Perception Test, Hard (-20)</p>
+                              <div class="character-state">
+                                <span class="status status-pending"><i class="fa-solid fa-hourglass-half" inert></i> Pending</span>
+                                <div class="card-roll">
+                                  <div class="card-outcome"></div>
+                                  <button type="button" class="chat-button prompt" aria-label="Roll Perception Test, Hard (-20) for Amris Emberfell"><i class="fa-solid fa-dice-d10" inert></i> Roll</button>
+                                </div>
+                              </div>
+                            </li>
+                          </ul>
+                        </div>
+                        <footer class="card-summary">
+                          <span class="status status-open"><i class="fa-solid fa-hourglass-half" inert></i> Open</span>
+                        </footer>
+                      </section></div>
+                    </li>
+                    <li class="chat-message message flexcol" data-message-id="harness-several">
+                      <header class="message-header flexrow">
+                        <h4 class="message-sender">Gamemaster</h4>
+                        <span class="message-metadata"><time class="message-timestamp">1m ago</time></span>
+                      </header>
+                      <div class="message-content"><section class="ask-for-rolls card roleplay">
+                        <div class="card-scene">
+                          <p class="card-narration">All eyes turn to Amris Emberfell, Else Sigloben, and Gunnar Hrolfsson.</p>
+                          <h3 class="card-title">Cool Test, Challenging (+0)</h3>
+                          <ul class="card-characters">
+                            <li class="card-character" data-participant="Actor.amris" tabindex="-1">
+                              <img class="character-token" src="modules/wfrp4e-starter-set/tokens/popout/amris.webp" alt="">
+                              <h4 class="character-name">Amris Emberfell</h4>
+                              <div class="character-state">
+                                <span class="status status-pending"><i class="fa-solid fa-hourglass-half" inert></i> Pending</span>
+                                <div class="card-roll">
+                                  <div class="card-outcome"></div>
+                                  <button type="button" class="chat-button prompt" aria-label="Roll Cool Test, Challenging (+0) for Amris Emberfell"><i class="fa-solid fa-dice-d10" inert></i> Roll</button>
+                                </div>
+                              </div>
+                            </li>
+                            <li class="card-character" data-participant="Actor.else" tabindex="-1">
+                              <img class="character-token" src="modules/wfrp4e-starter-set/tokens/popout/else.webp" alt="">
+                              <h4 class="character-name">Else Sigloben</h4>
+                              <div class="character-state">
+                                <span class="status status-pending"><i class="fa-solid fa-hourglass-half" inert></i> Pending</span>
+                              </div>
+                            </li>
+                            <li class="card-character" data-participant="Actor.gunnar" tabindex="-1">
+                              <img class="character-token" src="modules/wfrp4e-starter-set/tokens/popout/gunnar.webp" alt="">
+                              <h4 class="character-name">Gunnar Hrolfsson</h4>
+                              <div class="character-state">
+                                <span class="status status-done"><i class="fa-solid fa-check" inert></i> Done</span>
+                                <div class="card-roll">
+                                  <div class="card-outcome"><span class="outcome outcome-success"><i class="fa-solid fa-circle-check" inert></i> Success, +2 SL</span></div>
+                                </div>
+                              </div>
+                            </li>
+                          </ul>
+                        </div>
+                        <footer class="card-summary">
+                          <span class="status status-open"><i class="fa-solid fa-hourglass-half" inert></i> Open</span>
+                          <span class="card-tally"><span>1 of 1 succeeded</span></span>
+                        </footer>
+                      </section></div>
+                    </li>
+                    <li class="chat-message message flexcol" data-message-id="harness-done">
+                      <header class="message-header flexrow">
+                        <h4 class="message-sender">Gamemaster</h4>
+                        <span class="message-metadata"><time class="message-timestamp">just now</time></span>
+                      </header>
+                      <div class="message-content"><section class="ask-for-rolls card roleplay">
+                        <div class="card-scene">
+                          <img class="character-token" src="modules/wfrp4e-starter-set/tokens/popout/gunnar.webp" alt="" style="--token: url('modules/wfrp4e-starter-set/tokens/popout/gunnar.webp')">
+                          <p class="card-narration">Roll it.</p>
+                          <ul class="card-characters">
+                            <li class="card-character" data-participant="Actor.gunnar" tabindex="-1">
+                              <h3 class="character-name">Gunnar Hrolfsson</h3>
+                              <p class="character-test">Athletics Test, Average (+20)</p>
+                              <div class="character-state">
+                                <span class="status status-done"><i class="fa-solid fa-check" inert></i> Done</span>
+                                <div class="card-roll">
+                                  <div class="card-outcome"><span class="outcome outcome-failure"><i class="fa-solid fa-circle-xmark" inert></i> Failure, -2 SL</span></div>
+                                </div>
+                              </div>
+                            </li>
+                          </ul>
+                        </div>
+                        <footer class="card-summary">
+                          <span class="status status-complete"><i class="fa-solid fa-circle-check" inert></i> Complete</span>
+                          <span class="card-tally"><span>0 of 1 succeeded</span></span>
+                        </footer>
+                      </section></div>
+                    </li>
+                  </ol>
+            </div>
+          </section>
+        </div>
+      </aside>
+    </section>
+  </div>
+</body>
+</html>
