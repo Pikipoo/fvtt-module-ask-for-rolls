@@ -1,0 +1,21 @@
+{{!-- The Roleplay card (cardKind): the Test line goes under the one character's name, else heads the characters. --}}
+<section class="ask-for-rolls card roleplay">
+  {{!-- The scene: the narration, which only a note-less card for NPCs alone lacks, the Test line and the characters. --}}
+  <div class="card-scene">
+    {{!-- The one character's token opens the sheet at the line's end; the words wrap its outline (`--token`). --}}
+    {{#if figure}}<img class="character-token" src="{{figure.img}}" alt=""{{#if figure.shape}} style="--token: {{figure.shape}}"{{/if}}>{{/if}}
+    {{#if narrationText}}<p class="card-narration">{{narrationText}}</p>{{/if}}
+    {{#unless isHighlighted}}<h3 class="card-title">{{title}}</h3>{{/unless}}
+
+    {{#if rows.length}}
+    <ul class="card-characters">
+      {{#each rows}}
+      {{> "modules/ask-for-rolls/templates/partials/_card-character.hbs" this
+          isHighlighted=../isHighlighted test=../title}}
+      {{/each}}
+    </ul>
+    {{/if}}
+  </div>
+
+  {{> "modules/ask-for-rolls/templates/partials/_card-summary.hbs" status=status tally=tally}}
+</section>

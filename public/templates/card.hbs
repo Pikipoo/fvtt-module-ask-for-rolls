@@ -10,10 +10,7 @@
     {{/each}}
   </ul>
 
-  <footer class="card-summary">
-    {{> "modules/ask-for-rolls/templates/partials/_status-mark.hbs" status}}
-    {{#if tally.length}}<span class="card-tally">{{#each tally}}<span>{{this}}</span>{{/each}}</span>{{/if}}
-  </footer>
+  {{> "modules/ask-for-rolls/templates/partials/_card-summary.hbs" status=status tally=tally}}
 
   {{#if canDuplicate}}
   {{> "modules/ask-for-rolls/templates/partials/_card-actions.hbs" this}}

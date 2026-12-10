@@ -1,6 +1,8 @@
 import { describe, expect, test } from "vitest";
 import {
   apply,
+  cardKind,
+  cardNarration,
   cardWhisper,
   checkRolls,
   dialogFields,
@@ -17,6 +19,7 @@ import {
   revealedMessages,
   rollMode,
   rollVisibility,
+  roleplayView,
   rollsForNpcs,
   skillList,
   unarmed,
@@ -2085,5 +2088,64 @@ describe("the Roll for NPCs control", () => {
 
   test("is not offered on a card without NPCs, where it would never have a roll to make", () => {
     expect(view(request, gm, {}).rollForNpcs).toBeUndefined();
+  });
+});
+
+describe("which card a viewer gets", () => {
+  test("is the Ledger card for a GM, even with Roleplay cards on", () => {
+    expect(cardKind(gm, true)).toBe("ledger");
+  });
+
+  test("is the Ledger card for a player while Roleplay cards are off", () => {
+    expect(cardKind(ingridsPlayer, false)).toBe("ledger");
+  });
+
+  // Whatever the Roll Request: one Participant, several, or only NPCs, one Requested Roll or several.
+  test.each([
+    ["some of its Participants", ingridsPlayer],
+    ["none of its Participants", { isGM: false, user: "player3", owned: [] } satisfies Viewer],
+  ])("is the Roleplay card for a player who owns %s while Roleplay cards are on", (_, player) => {
+    expect(cardKind(player, true)).toBe("roleplay");
+  });
+});
+
+describe("the narration of a Roleplay card", () => {
+  test("is the GM's note", () => {
+    expect(cardNarration({ ...request, note: "Something stirs in the reeds." }, ingridsPlayer)).toEqual({
+      kind: "note",
+      note: "Something stirs in the reeds.",
+    });
+  });
+
+  test("without a note, names the Participants the viewer can see, never an NPC", () => {
+    const withNpc = { ...request, participants: [request.participants[0]!, goblin, request.participants[1]!] };
+    expect(cardNarration(withNpc, brunosPlayer)).toEqual({ kind: "names", names: ["Ingrid", "Bruno"] });
+  });
+
+  test("without a note, is nothing when the viewer sees only NPCs, so the Test line leads", () => {
+    expect(cardNarration({ ...request, participants: [goblin] }, brunosPlayer)).toBeUndefined();
+  });
+});
+
+describe("a Requested Roll on a Roleplay card", () => {
+  const alone: RollRequest = { ...request, participants: [request.participants[0]!] };
+  const rolls = (state: RollRequest) => roleplayView(view(state, ingridsPlayer, outcomes)).rows[0]?.rolls;
+
+  test("shows its Outcome where its Prompt was, once made", () => {
+    expect(rolls(respond(alone, "Actor.ingrid", "msgIngrid"))).toEqual([
+      { roll: alone.rolls[0], outcome: outcomes.msgIngrid },
+    ]);
+  });
+
+  test("shows that it was rolled where its Prompt was, where the Outcome is hidden", () => {
+    const gmOnly = respond({ ...alone, visibility: "gmOnly" }, "Actor.ingrid", "msgIngrid");
+    expect(rolls(gmOnly)).toEqual([{ roll: alone.rolls[0], rolled: true }]);
+  });
+
+  test("keeps its Prompt until it is made, disabled once the Participant has nothing left to roll", () => {
+    const climbed = (rule: CompletionRule) =>
+      respond({ ...twoRolls(rule), participants: alone.participants }, "Actor.ingrid", "msgIngrid", "climb");
+    expect(rolls(climbed("all"))?.[1]?.prompt).toEqual({ enabled: true });
+    expect(rolls(climbed("any"))?.[1]?.prompt).toEqual({ enabled: false });
   });
 });

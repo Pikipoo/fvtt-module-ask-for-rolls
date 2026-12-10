@@ -31,20 +31,21 @@ A GM sends a Roll Request, each Responder rolls from its Prompt, and the GM trac
 ## Capabilities and Constraints
 
 - Foundry VTT 14 and the `wfrp4e` system only. That one system runs both editions, chosen by the world's Test Rules setting, so every Test path works under both.
-- The v1 scope, behaviour and release slices (0.4.0 to 1.0.0) are in `.scratch/ask-for-rolls-v1/spec.md`. That file lists what v1 leaves out.
+- The v1 scope, behaviour and release slices (0.4.0 to 1.0.0) are in `.scratch/ask-for-rolls-v1/spec.md`. That file lists what v1 leaves out. The Roleplay card, added in 1.1.0, is specified in `.scratch/roleplay-player-card/spec.md`.
 - `GLOSSARY.md` defines the domain terms (Roll Request, Participant, Responder, Prompt, Response, Outcome, Excused, Reset, Summary, Reveal, Draft) and the words to avoid.
-- Settings: two key bindings, for the composer and the Manager window, and one client setting ("Sound on new Prompt"). No world settings.
+- Settings: two key bindings, for the composer and the Manager window, one client setting ("Sound on new Prompt"), and one world setting, "Roleplay cards for players", which only GMs change. It is off by default.
 - Every string goes through localization. English is the only language for now.
 - Open: Drafts are seen only by the GM who saved them. Sharing them between GMs may come later.
 
 ## Brand Commitments
 
 - Name: **Ask for Rolls** (`ask-for-rolls`), renamed from Ask A Roll (`askaroll`) in 0.3.0. MIT license.
-- Binding visual constraint: no fonts or palette of its own. Windows use Foundry's standard window and form styles. The card uses the `wfrp4e` chat-card and chat-button look and follows Foundry's light and dark themes. Module CSS covers only layout and status markers.
+- Binding visual constraint: no fonts or palette of its own. Windows use Foundry's standard window and form styles. The card uses the `wfrp4e` chat-card and chat-button look and follows Foundry's light and dark themes. Module CSS covers only layout and status markers. The one exception is the Roleplay card's narration, which may take `wfrp4e`'s own header font variable, but nothing of the module's own.
 
 ## Evidence on Hand
 
-- None yet. v0.3.0 has no features, and there are no screenshots, usage figures or user quotes. Do not invent any. Ask A Roll v0.2.0 existed, but there is no data on how it was used.
+- v1.0.0, released 2026-12-05, ships the v1 features. v1.1.0, released 2026-12-09, adds the Roleplay card. The only media is the README's demo video, `docs/media/demo.mp4`, and its poster, `docs/media/demo-poster.jpg`, recorded for 1.0.0: they show the Ledger card only.
+- No usage figures or user quotes yet. Do not invent any. Ask A Roll v0.2.0 existed, but there is no data on how it was used.
 
 ## Product Principles
 

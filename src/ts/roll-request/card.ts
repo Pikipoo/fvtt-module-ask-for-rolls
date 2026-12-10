@@ -1,16 +1,28 @@
-import { actorOf, playerOwners } from "../actors";
+import { actorOf, playerOwners, tokenImage, tokenShape } from "../actors";
 import { Composer } from "../composer/composer";
 import { moduleId } from "../constants";
 import { askConfirm } from "../dialogs";
 import { holdFocus } from "../focus";
 import { readRequest } from "./card-message";
-import { describeCheck, describeOutcome, describeRoll, describeRolls, type StatusMark } from "./describe";
+import {
+  describeCheck,
+  describeNarration,
+  describeOutcome,
+  describeRoll,
+  describeRolls,
+  keepModifierWithWord,
+  type StatusMark,
+} from "./describe";
 import { launch } from "./launcher";
 import { updateCard } from "./recorder";
 import { readMark, readOutcome } from "./roll-message";
 import {
+  cardKind,
+  cardNarration,
+  roleplayView,
   rollsForNpcs,
   view,
+  type CardKind,
   type Outcome,
   type Outcomes,
   type RollRequest,
@@ -21,9 +33,18 @@ import {
 } from "./rules";
 
 const templates = `modules/${moduleId}/templates`;
-const template = `${templates}/card.hbs`;
-/** The card's template and its partials: a card is drawn once they are all compiled. */
-const cardTemplates = [template, ...["card-row", "card-roll", "card-actions", "status-mark"].map(partial)];
+/** The template of each card a viewer may get (`cardKind`). */
+const cardTemplate: Record<CardKind, string> = {
+  ledger: `${templates}/card.hbs`,
+  roleplay: `${templates}/card-roleplay.hbs`,
+};
+/** The cards' templates and their partials: a card is drawn once they are all compiled. */
+const cardTemplates = [
+  ...Object.values(cardTemplate),
+  ...["card-row", "card-character", "card-state", "card-roll", "card-actions", "card-summary", "status-mark"].map(
+    partial,
+  ),
+];
 
 function partial(name: string): string {
   return `${templates}/partials/_${name}.hbs`;
@@ -58,10 +79,13 @@ export function renderCard(message: ChatMessage.Implementation, html: HTMLElemen
  */
 export function drawCard(message: ChatMessage.Implementation, element: HTMLElement): boolean {
   const request = readRequest(message);
-  const render = Handlebars.partials[template];
   const compiled = cardTemplates.every((path) => typeof Handlebars.partials[path] === "function");
-  if (!request || !compiled || typeof render !== "function") return false;
-  element.innerHTML = render(cardContext(request));
+  if (!request || !compiled) return false;
+  const viewer = currentViewer(request);
+  const kind = cardKind(viewer, game.settings.get(moduleId, "roleplayCards"));
+  const render = Handlebars.partials[cardTemplate[kind]];
+  if (typeof render !== "function") return false;
+  element.innerHTML = render(cardContext(request, viewer, kind));
   const actions = buttonActions(message.id!, request);
   for (const button of element.querySelectorAll<HTMLButtonElement>("button")) {
     // Tab and Space reach and press the buttons, as in a form, not cycle tokens and pause
@@ -93,6 +117,11 @@ function buttonActions(card: string, request: RollRequest): Record<string, (data
 /** A GM's card marks the Participants whose owners are all offline, so it is drawn again as players come and go. */
 export function refreshCards(user: User.Implementation): void {
   if (!game.user.isGM || user.isGM) return;
+  redrawCards();
+}
+
+/** Draws every card in the log again, as when the GM turns Roleplay cards on or off. */
+export function redrawCards(): void {
   for (const message of game.messages) {
     // Redrawing a card that the log has not drawn would add it to the log (Foundry 14.371 chat.mjs:1395-1411).
     if (message.logged && readRequest(message)) void ui.chat.updateMessage(message);
@@ -164,24 +193,64 @@ export function currentViewer(request: RollRequest): Viewer {
   return { isGM: false, user: game.user.id, owned };
 }
 
-function cardContext(request: RollRequest) {
+function cardContext(request: RollRequest, viewer: Viewer, kind: CardKind) {
   // The roll messages reach every client (the server does not filter whispers): `view` decides what shows.
-  const shown = view(request, currentViewer(request), readOutcomes(request));
-  const several = request.rolls.length > 1;
+  const shown = view(request, viewer, readOutcomes(request));
+  return kind === "roleplay" ? roleplayContext(request, viewer, roleplayView(shown)) : ledgerContext(request, shown);
+}
+
+function ledgerContext(request: RollRequest, shown: RollRequestView) {
   const { canCancel, canEdit, canDuplicate, canRemindAll, canReveal, rollForNpcs } = shown;
   return {
-    // Several Requested Rolls are named on each row, so the title states the Completion Rule.
-    title: several ? game.i18n.localize(`ask-for-rolls.card.${request.completion}`) : describeRolls(request),
+    ...sharedContext(request, shown),
     note: request.note,
-    rows: shown.rows.map((row) => rowContext(row, several)),
-    status: statusMark(shown.status),
-    tally: tallyLines(shown),
     canCancel,
     canEdit,
     canDuplicate,
     canRemindAll,
     canReveal,
     rollForNpcs,
+  };
+}
+
+function roleplayContext(request: RollRequest, viewer: Viewer, shown: RollRequestView) {
+  const shared = sharedContext(request, shown);
+  const narration = cardNarration(request, viewer);
+  // The one character a player sees is highlighted; several, or none, share the card's Test line.
+  const highlighted = shared.rows.length === 1 ? shared.rows[0] : undefined;
+  return {
+    ...shared,
+    narrationText: narration && describeNarration(narration),
+    isHighlighted: highlighted !== undefined,
+    // The highlighted character's Test line sits beside its token, where no `text-wrap` keeps "(+20)" with its word.
+    title: highlighted ? keepModifierWithWord(shared.title) : shared.title,
+    // The highlighted character's token opens the sheet, and the words wrap its figure. Several have theirs on rows.
+    figure: highlighted && figureOf(highlighted.uuid),
+    rows: highlighted ? shared.rows : shared.rows.map((row) => ({ ...row, img: tokenOf(row.uuid) })),
+  };
+}
+
+/** A character's token, or none for a deleted actor. */
+function tokenOf(uuid: string): string | null {
+  const actor = actorOf(uuid);
+  return actor ? tokenImage(actor) : null;
+}
+
+/** The one character's token on the sheet, with the outline the words wrap. */
+function figureOf(uuid: string) {
+  const img = tokenOf(uuid);
+  return img ? { img, shape: tokenShape(img, document.baseURI) } : undefined;
+}
+
+/** What both cards show: the Test line, the Participants' rows, and the foot. */
+function sharedContext(request: RollRequest, shown: RollRequestView) {
+  const several = request.rolls.length > 1;
+  return {
+    // Several Requested Rolls are named on each row, so the title states the Completion Rule.
+    title: several ? game.i18n.localize(`ask-for-rolls.card.${request.completion}`) : describeRolls(request),
+    rows: shown.rows.map((row) => rowContext(row, several)),
+    status: statusMark(shown.status),
+    tally: tallyLines(shown),
   };
 }
 

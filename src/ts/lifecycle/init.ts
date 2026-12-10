@@ -4,7 +4,7 @@ import { moduleId } from "../constants";
 import { registerDrafts } from "../drafts/drafts";
 import { openManager, redrawManager, refreshManager } from "../manager/manager";
 import { addLiveRegion } from "../read-aloud";
-import { loadCardTemplate, refreshCard, refreshCards, renderCard } from "../roll-request/card";
+import { loadCardTemplate, redrawCards, refreshCard, refreshCards, renderCard } from "../roll-request/card";
 import { lockDialog } from "../roll-request/dialog-lock";
 import { notifyCreated, notifyNotRecorded, notifyUpdated, passPreviousState } from "../roll-request/notifications";
 import { excuseLost, onUpdateCardQuery, onUserConnected, recordResponse } from "../roll-request/recorder";
@@ -74,8 +74,18 @@ function registerSettings(): void {
     type: Boolean,
     default: true,
   });
+  // A world setting's change reaches every client (Foundry 14.371 client/documents/setting.mjs:41-51).
+  game.settings.register(moduleId, "roleplayCards", {
+    name: "ask-for-rolls.settings.roleplayCards.name",
+    hint: "ask-for-rolls.settings.roleplayCards.hint",
+    scope: "world",
+    config: true,
+    type: Boolean,
+    default: false,
+    onChange: redrawCards,
+  });
   registerDrafts(redrawManager);
-  // Each GM's own: a user-scoped setting is stored per user in the world (client-settings.mjs:215, 293).
+  // Each GM's own: a user-scoped setting is stored per user in the world (Foundry 14.371 client-settings.mjs:215, 293).
   game.settings.register(moduleId, "choices", { scope: "user", config: false, type: Object, default: null });
 }
 
