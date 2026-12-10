@@ -1,6 +1,6 @@
 {
   "name": "ask-for-rolls",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Ask your players to make rolls for you.",
   "license": "MIT",
   "private": true,

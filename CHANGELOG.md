@@ -2,7 +2,9 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [v1.1.0] - 2026-12-09
+
+Players can see a Roll Request as a moment in the scene: the Roleplay card, a world setting for GMs.
 
 ### Added
 
