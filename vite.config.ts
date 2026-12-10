@@ -11,6 +11,11 @@ export default defineConfig({
   test: {
     // Agents' git worktrees hold copies of the tests.
     exclude: [...configDefaults.exclude, ".claude/**"],
+    coverage: {
+      include: ["src/ts"],
+      // json-summary feeds the README's coverage badge in CI.
+      reporter: ["text", "json-summary"],
+    },
   },
   build: {
     sourcemap: !tag,
