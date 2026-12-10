@@ -16,8 +16,6 @@ The GM asks for one or more Tests (characteristic, skill, weapon, trait, casting
 
 **[Watch the demo](docs/media/demo.mp4)** (1:38, no sound). The GM asks the party for a Test. A player rolls it from the card in the locked Test dialog. The card counts the Outcomes as they come in. Then the GM sends a Sealed Roll Request and reveals it from the Roll Requests window.
 
-> The module is being rebuilt. Every kind of Test and Dice Rolls are in, with the token HUD button, remembered choices, rolling for NPCs and the accessibility pass for 1.0.0.
-
 ## Installation
 
 In Foundry's **Add-on Modules** tab, press **Install Module**, paste this URL into **Manifest URL**, and press **Install**:
